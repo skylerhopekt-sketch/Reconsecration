@@ -93,6 +93,19 @@ func face_find() -> void:
 	check(game.focus_kind == "find" and game.focus_index == 0, "Focus the painting")
 
 
+func face_piece(id: Vector2i) -> bool:
+	var point := game.loose.spot(id.x, id.y)
+	for i in range(16):
+		var pos := Vector2(point.x, -point.z) + Vector2.UP.rotated(TAU * i / 16) * 1.1
+		var cell := Vector2(game._nearest_cell(pos)) * game.STEP
+		game.player.position = Vector3(cell.x, .01, -cell.y)
+		look(point)
+		var hits := game._candidates(false, false)
+		if not hits.is_empty() and hits[0] == id:
+			return true
+	return false
+
+
 func run() -> void:
 	game = Scene.instantiate() as Temple
 	game.save_path = "user://journal-%d.json" % Time.get_ticks_usec()
@@ -121,30 +134,33 @@ func run() -> void:
 	check(book.capacity() == 1 and book.found_count() == 0, "Empty hands at spawn")
 	await face_find()
 	await press(KEY_E)
-	check(not book.exposed(0) and not book.discovered(0) and book.total_left() == 1632,
+	check(not book.exposed(0) and not book.discovered(0) and book.total_left() == book.total_pieces(),
 			"Inspecting the painting took something")
-	var units := book.left[0]
+	var units := book.units(0)
+	var receipts := 0
 	for piece in range(units):
-		var p: Vector3 = game.loose.spot(0,piece)
-		game.player.position = Vector3(p.x,.01,p.z+1.1)
-		look(p)
+		var id := Vector2i(0, piece)
+		var quote := book.value(id)
+		check(face_piece(id), "Cannot target %s at %s" % [book.title(id), game.loose.spot(0, piece)])
 		mouse(MOUSE_BUTTON_LEFT, true)
 		mouse(MOUSE_BUTTON_LEFT, false)
 		await physics_frame
 		await physics_frame
-		check(book.masks[0] == (1 << (piece+1))-1, "Wrong individual piece")
+		check(book.masks[0] == (1 << (piece+1))-1 and book.hand == id and quote > 0 and book.price() == quote,
+				"Individual piece and price for %s" % book.title(id))
 		if piece == units - 1:
 			break
-		check(not book.discovered(0) and book.price() == 1, "Discovery before the last pickup")
+		check(not book.discovered(0), "Discovery before the last pickup")
 		if piece == 0:
-			look(game.loose.spot(0,1))
+			check(face_piece(Vector2i(0, 1)), "Aim at another piece with a full hand")
 			check(game.collect(0) == 0, "Hand capacity exceeded")
 			stay_out_of_range()
 			await press(KEY_E)
-			check(book.gold == 0 and book.price() == 1, "Remote sale accepted")
+			check(book.gold == 0 and book.price() == quote, "Remote sale accepted")
 		check(meet_warden(), "Could not approach the Warden")
 		await press(KEY_E)
-		check(book.price() == 0 and book.gold == piece+1, "Hand-carried receipt %d" % piece)
+		receipts += quote
+		check(book.price() == 0 and book.gold == receipts, "Hand-carried receipt %d" % piece)
 	check(book.exposed(0) and not book.discovered(0) and book.sell_find(0) == 0,
 			"Painting must remain in place until recovered")
 	await face_find()
@@ -157,26 +173,31 @@ func run() -> void:
 	var held := book.price()
 	var earned := book.gold
 	var value := int(book.finds[0]["gold"])
+	var loaded := book.voyage.load_count
 	game.trade(false)
 	game.trade(false)
 	game.trade(true)
 	check(book.gold == earned + value and book.sold[0] and book.sale_total() == value, "Journal receipt or duplicate sale")
-	check(book.price() == held and held == 1, "Journal altered the carried item")
+	check(book.voyage.load_count == loaded + 1, "One journal sale occupies exactly one hold slot")
+	check(book.price() == held and held == book.value(Vector2i(0, units - 1)), "Journal altered the carried item")
 	game.hud._action("finds")
 	check(meet_warden(), "Final first-pile handover")
 	await press(KEY_E)
 	var gross := held + earned + value
-	check(book.gold == gross, "Ordinary receipt after the journal sale")
+	check(book.gold == gross and book.voyage.load_count == loaded + 2, "Ordinary receipt after the journal sale")
 	await press(KEY_E)
 	check(game.mode == "tools", "Warden opens shop")
 	game.hud._action("buy", 0)
-	check(book.levels[0] == 0 and book.gold == gross and gross >= 20, "Premature broom purchase")
+	check(book.levels[0] == 0 and book.gold == gross and gross >= book.cost(0), "Premature broom purchase")
+	var spent := book.cost(1)
 	game.hud._action("buy", 1)
-	check(book.capacity() == 5 and book.gold == gross-5 and book.locked(0), "Five-slot bag")
+	check(book.capacity() == 5 and book.gold == gross - spent and book.locked(0), "Five-slot bag")
+	spent += book.cost(1)
 	game.hud._action("buy", 1)
-	check(book.capacity() == 10 and book.gold == gross-19 and not book.locked(0), "Ten-slot bag")
+	check(book.capacity() == 10 and book.gold == gross - spent and not book.locked(0), "Ten-slot bag")
+	spent += book.cost(0)
 	game.hud._action("buy", 0)
-	check(book.levels[0] == 1 and book.gold == gross-39 and book.reach() > 2.5, "First broom")
+	check(book.levels[0] == 1 and book.gold == gross - spent and book.reach() > 2.5, "First broom")
 	check(not book.locked(2) and book.locked(3) and book.total_earned() == gross, "Sorting and Warden prerequisites")
 	await press(KEY_ESCAPE)
 	await press(KEY_N)
@@ -187,10 +208,11 @@ func run() -> void:
 	var save_file := game.save_path
 	var reload_book := Temple.Ledger.new(save_file)
 	check(reload_book.load_game() and reload_book.sold[0] and reload_book.levels == book.levels
-			and reload_book.masks == book.masks and reload_book.gold == book.gold and reload_book.scrap == 1, "Reload early progress")
+			and reload_book.masks == book.masks and reload_book.gold == book.gold and reload_book.scrap == 1
+			and reload_book.voyage.load_count == book.voyage.load_count, "Reload early progress and hold load")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_file))
 	if errors == 0:
-		print("PASS | journal, six individual pickups, remote rejection, Warden receipts, manual recovery, equipment changes, input cancellation, stroke and save")
+		print("PASS | journal, %d individual pickups, remote rejection, Warden receipts, manual recovery, equipment changes, input cancellation, stroke and save" % units)
 	quit(0 if errors == 0 else 1)

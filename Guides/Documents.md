@@ -1,0 +1,44 @@
+# Documents in the temple
+
+Use [Document-Template.txt](Document-Template.txt) for each draft. Only a title and the text are essential. Choose a flyer, document, letter or report. Leave the byline and date blank for an unsigned or undated piece. Keep any placement requests in the notes below the text.
+
+The in-game catalogue begins empty. The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the document sheet](../assets/folio_document.svg). Letters and reports share the document sheet. The reader lays out the text separately, so you can revise a page without redrawing it.
+
+## Reading
+
+Aim at a paper and press **E**. It goes straight into **Documents** in the journal. Open the journal through **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
+
+## Adding finished copy
+
+The game reads [assets/documents.json](../assets/documents.json). Keep a single JSON array in the desired reading order. Give every piece a unique permanent ID. Use UTF-8, preserve paragraph breaks with `\n\n`, and escape any double quotes within text. Each entry has these fields.
+
+| Field | Value |
+| --- | --- |
+| id | A stable string such as `folio-001`. Keep it across edits. |
+| kind | `flyer`, `document`, `letter` or `report` |
+| title | The heading as it should appear in the list |
+| byline | A signature or office name, or an empty string |
+| date | The date as printed, or an empty string |
+| body | Plain text with paragraph breaks |
+| placement | Optional world transform. Omit this until a location is chosen. |
+
+A flat sheet faces up, with its top edge toward negative Z. The center sits a few millimetres above the surface. Use the Godot coordinate system in metres and rotation in degrees. For a wall facing positive Z, rotate the sheet 90 degrees about X. The following example shows the structure only. Replace the bracketed fields and select the final position before putting the record in the catalogue.
+
+```json
+[
+  {
+    "id": "folio-001",
+    "kind": "flyer",
+    "title": "[Title]",
+    "byline": "",
+    "date": "",
+    "body": "[First paragraph]\n\n[Second paragraph]",
+    "placement": {
+      "position": [0.0, 0.025, -3.0],
+      "rotation": [0, 0, 0]
+    }
+  }
+]
+```
+
+The Godot editor reads catalogue changes on the next launch. Re-export the Windows game to include them in that build. Test placement from a reachable spot, within 2.5 metres and with a clear view. Check the page after saving and returning. A recovered page should appear in the journal only once. The reusable world mesh lives in [papers.gd](../scripts/papers.gd).

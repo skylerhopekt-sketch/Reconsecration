@@ -59,6 +59,12 @@ var target_slot := -1
 var broom_equipped: bool:
 	get:
 		return book != null and book.equipped == Ledger.BROOM
+var papers := preload("res://scripts/papers.gd").new()
+var document_id := ""
+var focus_paper := ""
+var robots := preload("res://scripts/robots.gd").new()
+var next_robot := 0
+var roll := MeshInstance3D.new()
 var storage := preload("res://scripts/storage.gd").new()
 var active_bin := -1
 var doors := preload("res://scripts/doors.gd").new()
@@ -201,17 +207,23 @@ func _make_pulse() -> void:
 	add_child(pulse)
 
 
+func container_point(bin: int) -> Vector3:
+	return robots.point(bin - Ledger.ROBOT_BIN) if bin >= Ledger.ROBOT_BIN else storage.point(bin)
+
+
 func ping_point() -> Vector3:
 	if ping_id == NO_PING:
 		return Vector3.ZERO
 	var bin := book.stored(ping_id)
 	if bin >= 0:
-		return storage.point(bin)
+		return container_point(bin)
 	return loose.spot(ping_id.x, ping_id.y)
 
 
 func _ping_label() -> String:
 	var bin := book.stored(ping_id)
+	if bin >= Ledger.ROBOT_BIN:
+		return "Salvage robot %d" % (bin - Ledger.ROBOT_BIN + 1)
 	return storage.label(bin) if bin >= 0 else loose.label(ping_id.x, ping_id.y)
 
 
@@ -237,6 +249,58 @@ func _tick_ping(dt: float) -> void:
 	pulse.scale = Vector3.ONE * (.92 + .86 * t)
 	pulse_material.albedo_color.a = (.93 - .72 * t) * minf(1.0, ping_time * 2)
 	pulse.show()
+
+
+func buy_roll() -> void:
+	if not near_warden() or not _in_range():
+		sales = "Visit the Warden for bag rolls"
+	elif book.buy_roll():
+		book.equip(Ledger.ROLL)
+		_sync_gear()
+		play("paper1")
+		sales = "Bag roll equipped   ·   %d bags" % book.bags_left
+	else:
+		sales = "Requires Bag I and %d gold" % Ledger.ROLL_PRICE
+	hud.queue_redraw()
+
+
+func buy_robot() -> void:
+	if not near_warden() or not _in_range():
+		sales = "Visit the Warden for a robot"
+	elif book.buy_robot():
+		robots.deploy(book.robots - 1)
+		sales = "Robot dispatched   ·   Call it from Inventory"
+		play("ignite")
+	else:
+		sales = "Robot available at 25%" if not book.robot_unlocked() else "Robot unavailable"
+	hud.queue_redraw()
+
+
+func call_robot() -> void:
+	if not book.robots:
+		return
+	next_robot %= book.robots
+	robots.deploy(next_robot)
+	open("walk")
+	notify("Robot %d assigned here" % (next_robot + 1))
+	next_robot = (next_robot + 1) % book.robots
+
+
+func buy_hold() -> void:
+	var price := book.voyage.cost()
+	if not near_warden() or not _in_range():
+		sales = "Visit the Warden for cargo upgrades"
+	elif price < 0:
+		sales = "Cargo hold complete"
+	elif book.gold < price:
+		sales = "Requires %d more gold" % (price - book.gold)
+	else:
+		book.gold -= price
+		book.voyage.rank += 1
+		book.save_game()
+		sales = "Cargo hold   ·   %d slots" % book.voyage.capacity()
+		play("ignite")
+	hud.queue_redraw()
 
 
 func buy_lantern() -> void:
@@ -317,6 +381,8 @@ func _guide() -> void:
 	guide_warden = delivery_requested or (ping_time <= 0.0 and (full or (book.price() > 0 and book.total_left() == 0)))
 	var goal := -1
 	var destination := p
+	if book.voyage.away():
+		guide_warden = false
 	if guide_warden:
 		goal = -2
 		destination = warden_plan()
@@ -385,6 +451,8 @@ func _lighting() -> void:
 	moon.directional_shadow_max_distance = 69.0
 	add_child(moon)
 	for light: Array in layout["lights"]:
+		if light[0] == "Candles" or str(light[0]).begins_with("Vigil "):
+			continue # Lit candles carry their own light.
 		var c: Array = light[2]
 		var practical := OmniLight3D.new()
 		practical.position = world(light[1])
@@ -449,6 +517,8 @@ func play(key: String, db: float = -2.0, pitch: float = 1.0) -> void:
 
 
 func _exit_tree() -> void:
+	if book and book.voyage.away():
+		book.save_game()
 	if is_instance_valid(loose):
 		loose.motion.flush()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -497,6 +567,8 @@ func _ready() -> void:
 		push_error("The temple plan and vigil ledger have different pile counts.")
 		return
 	_geometry()
+	add_child(papers)
+	papers.setup(self)
 	add_child(doors)
 	doors.setup(self)
 	add_child(storage)
@@ -507,6 +579,13 @@ func _ready() -> void:
 	eyes.add_child(gear)
 	add_child(warden)
 	warden.setup(self)
+	add_child(robots)
+	robots.setup(self)
+	roll.mesh = preload("res://scripts/bag_models.gd").roll()
+	roll.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eyes.add_child(roll)
+	roll.position = Vector3(.30, -.377, -.54)
+	roll.rotation = Vector3(-.32, -.15, .26)
 	lantern_glow.name = "LanternGlow"
 	lantern_glow.light_color = Color("ffbf75")
 	lantern_glow.light_energy = 1.15
@@ -586,6 +665,9 @@ func quit_game() -> void:
 
 func restart() -> void:
 	book.reset()
+	document_id = ""
+	focus_paper = ""
+	papers.reset()
 	storage.reset()
 	active_bin = -1
 	doors.reset()
@@ -600,6 +682,8 @@ func restart() -> void:
 	_clear_hand()
 	_sync_gear()
 	warden.reset()
+	robots.reset()
+	next_robot = 0
 	dropoff = false
 	last_goal = -1
 	for i in range(points.size()):
@@ -648,8 +732,8 @@ func equip(index: int) -> void:
 
 func cycle_tool(direction: int) -> void:
 	var choice := book.equipped
-	for _step in range(3):
-		choice = posmod(choice + direction, 3)
+	for _step in range(4):
+		choice = posmod(choice + direction, 4)
 		if book.can_equip(choice):
 			equip(choice)
 			return
@@ -666,6 +750,9 @@ func toggle_lantern() -> void:
 
 
 func toggle_guide() -> void:
+	if book.voyage.away():
+		notify(book.voyage.status())
+		return
 	var compulsory := book.trash + book.scrap >= book.capacity() or (book.total_left() == 0 and book.price() > 0)
 	_end_ping()
 	if not compulsory:
@@ -683,6 +770,7 @@ func order_station() -> void:
 
 
 func _sync_gear() -> void:
+	roll.visible = book.equipped == Ledger.ROLL
 	lamp.visible = book.lantern and book.lantern_lit
 	lantern_glow.visible = lamp.visible
 	if is_instance_valid(carried):
@@ -697,7 +785,7 @@ func warden_plan() -> Vector2:
 
 
 func near_warden() -> bool:
-	return dropoff
+	return dropoff and not book.voyage.away()
 
 
 func _visible_from_here(spot: Vector3) -> bool:
@@ -706,13 +794,22 @@ func _visible_from_here(spot: Vector3) -> bool:
 
 
 func _in_range() -> bool:
-	return not warden.moving and plan().distance_to(warden_plan()) <= book.warden_radius() and _visible_from_here(warden.global_position)
+	return not book.voyage.away() and not warden.moving and plan().distance_to(warden_plan()) <= book.warden_radius() and _visible_from_here(warden.global_position)
 
 
 # World interactions are independent of the equipped item. A deliberate aim
 # at a find or door wins over the Warden's proximity-based trading radius.
 func _focus_interaction() -> void:
 	focus_kind = ""
+	focus_paper = papers.focus()
+	if not focus_paper.is_empty():
+		focus_index = -1
+		focus_kind = "document"
+		return
+	focus_index = robots.focus()
+	if focus_index >= 0:
+		focus_kind = "robot"
+		return
 	focus_index = storage.focus()
 	if focus_index >= 0:
 		focus_kind = "storage"
@@ -740,6 +837,22 @@ func _focus_interaction() -> void:
 
 func interact() -> void:
 	match focus_kind:
+		"document":
+			if book.archive.discover(focus_paper):
+				papers.take(focus_paper)
+				book.save_game()
+				notify("Filed in Documents   ·   " + str(book.archive.find(focus_paper).title), 3.2)
+				play("paper1")
+				focus_kind = ""
+				focus_paper = ""
+		"robot":
+			var bin := Ledger.ROBOT_BIN + focus_index
+			var items: Array[Vector2i] = []
+			items.assign(book.bins[bin])
+			if items.is_empty():
+				notify("Robot bin empty")
+			elif _gather(items, false) == 0:
+				notify("Load full")
 		"storage":
 			active_bin = focus_index
 			storage.show_bin(active_bin)
@@ -766,6 +879,15 @@ func interact() -> void:
 				play("ignite")
 				focus_index = -1
 				focus_kind = ""
+
+
+func read_document(id: String) -> void:
+	if not book.archive.has(id):
+		return
+	document_id = id
+	if book.archive.mark_read(id):
+		book.save_game()
+	hud.queue_redraw()
 
 
 func key_hint() -> String:
@@ -833,6 +955,10 @@ func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"document":
+			return "File   ·   " + str(book.archive.find(focus_paper).title)
+		"robot":
+			return "Empty robot   ·   %d / %d" % [book.bins[Ledger.ROBOT_BIN + focus_index].size(), Ledger.ROBOT_CAPACITY]
 		"storage":
 			return "Search   ·   " + storage.label(focus_index)
 		"door":
@@ -844,12 +970,12 @@ func prompt() -> String:
 			return "%s   ·   %s" % [verb, book.finds[focus_index]["name"]]
 		"warden":
 			if book.price() > 0:
-				return "Warden   ·   Sell load for %d gold" % book.price()
+				return "Warden   ·   Sell %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
 			return "Warden   ·   Equipment and upgrades"
 	if warden.moving and guide_warden:
 		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
 	if target >= 0 and target_slot >= 0:
-		return loose.label(target, target_slot)
+		return "%s   ·   %d gold" % [loose.label(target, target_slot), book.value(Vector2i(target,target_slot))]
 	if ping_time > 0.0:
 		return "%s   ·   %.1f m" % [_ping_label(), guide_distance]
 	return ""
@@ -891,11 +1017,22 @@ func _candidates(brushing: bool, many: bool) -> Array[Vector2i]:
 		ranked.append([score, i, j, spot])
 	ranked.sort_custom(func(a, b): return a[0] < b[0])
 	for entry: Array in ranked:
-		if _visible_from_here(entry[3]):
+		if _piece_visible(Vector2i(entry[1], entry[2]), entry[3]):
 			result.append(Vector2i(entry[1], entry[2]))
 			if not many or result.size() >= book.power():
 				break
 	return result
+
+
+func _piece_visible(id: Vector2i, spot: Vector3) -> bool:
+	if _visible_from_here(spot):
+		return true
+	# Some desk and hamper colliders include the trim above the top.
+	# Only allow the final few inches inside a furnishing in this room.
+	if not loose.is_decor(id) or book.poses.has(id) or area_at(plan()) != area_at(Vector2(spot.x,-spot.z)):
+		return false
+	var origin := eyes.global_position
+	return _visible_from_here(spot.move_toward(origin,.46))
 
 
 func _pick() -> int:
@@ -925,6 +1062,8 @@ func _lift(i: int, slot: int, brushing: bool, resumed: bool = false) -> void:
 	prop.global_transform = source.global_transform
 	if active_bin >= 0:
 		prop.global_position = storage.point(active_bin)
+	elif focus_kind == "robot" and not resumed:
+		prop.global_position = robots.point(focus_index)
 	var tween := prop.create_tween().set_parallel()
 	var time := .22 if brushing else .28
 	var in_hand := book.levels[1] == 0
@@ -1010,6 +1149,9 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 
 
 func sell() -> void:
+	if book.voyage.away():
+		notify(book.voyage.status())
+		return
 	if book.price() == 0:
 		notify("Nothing to deliver")
 		return
@@ -1021,7 +1163,12 @@ func sell() -> void:
 		delivery_requested = true
 		notify("Follow the gold arrow to Warden")
 		return
-	var gain := book.sell()
+	var count := mini(book.voyage.space(), book.cargo.size())
+	var gain := book.sell(count)
+	book.voyage.accept(count)
+	book.save_game()
+	for i in range(points.size()):
+		size_pile(i,false)
 	delivery_requested = false
 	warden.paid()
 	if is_instance_valid(carried):
@@ -1033,19 +1180,56 @@ func sell() -> void:
 		tween.tween_property(carried, "scale", Vector3.ONE * .02, .29)
 		tween.chain().tween_callback(carried.queue_free)
 		carried = null
-	gear.fill_ratio(0.0)
+	gear.fill_ratio(float(book.cargo.size()) / book.capacity())
 	notify("+%d gold" % gain)
 	if book.levels[1] < 2 and book.gold >= book.cost(1):
 		notify("+%d gold   ·   Bag upgrade available" % gain)
 	play("sell")
+	if book.voyage.away():
+		_depart(gain)
 	if book.completed:
 		open("end")
 		play("bell")
 
+func _depart(gain: int) -> void:
+	dropoff = false
+	guide_warden = false
+	delivery_requested = false
+	notify("+%d gold   ·   Hold full   ·   Warden due back in 3 minutes" % gain, 4)
+	play("door", -5.0, .75)
+
+
+func tick_voyage(delta: float) -> void:
+	if not book.voyage.away():
+		return
+	var prior := ceili(book.voyage.seconds / 10.0)
+	if book.voyage.tick(delta):
+		book.save_game()
+		sales = "The Warden has returned"
+		notify(sales)
+		play("bell")
+	elif prior != ceili(book.voyage.seconds / 10.0):
+		book.save_game()
+
+
 func trade(all: bool = false) -> void:
-	var gain := book.sell_finds() if all else book.sell_find(selected)
+	if book.voyage.away():
+		sales = book.voyage.status()
+		return
+	var gain := 0
+	var slots := 0
+	for index in range(book.finds.size()):
+		if (all or selected == index) and slots < book.voyage.space():
+			var amount := book.sell_find(index)
+			if amount:
+				gain += amount
+				slots += 1
 	if gain > 0:
+		book.voyage.accept(slots)
+		book.save_game()
 		sales = "Sold for %d gold" % gain
+		if book.voyage.away():
+			_depart(gain)
 		play("sell")
 	else:
 		sales = "No finds available to sell"
@@ -1053,6 +1237,9 @@ func trade(all: bool = false) -> void:
 
 
 func buy(i: int) -> void:
+	if book.voyage.away():
+		sales = book.voyage.status()
+		return
 	if book.locked(i):
 		sales = book.requirement(i)
 	elif book.upgrade(i):
@@ -1122,6 +1309,26 @@ func _use_tool() -> void:
 					notify("Load full", .85)
 				return
 			sweep(primary)
+		Ledger.ROLL:
+			if target < 0 or target_slot < 0:
+				notify("Aim at a clump of loose debris")
+				return
+			var id := Vector2i(target, target_slot)
+			if primary:
+				var count := loose.wrap_clump(id)
+				if count > 0:
+					if book.stored(ping_id) >= Ledger.SACK_BIN:
+						ping_id = id
+					_sync_gear()
+					play("paper2")
+					notify("Tied %d pieces   ·   %d bags left" % [count,book.bags_left])
+				else:
+					notify("Gather two or more loose pieces together")
+			elif loose.untie(id):
+				play("paper1")
+				notify("Sack opened")
+			else:
+				notify("Aim at a tied sack with space around it")
 		Ledger.SURVEY_BELL:
 			if primary:
 				ring_bell()
@@ -1172,6 +1379,13 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# A round trip continues while the player reads, inventories or shops.
+	# Tick flight and doors together so the drone can clear each threshold.
+	if mode != "front" and book.voyage.away():
+		tick_voyage(delta)
+		if mode != "walk":
+			doors.tick(delta)
+			warden.tick(delta)
 	if mode != "walk":
 		return
 	var direction := Vector3(
@@ -1191,6 +1405,7 @@ func _physics_process(delta: float) -> void:
 	var here := plan()
 	doors.tick(delta)
 	loose.motion.step(old, here, delta)
+	robots.tick(delta)
 	_tick_ping(delta)
 	var current := area_at(here)
 	if current != area:

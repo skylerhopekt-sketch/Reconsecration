@@ -59,7 +59,7 @@
     "id": "braid",
     "name": "Mourning Braid",
     "pile": 30,
-    "gold": 35,
+    "gold": 36,
     "note": "The silk ties enclose a lock of hair. A laundry slip gives the owner’s age as eighty-six."
   },
   {
@@ -101,7 +101,7 @@
     "id": "whistle",
     "name": "Bone Whistle",
     "pile": 52,
-    "gold": 65,
+    "gold": 66,
     "note": "A strip of red silk binds the bone. Tooth marks cluster around both ends."
   },
   {
@@ -129,14 +129,14 @@
     "id": "trap",
     "name": "Gatekeeper’s Trap",
     "pile": 70,
-    "gold": 45,
+    "gold": 46,
     "note": "Black wool catches in the teeth. The last link of the chain has been twisted open."
   },
   {
     "id": "wreath",
     "name": "Thorn Wreath",
     "pile": 74,
-    "gold": 85,
+    "gold": 82,
     "note": "The roses have dried to the colour of old wine. Copper wire holds their stems in a tight circle."
   },
   {

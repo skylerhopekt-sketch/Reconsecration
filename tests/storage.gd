@@ -151,9 +151,9 @@ func tip_everything() -> void:
 			emptied += game.loose.tip_out(bin)
 			check(game.book.bins[bin].is_empty(), "Clear compartment %d" % bin)
 	check(bins_with_items == 32 and emptied == 179, "Starting furniture contents")
-	check(game.book.total_left() == 1632 and game.loose.motion._all.size() == 1632, "All 1,632 pieces loose after tipping")
+	check(game.book.total_left() == game.book.total_pieces() and game.loose.motion._all.size() == game.book.total_pieces(), "All pieces loose after tipping")
 	await resume_game()
-	check(game.loose.motion._all.size() == 1632 and game.book.poses.size() >= 179, "Every tipped piece survived reload")
+	check(game.loose.motion._all.size() == game.book.total_pieces() and game.book.poses.size() >= 179, "Every tipped piece survived reload")
 
 
 func run() -> void:

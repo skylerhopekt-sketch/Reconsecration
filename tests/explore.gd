@@ -119,6 +119,11 @@ func run() -> void:
 	game.book.opened.fill(true)
 	game.doors.reset()
 	var contents := game.book.bins.duplicate(true)
+	var elevated: Dictionary[Vector2i, Transform3D] = {}
+	for id: Vector2i in Temple.Ledger.Catalog.decor:
+		var prop := game.loose.piece(id.x, id.y)
+		if prop.position.y > .36:
+			elevated[id] = prop.global_transform
 	for index in range(8):
 		if game.doors.locked(index) or not game.doors.is_open(index):
 			error = "Failed to open doorway %d for the traversal" % index
@@ -142,12 +147,18 @@ func run() -> void:
 		if i % 6 == 5:
 			print("VISITED | %s | 6 piles | %.2f m from spawn along route" % [game.book.rooms[game.area]["name"], distance])
 	forward(false)
-	var valid := error.is_empty() and visits == 96 and entered.size() == 16 and game.book.total_left() == 1632
+	var valid := error.is_empty() and visits == 96 and entered.size() == 16 \
+			and game.book.total_left() == game.book.total_pieces()
 	var moved := game.book.poses.size()
 	valid = valid and moved > 0
 	if contacts > 0 or game.book.bins != contents:
 		push_error("Route contacted an obstacle or disturbed storage")
 		valid = false
+	for id: Vector2i in elevated:
+		if game.loose.piece(id.x, id.y).global_transform != elevated[id] or game.book.poses.has(id):
+			push_error("Passing boots moved an elevated %s" % game.book.title(id))
+			valid = false
+			break
 	for id: Vector2i in game.book.poses:
 		var pose: Vector3 = game.book.poses[id]
 		if game.book.stored(id) >= 0:
@@ -163,7 +174,7 @@ func run() -> void:
 	if not saved.load_game() or saved.poses.size() != moved or saved.bins != contents:
 		push_error("Reload lost displaced items or changed a compartment")
 		valid = false
-	print("FOOT CONTACT | %d displaced pieces" % moved)
+	print("FOOT CONTACT | %d displaced pieces | %d elevated pieces at rest" % [moved, elevated.size()])
 	print("ITINERARY | ", " > ".join(transitions))
 	print("%s | %d rooms | %d piles | %.2f m | %d physics frames | %d wall contacts | %d waypoints | %s" %
 		["PASS" if valid else "FAIL",entered.size(), visits, distance, frames, contacts, waypoints, error])

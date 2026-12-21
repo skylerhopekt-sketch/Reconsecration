@@ -79,6 +79,8 @@ func dispatch(room: int) -> void:
 
 func first_pickup() -> void:
 	var book = game.book
+	var nave: int = book.remaining(0)
+	var cemetery_count: int = book.remaining(12)
 	await cemetery()
 	check(game.area == 12 and game.target == 72, "Fresh campaign targets distant cemetery salvage")
 	check(not game.guide_warden and game.guide_distance == 0, "Fresh vigil starts without a salvage guide")
@@ -104,10 +106,12 @@ func first_pickup() -> void:
 	await press(KEY_X)
 	check(not game.guide_warden and game.guide_distance == 0, "X switches off the Warden guide")
 	await click(MOUSE_BUTTON_LEFT)
-	check(book.trash == 1 and book.price() == 1 and is_instance_valid(game.carried), "First hand pickup")
+	var price: int = book.value(book.hand)
+	check(book.trash == 1 and price > 0 and book.price() == price and is_instance_valid(game.carried), "First hand pickup")
 	var snapshot = game.Ledger.new(slot)
 	check(snapshot.load_game() and snapshot.hand == book.hand and snapshot.hand.x == 72, "Held prop survived reload")
-	check(snapshot.remaining(0) == 36 and snapshot.remaining(12) == 131, "Independent progress survived reload")
+	check(snapshot.remaining(0) == nave and snapshot.remaining(12) == cemetery_count - 1
+			and snapshot.price() == price, "Independent progress and quote survived reload")
 	check(game.guide_warden and not game.near_warden(), "Guidance after hand pickup")
 	await press(KEY_X)
 	check(game.guide_warden and game.guide_distance > 25, "A full hand always points home")
@@ -119,7 +123,7 @@ func first_pickup() -> void:
 	await press(KEY_Q)
 	check(book.gold == 0 and book.trash == 1, "Q has no settlement action")
 	await press(KEY_E)
-	check(book.gold == 1 and book.trash == 0 and not is_instance_valid(game.carried), "E delivers at Warden")
+	check(book.gold == price and book.trash == 0 and not is_instance_valid(game.carried), "E delivers at Warden")
 	await press(KEY_E)
 	check(game.mode == "tools", "E opens upgrades at the Warden when empty")
 	await press(KEY_ESCAPE)
@@ -129,15 +133,27 @@ func lantern() -> void:
 	var book = game.book
 	# Finance all six Warden ranks with real receipts, leaving the nave,
 	# Central Walk and every storage compartment untouched.
+	var budget: int = book.LANTERN_PRICE
+	for tool in [0, 1]:
+		for level in range(2):
+			budget += int(book.tools[tool]["cost"][level])
+	for cost in book.tools[3]["cost"]:
+		budget += int(cost)
 	for pile in range(book.PILES, book.left.size()):
 		if floori(pile / float(book.PILES)) == 12:
 			continue
-		for piece in range(book.left[pile]):
+		for piece in range(book.units(pile)):
 			if book.stored(Vector2i(pile, piece)) < 0 and book.clean(pile, piece):
-				book.sell()
+				game.sell()
+				if book.voyage.away():
+					game.tick_voyage(180.0)
+					game.warden.tick(.5)
+					if book.gold >= budget:
+						break
 		game.size_pile(pile)
-		if book.gold >= 1800:
+		if book.gold >= budget and book.voyage.load_count == 0:
 			break
+	check(book.gold >= budget and book.voyage.space() == 60, "Funded Warden ranks with completed trips")
 	game.loose.reset()
 	var gold: int = book.gold
 	await cemetery()
@@ -150,10 +166,10 @@ func lantern() -> void:
 	await ticks(3)
 	await press(KEY_E)
 	game.buy_lantern()
-	check(book.lantern and book.lantern_lit and game.lamp.visible and book.gold == gold - 15,
-			"15 gold buys a lit lantern")
+	check(book.lantern and book.lantern_lit and game.lamp.visible and book.gold == gold - book.LANTERN_PRICE,
+			"Lantern arrives lit for the listed price")
 	game.buy_lantern()
-	check(book.gold == gold - 15, "Lantern charged once")
+	check(book.gold == gold - book.LANTERN_PRICE, "Lantern charged once")
 	game.open("walk")
 	var lit: bool = book.lantern_lit
 	await click(MOUSE_BUTTON_MIDDLE)
@@ -168,6 +184,8 @@ func lantern() -> void:
 
 func equipment() -> void:
 	var book = game.book
+	var nave: int = book.remaining(0)
+	var cemetery_count: int = book.remaining(12)
 	game.buy(1)
 	await cemetery()
 	await click(MOUSE_BUTTON_LEFT, 50)
@@ -183,7 +201,8 @@ func equipment() -> void:
 	await ticks(42)
 	await click(MOUSE_BUTTON_RIGHT, 43)
 	check(book.trash == 6, "Two held birch strokes gather two each")
-	check(book.remaining(0) == 36 and book.remaining(12) == 125, "Brooms work outside before cleaning the nave")
+	check(nave > 0 and book.remaining(0) == nave and book.remaining(12) == cemetery_count - 6,
+			"Brooms work outside before cleaning the nave")
 	var masks: Array = book.masks.duplicate()
 	await click(MOUSE_BUTTON_WHEEL_DOWN)
 	check(book.equipped == 0 and book.masks == masks, "Wheel skips unowned bell and preserves the floor")
@@ -192,6 +211,61 @@ func equipment() -> void:
 	check(game.mode == "walk" and book.equipped == 1, "Kit equips the broom and resumes walking")
 	await click(MOUSE_BUTTON_WHEEL_UP)
 	check(book.equipped == 0 and book.masks == masks, "Wheel up returns to hands")
+
+
+func check_departure() -> void:
+	# Ten pieces already in the hold. Start with seven so a later full
+	# bag has to be split when the Warden takes the sixtieth piece.
+	var book = game.book
+	var trip = book.voyage
+	check(trip.load_count == 10 and trip.capacity() == 60, "Pre-departure hold load")
+	var batch := 7
+	for pile in range(95, 87, -1):
+		for piece in range(book.units(pile)):
+			if book.stored(Vector2i(pile, piece)) >= 0 or not book.clean(pile, piece):
+				continue
+			if book.cargo.size() < batch:
+				continue
+			var remaining: Array = book.cargo.slice(mini(batch, trip.space()))
+			var expected: int = book.gold + book.price(trip.space())
+			game.sell()
+			check(book.gold == expected and book.cargo == remaining, "Partial sale keeps the unsold items")
+			if trip.away():
+				break
+			batch = book.capacity()
+		if trip.away():
+			break
+	game.loose.reset()
+	if not trip.away():
+		check(false, "Warden did not depart at capacity")
+		return
+	var gold: int = book.gold
+	var cargo: Array = book.cargo.duplicate()
+	var quote: int = book.price()
+	check(cargo.size() == 7 and trip.seconds == 180.0, "Three pieces accepted, seven still in the bag")
+	var snapshot = game.Ledger.new(slot)
+	check(snapshot.load_game() and snapshot.voyage.away() and snapshot.cargo == cargo and snapshot.gold == gold,
+			"Saved departure preserves exact remainder and payment")
+	await ticks(3)
+	check(not game._in_range() and not game.near_warden() and game.focus_kind != "warden",
+			"Warden loses trade focus immediately on departure")
+	await press(KEY_E)
+	game.sell()
+	game.buy_hold()
+	check(game.mode == "walk" and book.cargo == cargo and book.gold == gold and trip.rank == 0,
+			"No sale, shop or hold upgrade while away")
+	await cemetery()
+	await order()
+	check(book.station == 0 and trip.away() and not game.guide_warden, "Dispatch and Warden guidance wait for return")
+	game.tick_voyage(180.0)
+	game.warden.tick(.5)
+	game.player.position = POST
+	face_warden()
+	await ticks(3)
+	check(trip.space() == 60 and game.focus_kind == "warden", "Warden returns empty to the original post")
+	await press(KEY_E)
+	check(book.cargo.is_empty() and book.gold == gold + quote and trip.load_count == cargo.size(),
+			"Returned Warden pays once for the exact remainder")
 
 
 func run() -> void:
@@ -230,7 +304,7 @@ func run() -> void:
 	check(game.warden.global_transform == post and not game.warden.moving, "Warden stays put when the player leaves")
 	game.buy(3)
 	game.buy(3)
-	for piece in range(book.left[73]):
+	for piece in range(book.units(73)):
 		if book.trash + book.scrap == book.capacity():
 			break
 		if book.stored(Vector2i(73, piece)) < 0:
@@ -243,7 +317,9 @@ func run() -> void:
 	game.buy(3)
 	check(book.levels[3] == 6, "All six Warden ranks paid for")
 	var gold_before: int = book.gold
-	var price: int = book.price()
+	var price := 0
+	for id: Vector2i in book.cargo:
+		price += book.value(id)
 	await physics_frame
 	check(book.price() == price and price > 0 and book.gold == gold_before, "Rank VI requires a return trip")
 	game.player.position = POST
@@ -257,6 +333,7 @@ func run() -> void:
 	await press(KEY_E)
 	check(book.price() == 0 and book.gold == gold_before + price, "Manual settlement at rank VI")
 	check(game.warden.global_transform == returned, "Warden remained fixed during settlement")
+	await check_departure()
 	for i in range(1, 17):
 		var room := i % 16
 		var anchor: Vector2 = game.points[room * 6]
@@ -280,5 +357,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not failures:
-		print("PASS | hand, kit, lantern, broom, X, 16 fixed posts, E delivery, retired controls")
+		print("PASS | hand, kit, lantern, broom, X, 16 fixed posts, E delivery, split sale, absence and return")
 	quit(1 if failures else 0)

@@ -85,6 +85,11 @@ func run() -> void:
 	check(game.mode == "walk" and game.guide_warden, "Compass tab")
 	await key(KEY_X)
 	check(not game.guide_warden, "Compass toggle")
+	game.open("tools")
+	await process_frame
+	await process_frame
+	await capture("Reconsecration-Shop.png")
+	await key(KEY_ESCAPE)
 	# Exercise a real drawer from the viewport, with the default one-piece hand.
 	var bin: int = game.Plan.KEYS[0]
 	var at: Vector2 = game.storage.approach(bin)
@@ -113,18 +118,32 @@ func run() -> void:
 		check(game.mode == "walk" and game.active_bin == -1, "Esc closes a drawer")
 	else:
 		check(false, "Aimed E opens the first key drawer")
-	# A disposable profile lets the buttons exercise all three main items.
+	# A disposable profile lets the buttons exercise all four main items.
 	game.book.gold = 400
 	game.buy(1)
 	game.buy(1)
 	game.buy(0)
+	check(game.book.buy_roll(), "Roll setup")
 	game.book.bell = true
+	var wanted := ["Candle","Spectacles","PocketBook","Bedroll","Nest","LedgerBook","IronStrap"]
+	for id: Vector2i in game.book.Catalog.decor:
+		if wanted.has(game.book.kind(id)):
+			wanted.erase(game.book.kind(id))
+			check(game.book.clean(id.x,id.y) == 1, "Staging inventory item")
+	check(wanted.is_empty(), "Representative inventory")
+	game.loose.reset()
+	var before: int = game.book.total_left()
 	check(game.book.buy_lantern(), "Lantern setup")
 	game._sync_gear()
 	await key(KEY_TAB)
 	check(game.mode == "kit", "Tab opens equipment")
-	await capture("Reconsecration-Equipment.png")
-	for index in [2, 0, 1]:
+	await capture("Reconsecration-Inventory.png")
+	await click("documents")
+	check(game.mode == "documents" and game.hud.reader.records.is_empty(), "Empty journal from inventory")
+	await capture("Reconsecration-Journal.png")
+	await key(KEY_ESCAPE)
+	check(game.mode == "kit", "Return from journal to inventory")
+	for index in [2, 3, 0, 1]:
 		await click("equip", index)
 		check(game.mode == "walk" and game.book.equipped == index, "Select main item %d" % index)
 		check(game.lamp.visible and game.book.lantern_lit, "Lantern retained")
@@ -132,7 +151,7 @@ func run() -> void:
 	await click("lantern")
 	check(game.mode == "walk" and game.broom_equipped and not game.lamp.visible, "Independent belt slot")
 	check(game.held_button == MOUSE_BUTTON_NONE and game.pressed_button == MOUSE_BUTTON_NONE
-			and game.book.total_left() == 1632 and game.wait == 0, "Menu clicks stay in menus")
+			and game.book.total_left() == before and game.wait == 0, "Menu clicks stay in menus")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))

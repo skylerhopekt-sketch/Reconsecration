@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.7.0-playtest.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.7.0-playtest.1/Reconsecration-Project.zip)**
+**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.8.0-playtest.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.8.0-playtest.1/Reconsecration-Project.zip)**
 
 Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The first vigil is quiet. There are no spirits in this build.
 
@@ -10,19 +10,20 @@ Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This u
 
 ## One vigil across the grounds
 
-**Temple Reconsecration** measures every pickup across the temple, its hallways, the fenced courtyard and the graveyard. Every piece carries equal weight. The last of the 1,632 brings the meter to 100%. Bring your final load to the Warden to finish the vigil.
+**Temple Reconsecration** measures every pickup across the temple, its hallways, the fenced courtyard and the graveyard. Every piece carries equal weight. The last of the 1,748 brings the meter to 100%. Bring your final load to the Warden to finish the vigil.
 
 ## Controls
 
-**Esc** pauses the vigil and displays the controls. The tabs across the pause menu also work as shortcuts during play. **X** tracks the Warden, **N** opens field notes, and **M** opens the map. Press the same key again to return from the notes or map.
+**Esc** pauses walking and displays the controls. The Warden’s return clock keeps running while you use the menus. The tabs across the pause menu also work as shortcuts during play. **X** tracks the Warden, **N** opens field notes, and **M** opens the map. Press the same key again to return from the notes or map.
 
-Move with **WASD**, hold **Shift** to run and use the mouse to look around. Scroll the **wheel** to cycle through owned items, or open **Tab → Equipment** and select a card. The two icons at the bottom right show what you carry in your hand and on your belt. The bag works automatically.
+Move with **WASD**, hold **Shift** to run and use the mouse to look around. Scroll the **wheel** to cycle through owned items, or open **Tab → Inventory** and select a card. The two icons at the bottom right show what you carry in your hand and on your belt. The bag works automatically.
 
 | In hand | Left click | Right click |
 | --- | --- | --- |
 | Hand | Take one loose object | Nudge one object forward |
 | Broom | Push debris along the floor | Sweep debris into your bag |
 | Survey Bell | Mark the nearest accessible piece | Silence the bell and dismiss its mark |
+| Bag roll | Tie a clump together | Untie a sack on the floor |
 
 Hold either broom button for repeated strokes. A tin skitters over marble. A waterlogged book stops short. The broom can push a pile through a doorway even with a full bag.
 
@@ -30,13 +31,27 @@ Hold either broom button for repeated strokes. A tin skitters over marble. A wat
 
 ## Your first delivery
 
-With your hand selected, look down and left-click one piece. Follow the gold arrow to the armored drone. Press **E** within trading range to sell. Trash brings 1 gold and scrap brings 3. With empty cargo, press **E** at the Warden to browse his stock.
+With your hand selected, look down and left-click one piece. Follow the gold arrow to the armored drone. Press **E** within trading range to sell. Each of the 35 ordinary item types has a distinct base price. A paper cup earns 1 gold, a candle 5 and a pair of spectacles 27. **Tab** shows your hand, equipment, bag, individual prices and total sale value. With empty cargo, press **E** at the Warden to browse his stock.
 
 Spend 5 gold on a bag. Its second rank costs 14 gold, doubles capacity to ten and unlocks the first broom for 20 gold. You can also reach the upgrade tree through **Esc → Upgrades**.
 
-The Warden sells a **lantern** for **15 gold**. It lights when bought. Middle-click or select the belt slot in Equipment to switch it on or off. Switching tools leaves its light alone.
+The Warden sells a **lantern** for **15 gold**. It lights when bought. Middle-click or select the belt slot in Inventory to switch it on or off. Switching tools leaves its light alone.
 
 At **50%** the Warden offers a **Survey Bell** for **240 gold**. Ring it to trace the nearest accessible piece for 12 seconds. If a drawer holds the piece, the mark leads to its handle. The gold ring follows the object, even if your broom sends it down a hallway. Ring again after six seconds.
+
+## Salvage and transport
+
+The camp by the pews comes apart piece by piece. Take the spectacles and leave the pocket book, lift the pillow or carry out the bedroll. Check the pews for nests, the desks for ledgers and the music stands for loose sheets.
+
+After buying the first bag, pick up a **roll of 12 empty sacks for 12 gold** at the Warden. Equip the roll and left-click a loose piece in a clump. Two to six pieces become one sack on the floor. Take it by hand or sweep it into the bag. It uses one slot in both your bag and the Warden’s hold. Its price includes every piece inside. Untying a sack leaves its contents on the floor and uses up the original bag.
+
+At **25%** you can buy a salvage robot for **420 gold**. A second costs **680**. Use **Tab → Call here** to assign one to the current area. The two units take turns answering. A robot needs at least eight seconds per piece. When its six slots fill, aim at it and press **E** to transfer what fits. The robot leaves room furnishings, sacks and drawers to you. After a reload, your robots wait near the nave entrance with their loads.
+
+The Warden holds **60 slots**. He accepts what fits and pays for that portion. A full hold sends him to the dump for **three minutes**. Every trade and purchase pauses until he returns. Your remaining items stay in your bag. **Tab** shows the load or time remaining. Buy more cargo space at his post to raise the limit to **100, 160, 240 and 360**.
+
+## Documents
+
+The [writing template](Guides/Document-Template.txt) and [placement guide](Guides/Documents.md) are ready for future letters, reports, flyers and documents. Open **Esc → Finds → Documents** to review collected pages. The catalogue starts empty.
 
 ## The eight keys
 
@@ -48,13 +63,13 @@ Across the 16 areas, 32 of the 36 compartments begin with debris. Returning a pi
 
 **M** shows the keyring, lock states and a clue for the next key. Select an area on the plan to zoom in. The shield marks the Warden’s post. An active bell mark tracks the nearest piece found by your last toll. In the journal, select a room symbol and choose **Show on plan** to see the original site of a rare find.
 
-The Warden buys salvage for the faction that sent him. He waits in the nave. At **Warden II** you acquire a station permit. Stand in a different area and select **Tab → Assign Warden here** to order him to its fixed post. Once he arrives, he waits for the next order. A full bag points your compass back to him between bell marks. Approach and press **E** to trade, at every rank. Read his orders in **N**.
+The Warden buys salvage for the faction that sent him. He waits in the nave. At **Warden II** you acquire a station permit. Stand in a different area and select **Tab → Assign post** to order him to its fixed post. Once he arrives, he waits for the next order. A full bag points your compass back to him between bell marks. Approach and press **E** to trade, at every rank. Read his orders in **N**.
 
 The journal remains available at the end. Revisit the grounds for any unclaimed finds. Autosave remembers your discoveries, keyring, doors, contents of each compartment, equipment and displaced debris.
 
 [Upgrade tree and playstyles](Guides/Upgrades.md) · [Temple plan](Guides/Temple-Plan.png) · [Finds catalogue](Guides/The-25-Finds.png) · [Find locations with spoilers](Guides/Find-Locations-Spoilers.png)
 
-Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v4.json`. This playtest starts a fresh save and leaves older files untouched. The separate browser edition keeps its own local progress.
+Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v5.json`. This playtest starts a fresh save and leaves older files untouched. The separate browser edition keeps its own local progress.
 
 ## Editing
 

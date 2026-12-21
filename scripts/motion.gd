@@ -18,6 +18,7 @@ class Piece:
 	var velocity := Vector2.ZERO
 	var spin := 0.0
 	var hard: bool
+	var on_furniture: bool
 
 var _game
 var _loose
@@ -53,9 +54,17 @@ func rebuild(game, loose) -> void:
 			body.p = Vector2(obj.position.x, -obj.position.z)
 			body.yaw = obj.rotation.y
 			body.radius = clampf(loose._radii[k], .08, MAX_RADIUS)
+			body.on_furniture = loose.is_decor(body.id) and (obj.position.y > .36 or not loose._clear(body.p))
 			body.hard = i % 6 in [1, 4] or loose._types[k] == "Bottle"
 			match loose._types[k]:
-				"PaperCup", "FoodCarton", "Carton", "Newspaper":
+				"Sack":
+					body.mass = 2.6
+					body.drag = 7.0
+					body.radius = .225
+				"Bedroll", "Blanket", "SleepingMat", "CardboardMat":
+					body.mass = 3.2
+					body.drag = 8.0
+				"PaperCup", "FoodCarton", "Carton", "Newspaper", "DeskPapers", "SheetMusic", "Spectacles":
 					body.mass = .60
 				"SodaCan", "TinCan", "Bottle":
 					body.mass = .78
@@ -69,6 +78,7 @@ func rebuild(game, loose) -> void:
 				var pose: Vector3 = game.book.poses[body.id]
 				var point := Vector2(pose.x, pose.y)
 				if loose._clear(point):
+					body.on_furniture = false
 					body.p = point
 					body.yaw = pose.z
 					_display(body)
@@ -127,6 +137,23 @@ func _contact(body: Piece, speed: float) -> void:
 
 
 func _strike(body: Piece, direction: Vector2, speed: float, turn: float) -> void:
+	if body.on_furniture:
+		# A deliberate nudge pulls a raised item down to a clear place by
+		# the player. Boots and other rolling props cannot touch a shelf.
+		var here: Vector2 = _game.plan()
+		var spot := body.p
+		for step in range(1, 21):
+			spot = body.p.lerp(here, .05 * step)
+			if _loose._clear(spot):
+				break
+		if not _loose._clear(spot):
+			return
+		_erase(body, _cell(body.p))
+		body.p = spot
+		body.on_furniture = false
+		_insert(body, _cell(body.p))
+		direction = (here - spot).normalized()
+		speed = minf(speed, 1.7)
 	var impulse := speed / pow(body.mass, .32)
 	body.velocity = (direction * impulse + body.velocity * .13).limit_length(MAX_SPEED)
 	body.spin = clampf(body.spin * .2 + impulse * turn, -9.0, 9.0)
@@ -160,6 +187,8 @@ func _boots(old: Vector2, here: Vector2, dt: float) -> void:
 		return
 	var ahead := travel / distance
 	for body in nearby(here, SHOE + MAX_RADIUS):
+		if body.on_furniture:
+			continue
 		var offset := body.p - here
 		var contact := SHOE + body.radius
 		if offset.length_squared() >= contact * contact:
@@ -197,7 +226,7 @@ func _move(body: Piece, delta: Vector2) -> void:
 
 func _collide(body: Piece) -> void:
 	for other in nearby(body.p, body.radius + MAX_RADIUS):
-		if other == body:
+		if other == body or other.on_furniture:
 			continue
 		var delta := other.p - body.p
 		var gap := body.radius + other.radius

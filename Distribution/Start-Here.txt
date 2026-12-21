@@ -1,44 +1,39 @@
 RECONSECRATION    /    The First Vigil    /    @VERSION@
 
 Extract the ZIP and run Reconsecration.exe. Press Enter to begin.
-Press Esc for the controls, upgrades, finds journal and sound settings.
+Esc opens controls and menus. Move with WASD, run with Shift, look with
+the mouse. Scroll through owned items or press Tab for your inventory.
 
-Move with WASD. Hold Shift to run. Look with the mouse.
-Scroll to cycle owned items or press Tab to open Equipment.
-
-Hand         Left click takes one piece. Right click nudges it forward.
+Hand         Left click takes one piece. Right click nudges it.
 Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
+Bag roll     Left click a clump to bag it. Right click a sack to untie it.
 
-E works on the Warden, doors, furniture and special finds. Take a single
-piece back to the armored drone and press E to sell. Press E again with
-empty cargo to browse equipment. A bottle brings 1 gold and a tin brings 3.
+Press E at the Warden to sell what fits. With empty hands, E opens his
+shop. A candle sells for 5 gold, enough for the first five-slot bag.
+Bag II costs 14 more and unlocks the 20-gold broom. Middle click toggles
+the belt lantern once you have bought it. Press X to find the Warden.
 
-The first bag holds five pieces and costs 5 gold. Spend 14 more for ten
-slots. The first broom then costs 20. The bag works automatically.
-The Warden sells a lantern for 15 gold. Middle click or select the lantern
-slot in Equipment to switch the light. It stays on when you change tools.
+A roll costs 12 gold for 12 bags after Bag I. Collect the tied sack by
+hand or broom. Its contents take one slot and retain their full value.
+The Warden holds 60 slots. Upgrade the hold at his post. When he leaves
+for the dump, all trade stops for three minutes. Check Tab for the timer.
 
-X tracks the Warden. N opens the field notes. M shows the map and keys.
+At 25%, buy a floor robot. Tab lets you call it to a room. It takes at
+least eight seconds per loose piece. Press E to take its six-slot load.
+At 50%, buy the Survey Bell to mark the nearest remaining item.
 
-The eight side rooms begin locked. Search the nave for the first key.
-Press E at a drawer handle or chest. Click a piece to take it, select a
-carried piece to store it, or tip the debris onto the floor for the broom.
+M shows the map, keyring and next clue. Eight doors begin locked.
+Search the nave for the first key. Press E at a drawer handle or chest.
+Click a piece to take it, select cargo to store it or tip out the contents.
 Select Take key even with a full hand. Press E or Esc to close the drawer.
 Press E at a matching door. The next key is somewhere beyond it.
-The map shows a clue for each missing key.
 
-After buying Warden II, open Equipment in a different area and choose
-Assign Warden here. He travels to that post and waits for your next order.
+Press N for field notes. Esc opens the journal through Finds. The
+Documents tab is reserved for future pages. After clearing a special
+find, press E to recover it. Sell any of the 25 finds from the journal.
+At 1,748 collected pieces sell the last load to finish the vigil.
 
-Each piece picked up anywhere on the grounds advances Temple Reconsecration.
-At 50%, the Warden offers a brass Survey Bell for 240 gold. Ring it to
-trace a floor item or drawer for 12 seconds. It recharges in six seconds.
-
-When you uncover a special find, aim at it and press E to recover it.
-The journal records all 25 finds and lets you sell them separately.
-After all 1,632 pieces are picked up, sell the last load to finish.
-
-This playtest saves your progress, keys and stored pieces automatically in
-%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v4.json
-It leaves earlier versions’ saves untouched.
+The game saves automatically in
+%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v5.json
+Earlier versions' saves remain untouched.

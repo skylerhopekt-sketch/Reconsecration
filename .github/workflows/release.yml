@@ -23,7 +23,7 @@ jobs:
           set -eu
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
-          for check in economy finds hud controls field motion survey doors storage smoke finds_ui explore; do
+          for check in economy finds hud controls field motion survey doors storage hauling robots documents smoke finds_ui explore; do
             timeout 180 "$engine" --headless --script "res://tests/$check.gd"
           done
       - name: Export the Windows game and package the source
@@ -32,7 +32,7 @@ jobs:
           exe="$RUNNER_TEMP/Reconsecration.exe"
           "$RUNNER_TEMP/engine/godot" --headless --export-release 'Windows Desktop' "$exe"
           python3 Distribution/assemble.py "$exe"
-      - name: Capture the controls, map, storage and equipment screens
+      - name: Capture the controls, map, storage, inventory and journal
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
@@ -53,7 +53,8 @@ jobs:
         run: |
           set -eu
           version=$(cat Distribution/version.txt)
-          gh release create "$version" --prerelease --target "$GITHUB_SHA" --title "Reconsecration · The Keyring Playtest" --notes-file Distribution/notes.md release/*
+          cp Guides/Document-Template.txt release/
+          gh release create "$version" --prerelease --target "$GITHUB_SHA" --title "Reconsecration · Cargo and Papers Playtest" --notes-file Distribution/notes.md release/*
           echo "tag=$version" >> "$GITHUB_OUTPUT"
           echo "checksum=$(sha256sum release/Reconsecration-Windows.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
   windows:

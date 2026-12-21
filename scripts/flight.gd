@@ -6,6 +6,8 @@ const FRAME: PackedScene = preload("res://assets/warden.glb")
 const START := Vector2(1.40, 4.20)
 const HEIGHT := 1.43
 const SPEED := 6.0
+const CLIMB := 3.0
+const ROUND_TRIP := preload("res://scripts/voyage.gd").ROUND_TRIP
 
 var _game
 var _grid: AStarGrid2D
@@ -15,9 +17,14 @@ var _jets: OmniLight3D
 var _route := PackedVector2Array()
 var _next := 0
 var _flash := 0.0
+var _armor: Array[GeometryInstance3D] = []
+var _dump := false
+var _inbound := false
+var _home_yaw := 0.0
+var _distance := PackedFloat64Array()
 var moving: bool:
 	get:
-		return _next < _route.size()
+		return _next < _route.size() or (_game != null and _game.book.voyage.away())
 
 
 func setup(game) -> void:
@@ -26,6 +33,7 @@ func setup(game) -> void:
 	name = "Warden"
 	_frame = FRAME.instantiate() as Node3D
 	add_child(_frame)
+	_armor.assign(_frame.find_children("*","GeometryInstance3D",true,false))
 	_visor = _lamp(Vector3(0, .20, .45), Color(1, .66, .29), 1.35)
 	_jets = _lamp(Vector3(0, -.69, .02), Color(1, .49, .18), 1.85)
 	reset()
@@ -46,11 +54,19 @@ func _lamp(offset: Vector3, tint: Color, radius: float) -> OmniLight3D:
 # Neither the player's location nor their cargo can change it in flight.
 func reset() -> void:
 	_route.clear()
+	_distance.clear()
 	_next = 0
 	_flash = 0.0
+	_dump = false
+	_inbound = false
+	_fade(0.0)
 	_take_post()
 	_visor.light_energy = .095
 	_jets.light_energy = .67
+	if _game.book.voyage.away():
+		_depart()
+		# A loaded trip never replays the departure.
+		_dump_pose(0.0,true)
 
 
 func _post(room: int) -> Vector2:
@@ -124,6 +140,103 @@ func paid() -> void:
 	_flash = 1.0
 
 
+func _fade(amount: float) -> void:
+	visible = amount < 1.0
+	for part in _armor:
+		part.transparency = amount
+
+
+func _airway() -> PackedVector2Array:
+	# Allow for both turbines and pauldrons at cruising height. Pocket
+	# doors monitor _route and open ahead of an authorized flight.
+	var grid := AStarGrid2D.new()
+	grid.region = _grid.region
+	grid.cell_size = _grid.cell_size
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for collider: CollisionShape3D in _game.find_children("*","CollisionShape3D",true,false):
+		if not collider.shape is BoxShape3D or _game.doors.is_ancestor_of(collider):
+			continue
+		var size := (collider.global_basis * (collider.shape as BoxShape3D).size).abs()
+		var at := collider.global_position
+		if at.y + size.y*.5 <= .8 or at.y - size.y*.5 >= 2.35:
+			continue
+		var center := Vector2(at.x,-at.z)
+		var margin := Vector2(size.x,size.z)*.5 + Vector2.ONE*.82
+		var first := Vector2i(((center-margin)/grid.cell_size).ceil())
+		var end := Vector2i(((center+margin)/grid.cell_size).floor())+Vector2i.ONE
+		grid.fill_solid_region(Rect2i(first,end-first).intersection(grid.region),true)
+	var home := Vector2(global_position.x,-global_position.z)
+	var sky := Vector2(0,-9)
+	match _game.book.station:
+		12: sky = Vector2(0,-30)
+		13: sky = Vector2(-17,-30)
+		14: sky = Vector2(17,-30)
+	# The first post is tucked by a pew. Rise above its arm before
+	# turning down the aisle. All other posts have full clearance.
+	var start: Vector2i = _game._nearest_cell(home)
+	if _game.book.station == 0:
+		start = _game._nearest_cell(Vector2(1,4))
+	var route := grid.get_point_path(start,_game._nearest_cell(sky))
+	if route.is_empty():
+		push_error("No Warden flight path from the assigned post")
+		return route
+	if not route[0].is_equal_approx(home):
+		route.insert(0,home)
+	return route
+
+
+func _depart() -> void:
+	_dump = true
+	_inbound = false
+	_home_yaw = rotation.y
+	_route = _airway()
+	_next = 0
+	_distance = PackedFloat64Array([0.0])
+	for i in range(1,_route.size()):
+		_distance.append(_distance[-1]+_route[i-1].distance_to(_route[i]))
+
+
+func _dump_pose(delta: float, restored: bool = false) -> void:
+	if _route.is_empty():
+		hide()
+		return
+	# Sample the ledger's clock directly so pausing, saving and reloading
+	# do not alter the three-minute round trip. Reverse the same air lane.
+	var remaining: float = _game.book.voyage.seconds
+	if not _inbound and (restored or remaining <= ROUND_TRIP*.5):
+		_inbound = true
+		_route.reverse()
+	var phase := remaining if _inbound else ROUND_TRIP-remaining
+	var cruise := _distance[-1]/SPEED
+	var ramp := minf(.48,cruise)
+	var travel := clampf(phase-.32,0,cruise+ramp)
+	var ascent := maxf(0,phase-.32-cruise-ramp)
+	if ascent >= CLIMB:
+		_next = _route.size()
+		if visible:
+			_fade(1.0)
+		return
+	var dim := smoothstep(CLIMB-.95,CLIMB,ascent)
+	_fade(dim)
+	# Integrate a constant-speed leg with symmetric acceleration ramps.
+	var distance := SPEED * (travel-.5*ramp + (maxf(0,ramp-travel)**2
+			- maxf(0,travel-cruise)**2)/(2*ramp))
+	var j := clampi(_distance.bsearch(distance),1,_distance.size()-1)
+	var part := inverse_lerp(_distance[j-1],_distance[j],distance)
+	_next = _route.size()-j if _inbound else j
+	var p := _route[_next-1].lerp(_route[_next],1.0-part if _inbound else part)
+	var heading := _route[mini(_next+2,_route.size()-1)] - _route[_next-1]
+	var yaw := atan2(heading.x,-heading.y)
+	var lift := smoothstep(.12,.66,phase)
+	var pitch := .074*lift*(1.0-smoothstep(0,.55,ascent))
+	global_position = Vector3(p.x,HEIGHT+.22*lift+4.0*ascent*ascent,-p.y)
+	rotation.y = lerp_angle(_home_yaw,lerp_angle(rotation.y,yaw,1.0-exp(-9.0*delta)),lift)
+	rotation.x = pitch
+	_jets.light_energy = (.67 + 1.28*lift + .3*sin(phase*17.0)*lift)*(1.0-dim)
+	_visor.light_energy = (.095 + 2.6*_flash*_flash)*(1.0-dim)
+
+
 func _advance(delta: float) -> void:
 	var budget := delta * SPEED
 	var position_2d := Vector2(global_position.x, -global_position.z)
@@ -145,8 +258,16 @@ func _advance(delta: float) -> void:
 
 
 func tick(delta: float) -> void:
+	_flash = maxf(0.0, _flash - delta * 2.1)
+	if _game.book.voyage.away():
+		if not _dump:
+			_depart()
+		_dump_pose(delta)
+		return
+	if _dump:
+		reset()
+		return
 	if moving:
 		_advance(delta)
-	_flash = maxf(0.0, _flash - delta * 2.1)
 	_visor.light_energy = .095 + 2.6 * _flash * _flash
 	_jets.light_energy = .98 if moving else .67

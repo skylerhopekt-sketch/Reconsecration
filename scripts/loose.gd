@@ -2,6 +2,10 @@ extends Node3D
 ## One physical prop per ledger bit. A collected piece keeps its place in the
 ## layout so a reload never rearranges the remaining rubbish.
 const Plan := preload("res://scripts/storage_plan.gd")
+const Catalog := preload("res://scripts/salvage.gd")
+const Camp := preload("res://scripts/camp.gd")
+const Candles := preload("res://scripts/candles.gd")
+const Furnishings := preload("res://scripts/room_clutter.gd")
 const MODELS := preload("res://assets/items.glb")
 const CATALOGUE := "res://assets/items.json"
 const GOLDEN_ANGLE := 2.399963229728653
@@ -13,7 +17,8 @@ var _offset := PackedInt32Array()
 var _props: Array[MeshInstance3D] = []
 var _rest: Array[Transform3D] = []
 var _centers := PackedVector3Array()
-var _names := PackedStringArray()
+var _meshes: Array[Mesh] = []
+var _sack_mesh := preload("res://scripts/bag_models.gd").sack()
 var _radii := PackedFloat32Array()
 var _types := PackedStringArray()
 var motion := preload("res://scripts/motion.gd").new()
@@ -35,20 +40,27 @@ func setup(game) -> void:
 	_glow.emission_energy_multiplier = 0.85
 	var library := MODELS.instantiate()
 	var entries: Array = JSON.parse_string(FileAccess.get_file_as_string(CATALOGUE))
-	var variants := {"trash": [], "scrap": []}
+	var variants := {}
 	for entry: Dictionary in entries:
 		var original := library.get_node(NodePath(entry["node"])) as MeshInstance3D
 		var bounds := original.mesh.get_aabb()
 		var radius := maxf(bounds.size.x, bounds.size.z) * 0.535
 		if entry["node"] in ["OldBook", "Newspaper", "FoodCarton", "Rag"]:
 			radius *= 1.09
-		variants[entry["kind"]].append([original.mesh, str(entry["name"]), radius, bounds.get_center(), entry["node"]])
+		variants[entry.node] = [original.mesh, radius]
 	library.free()
 	for pos: Vector3 in game.find_points:
 		_reserve(Vector2(pos.x, -pos.z), 0.285)
+	var architecture := game.get_node("Architecture") as Node3D
+	var decor := Camp.extract(architecture)
+	decor.append_array(Candles.extract(architecture))
+	decor.append_array(Furnishings.extract(architecture))
+	if decor.size() != Catalog.decor.size():
+		push_error("Expected %d pieces of set dressing, found %d" % [Catalog.decor.size(), decor.size()])
+		return
 	for i in range(game.points.size()):
 		_offset.append(_props.size())
-		_cluster(i, variants["scrap" if i % 6 in [1, 4] else "trash"])
+		_cluster(i, variants, decor)
 	_offset.append(_props.size())
 	for room in range(game.book.rooms.size()):
 		_arrange(room)
@@ -85,32 +97,48 @@ func _clear(p: Vector2) -> bool:
 	return _grid.region.has_point(cell) and not _grid.is_point_solid(cell) and not _game.doors.blocks(p)
 
 
-func _cluster(i: int, pool: Array) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 729533 + 104729 * i
-	var room := floori(i / 6.0)
-	var count := int(_game.book.rooms[room]["units"])
+func is_decor(id: Vector2i) -> bool:
+	return id.y >= Catalog.variants[id.x].size()
+
+
+func _cluster(i: int, pool: Dictionary, decor: Array[Dictionary]) -> void:
 	var anchor: Node3D = _game.piles[i]
-	var deck: Array = []
-	for slot in range(count):
-		# Draw without replacement for variety, independently of the save state.
-		if deck.is_empty():
-			deck = pool.duplicate()
-		var variant: Array = deck.pop_at(rng.randi_range(0, deck.size() - 1))
-		var size := rng.randf_range(0.82, 0.99)
-		_radii.append(float(variant[2]) * size)
+	for slot in range(_game.book.units(i)):
+		var id := Vector2i(i, slot)
 		var obj := MeshInstance3D.new()
 		obj.name = "Pickup%02d_%02d" % [i, slot]
-		obj.mesh = variant[0]
 		obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		obj.rotation.y = rng.randf_range(-PI, PI)
-		obj.scale = Vector3.ONE * size
 		anchor.add_child(obj)
+		var kind := Catalog.kind(id)
+		if is_decor(id):
+			var extra: Array = Catalog.extras[i][slot - Catalog.variants[i].size()]
+			var entry: Dictionary = decor[extra[1]]
+			if entry.type != kind:
+				push_error("Unexpected clutter at %s: %s, expected %s" % [id,entry.type,kind])
+			obj.mesh = entry.mesh
+			obj.global_transform = entry.transform
+			Candles.attach_light(obj, entry)
+			var box := obj.get_aabb()
+			var radius := clampf(maxf(box.size.x,box.size.z)*.48,.05,.27)
+			_radii.append(radius)
+			var at := Vector2(obj.position.x, -obj.position.z)
+			if obj.position.y <= .38:
+				_reserve(at, radius)
+				if box.size.x > 1.0:
+					for dx: float in [-.68,-.35,.35,.68]:
+						_reserve(at+Vector2.RIGHT.rotated(obj.rotation.y)*dx, .27)
+		else:
+			var variant: Array = Catalog.variants[i][slot]
+			var size: float = variant[1]
+			_radii.append(float(pool[kind][1]) * size)
+			obj.mesh = pool[kind][0]
+			obj.rotation.y = variant[2]
+			obj.scale = Vector3.ONE * size
 		_props.append(obj)
+		_meshes.append(obj.mesh)
 		_rest.append(obj.transform)
-		_centers.append(variant[3])
-		_names.append(variant[1])
-		_types.append(variant[4])
+		_centers.append(obj.get_aabb().get_center())
+		_types.append(kind)
 
 
 func _arrange(room: int) -> void:
@@ -160,7 +188,7 @@ func piece(i: int, s: int) -> MeshInstance3D:
 
 
 func label(i: int, s: int) -> String:
-	return _names[_offset[i] + s]
+	return _game.book.title(Vector2i(i, s))
 
 
 func spot(i: int, s: int) -> Vector3:
@@ -181,7 +209,9 @@ func nearest(p: Vector2) -> Vector2i:
 			if _game.book.masks[i] & (1 << slot):
 				continue
 			var bin: int = _game.book.stored(Vector2i(i, slot))
-			var point: Vector3 = _game.storage.point(bin) if bin >= 0 else spot(i, slot)
+			if bin >= _game.book.SACK_BIN:
+				continue # The sack lead is tracked instead.
+			var point: Vector3 = _game.container_point(bin) if bin >= 0 else spot(i, slot)
 			var at := Vector2(point.x, -point.z)
 			var door := Plan.door_for_room(_game.area_at(at))
 			if door >= 0 and _game.doors.locked(door):
@@ -202,35 +232,92 @@ func reset() -> void:
 			obj.transform = _rest[k]
 			obj.transparency = 0.0
 			var slot := k - _offset[i]
-			obj.visible = (mask & (1 << slot)) == 0 and _game.book.stored(Vector2i(i, slot)) < 0
+			var id := Vector2i(i, slot)
+			var packed: bool = _game.book.sack_heads.has(id)
+			obj.visible = (mask & (1 << slot)) == 0 and _game.book.stored(id) < 0
+			if obj.has_node("WickLight"):
+				obj.get_node("WickLight").visible = not packed
+			if packed:
+				obj.mesh = _sack_mesh
+				obj.scale = Vector3.ONE
+			else:
+				obj.mesh = _meshes[k]
+			_types[k] = _game.book.kind(id)
+			_centers[k] = obj.get_aabb().get_center()
 	motion.rebuild(_game, self)
 
 
-# Reuse the layout spatial hash to scatter the actual contents in clear
-# spots within reach of the furniture. Anything that cannot fit stays inside.
-func tip_out(bin: int) -> int:
-	var center: Vector2 = _game.storage.approach(bin)
+# A roll binds the actual nearby IDs. The first piece lends its place on
+# the floor to the tied sack, so brushes and footsteps can move it.
+func wrap_clump(head: Vector2i) -> int:
+	var first = motion._all.get(head)
+	if not first or first.on_furniture or _game.book.sack_heads.has(head):
+		return 0
+	var ids: Array[Vector2i] = [head]
+	var nearby := motion.nearby(first.p, 1.2)
+	nearby.sort_custom(func(a, b): return first.p.distance_squared_to(a.p) < first.p.distance_squared_to(b.p))
+	for body in nearby:
+		if body == first or body.on_furniture or _game.book.sack_heads.has(body.id):
+			continue
+		if first.p.distance_to(body.p) > 1.2:
+			break
+		if body.p.distance_to(_game.plan()) > _game.REACH or not _game._visible_from_here(spot(body.id.x, body.id.y)):
+			continue
+		if not _clear(first.p.lerp(body.p, .5)):
+			continue
+		ids.append(body.id)
+		if ids.size() == _game.book.SACK_CAPACITY:
+			break
+	if not _game.book.wrap(ids, Vector3(first.p.x,first.p.y,first.yaw)):
+		return 0
+	reset()
+	return ids.size()
+
+
+func untie(head: Vector2i) -> bool:
+	var first = motion._all.get(head)
+	if not first or not _game.book.sack_heads.has(head):
+		return false
+	var bin: int = _game.book.sack_heads[head]
+	var poses := _spill_spots(first.p, _game.area_at(first.p), _game.book.bins[bin])
+	if not _game.book.unwrap(head, poses):
+		return false
+	reset()
+	return true
+
+
+# Search from the container outwards for spots in the same room.
+func _spill_spots(center: Vector2, room: int, items: Array) -> Array[Vector3]:
 	for body in motion.nearby(center, 3.2):
 		_reserve(body.p, body.radius)
 	for pos: Vector3 in _game.find_points:
 		_reserve(Vector2(pos.x, -pos.z), .285)
 	_reserve(_game.plan(), .34)
-	var count := 0
+	var positions: Array[Vector3] = []
 	var trial := 0
-	for id: Vector2i in _game.book.bins[bin].duplicate():
-		var radius := _radii[_offset[id.x] + id.y]
+	for id: Vector2i in items:
+		var radius := .23 if _game.book.sack_heads.has(id) else _radii[_offset[id.x] + id.y]
 		while trial < 700:
 			var p := center + Vector2.RIGHT.rotated(trial * GOLDEN_ANGLE) * (.092 * sqrt(trial))
 			trial += 1
-			if not _clear(p) or _game.area_at(p) != Plan.room(bin) or not _fits(p, radius):
+			if not _clear(p) or _game.area_at(p) != room or not _fits(p, radius):
 				continue
 			if not _game._visible_from_here(Vector3(p.x, .18, -p.y)):
 				continue
-			if _game.book.spill(bin, id, Vector3(p.x, p.y, randf_range(-PI, PI))):
-				_reserve(p, radius)
-				count += 1
+			_reserve(p, radius)
+			positions.append(Vector3(p.x, p.y, randf_range(-PI, PI)))
 			break
 	_occupied.clear()
+	return positions
+
+
+func tip_out(bin: int) -> int:
+	var items: Array = _game.book.bins[bin].duplicate()
+	var poses := _spill_spots(_game.storage.approach(bin), Plan.room(bin), items)
+	var count := 0
+	for i in poses.size():
+		if _game.book.spill(bin, items[i], poses[i]):
+			count += 1
 	if count:
 		reset()
 	return count

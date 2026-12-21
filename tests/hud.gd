@@ -8,22 +8,9 @@ class TestFurniture:
 	func label(_bin: int) -> String:
 		return "Oak drawer"
 
-class TestSalvage:
-	var _offset := PackedInt32Array()
-	var _types := PackedStringArray()
-	var names := PackedStringArray()
-
-	func setup(book) -> void:
-		var items: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/items.json"))
-		for count in book.left:
-			_offset.append(_types.size())
-			for slot in count:
-				var item: Dictionary = items[_types.size() % items.size()]
-				_types.append(item.node)
-				names.append(item.name)
-
-	func label(index: int, slot: int) -> String:
-		return names[_offset[index]+slot]
+class TestRobots:
+	func status() -> String:
+		return "1 unit   ·   0/6"
 
 class TestLedger:
 	extends "res://scripts/ledger.gd"
@@ -35,7 +22,8 @@ var hud
 var book := TestLedger.new()
 var mode := "walk"
 var active_bin: int = Plan.KEYS[0]
-var loose := TestSalvage.new()
+var robots := TestRobots.new()
+var robot_called := false
 var storage := TestFurniture.new()
 var doors := {"_doors": []}
 var area := 0
@@ -57,6 +45,7 @@ var target := -1
 var note_time := 4.0
 var toast := "The last pile"
 var selected := 0
+var document_id := ""
 var muted := false
 var sales := ""
 var player := CharacterBody3D.new()
@@ -67,7 +56,6 @@ func _initialize() -> void:
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/layout.json"))
 	for p: Array in layout.piles:
 		points.append(Vector2(p[0],p[1]))
-	loose.setup(book)
 	for area_index in Plan.DESTINATIONS:
 		doors._doors.append({"center":points[area_index*6]})
 	hud = preload("res://scripts/hud.gd").new()
@@ -123,6 +111,26 @@ func buy_bell() -> void:
 	assert(near_warden() and book.buy_bell())
 
 
+func buy_hold() -> void:
+	var amount := book.voyage.cost()
+	assert(near_warden() and not book.voyage.away() and amount >= 0 and book.gold >= amount)
+	book.gold -= amount
+	book.voyage.rank += 1
+
+
+func buy_roll() -> void:
+	assert(near_warden() and book.buy_roll())
+
+
+func buy_robot() -> void:
+	assert(near_warden() and book.buy_robot())
+
+
+func call_robot() -> void:
+	robot_called = true
+	mode = "walk"
+
+
 func buy_lantern() -> void:
 	assert(near_warden() and book.buy_lantern())
 
@@ -162,6 +170,12 @@ func buy(index: int) -> void:
 	assert(success)
 
 
+func read_document(id: String) -> void:
+	assert(book.archive.has(id))
+	document_id = id
+	book.archive.mark_read(id)
+
+
 func open(page: String) -> void:
 	mode = page
 
@@ -172,8 +186,9 @@ func back() -> void:
 
 func trade(all: bool) -> void:
 	assert(all)
+	var expected := book.finds_value()
 	var gain := book.sell_finds()
-	assert(gain == 2500)
+	assert(gain == expected)
 
 
 func prompt() -> String:
@@ -249,6 +264,14 @@ func _search_furniture() -> void:
 			assert(book.clean(pile,slot) == 1)
 		if book.cargo.size() == book.capacity():
 			break
+	await _show_page("kit")
+	assert(hud._cargo_pages() == ceili(float(book.capacity())/hud.INVENTORY_PAGE))
+	assert(not _clickable("deposit") and _clickable("cargo_page",1))
+	await _click("cargo_page",1)
+	assert(hud.cargo_page == 1)
+	hud._action("cargo_page",500)
+	await _show_page("kit")
+	assert(hud.cargo_page == hud._cargo_pages()-1 and not _clickable("cargo_page",1))
 	await _show_page("storage")
 	assert(book.cargo.size() == book.capacity() and hud._cargo_pages() > 1)
 	await _click("cargo_page",1)
@@ -315,7 +338,7 @@ func _equipment() -> void:
 	await _show_page("kit")
 	await _click("lantern")
 	assert(book.lantern_lit)
-	for kind in ["warden","find","door","storage",""]:
+	for kind in ["warden","find","door","storage","robot",""]:
 		focus_kind = kind
 		await _show_page("walk")
 		assert(hud.hits.is_empty())
@@ -324,18 +347,128 @@ func _equipment() -> void:
 	guide_warden = false
 
 
+func _inventory() -> void:
+	player.position = Vector3(drone.x,0,-drone.y)
+	book.gold = book.ROLL_PRICE + book.cost(1)
+	await _show_page("tools")
+	assert(not _clickable("buy_roll") and not _clickable("buy_robot"))
+	await _click("buy",1)
+	await _click("buy_roll")
+	assert(book.bags_left == book.ROLL_SIZE and book.gold == 0)
+	await _show_page("kit")
+	await _click("equip",book.ROLL)
+	assert(book.equipped == book.ROLL and mode == "walk")
+	var ids: Array[Vector2i] = [Vector2i(2,0),Vector2i(3,0)]
+	var worth := book.value(ids[0]) + book.value(ids[1])
+	assert(book.wrap(ids,Vector3.ZERO))
+	assert(book.clean(2,0) == 1 and book.price() == worth)
+	await _show_page("kit")
+	assert(hud._category(ids[0]) == "Sealed sack")
+	await _show_page("storage")
+	assert(_clickable("deposit",0))
+	book.reset()
+	player.position = Vector3(0,0,-2)
+
+
+func _voyage() -> void:
+	book.gold = book.voyage.cost()
+	var next := book.voyage.next_capacity()
+	await _show_page("tools")
+	assert(not _clickable("buy_hold"))
+	player.position = Vector3(drone.x,0,-drone.y)
+	await _show_page("tools")
+	await _click("buy_hold")
+	assert(book.voyage.capacity() == next and book.gold == 0)
+	book.gold = 5000
+	selected = 0
+	book.left[book.finds[0].pile] = 0
+	assert(book.claim_find(0))
+	await _show_page("finds")
+	assert(_clickable("single") and _clickable("review"))
+	await _click("review")
+	book.voyage.accept(book.voyage.space())
+	await _show_page("finds")
+	assert(not _clickable("review") and not _clickable("single") and not _clickable("confirm"))
+	hud._action("single")
+	assert(not book.sold[0])
+	await _show_page("tools")
+	for hit in hud.hits:
+		assert(not hit.action.begins_with("buy"))
+	await _show_page("walk")
+	await _show_page("map")
+	assert(hud._station_label() == book.voyage.status())
+	await _show_page("pause")
+	assert(not _clickable("guide"))
+	await _show_page("kit")
+	assert(not _clickable("guide") and not _clickable("station"))
+	book.voyage.tick(book.voyage.ROUND_TRIP)
+	await _show_page("tools")
+	assert(_clickable("buy_hold") and _clickable("buy_lantern"))
+	await _show_page("finds")
+	assert(_clickable("single") and _clickable("review"))
+	book.reset()
+	player.position = Vector3(0,0,-2)
+
+
+func _documents() -> void:
+	var source: Array[Dictionary] = book.archive.records.duplicate(true)
+	var records: Array[Dictionary] = []
+	for i in 9:
+		records.append({"id":str(i),"kind":["document","flyer","letter","report"][i%4],
+				"title":"Test %d" % i,"byline":"A","date":"2026",
+				"body":"First\n\nSecond\n"+"word ".repeat(730)+"W".repeat(130)+" final"})
+	assert(book.archive.load_records(records))
+	await _show_page("notes")
+	await _click("documents")
+	assert(mode == "documents" and hud.reader.records.is_empty() and not _clickable("document"))
+	await _click("finds")
+	assert(mode == "finds")
+	for i in 8:
+		assert(book.archive.discover(str(i)))
+	await _click("documents")
+	assert(hud.reader.index_pages() == 2 and hud.reader.records.size() == 8)
+	await _click("document",0)
+	assert(document_id == "0" and book.archive.unread_count() == 7)
+	assert(hud.reader.lines[0] == "First" and hud.reader.lines[1].is_empty() and hud.reader.lines[2] == "Second")
+	assert(hud.reader.lines[-1].ends_with("final") and hud.reader.paper_pages() > 2)
+	await _click("paper_page",1)
+	assert(hud.reader.paper_page == 1)
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_WHEEL_UP
+	event.pressed = true
+	event.position = hud.reader.paper_rect.get_center()
+	hud._input(event)
+	await _show_page("documents")
+	assert(hud.reader.paper_page == 0)
+	await _click("document",1)
+	assert(document_id == "1" and book.archive.unread_count() == 6)
+	await _click("index_page",1)
+	assert(not _clickable("document",8))
+	await _click("document",7)
+	assert(document_id == "7" and hud.reader.index_page == 1)
+	await _click("finds")
+	await _show_page("kit")
+	await _click("documents")
+	assert(hud.reader.index_page == 1 and hud.reader.record_id == "7")
+	await _click("back")
+	document_id = ""
+	book.reset()
+	assert(book.archive.load_records(source))
+
+
 func _survey() -> void:
 	player.position = Vector3(drone.x,0,-drone.y)
 	book.gold = book.BELL_PRICE
 	assert(book.progress_text() == "0.00%")
 	await _show_page("tools")
 	assert(not _clickable("buy_bell"))
-	var to_collect := floori(book.total_pieces() * .5)
+	var to_collect := ceili(book.total_pieces() * .5)
 	for i in book.left.size():
 		var count := mini(to_collect,book.left[i])
 		book.left[i] -= count
 		to_collect -= count
-	assert(book.progress_text() == "50.00%")
+	book._refresh()
+	assert(book.progress() >= 0.5 and book.robot_unlocked())
 	player.position = Vector3(0,0,-2)
 	await _show_page("tools")
 	assert(not _clickable("buy_bell"))
@@ -368,6 +501,15 @@ func _survey() -> void:
 	assert(ping_requests == 0)
 	ping_wait = 0.0
 	guide_distance = 0.0
+	for i in book.MAX_ROBOTS:
+		book.gold = book.robot_cost()
+		await _show_page("tools")
+		await _click("buy_robot")
+		assert(book.robots == i+1 and book.gold == 0)
+	assert(not _clickable("buy_robot"))
+	await _show_page("kit")
+	await _click("call_robot")
+	assert(robot_called)
 	target = -1
 	book.reset()
 	player.position = Vector3(0,0,-2)
@@ -394,11 +536,16 @@ func _practice() -> void:
 	await _show_page("map")
 	await _show_page("walk")
 	assert(near_warden())
+	await _show_page("kit")
 	var receipt := book.sell()
-	assert(receipt == 1)
+	assert(receipt == book.value(Vector2i(90,0)))
 	target = -1
 	guide_warden = false
-	book.gold = 10000
+	var budget := 0
+	for tool in book.tools:
+		for price in tool.cost:
+			budget += int(price)
+	book.gold = budget
 	await _show_page("tools")
 	assert(_shop_choices() == [1])
 	await _click("buy",1)
@@ -440,7 +587,7 @@ func _practice() -> void:
 		while book.cost(i) >= 0:
 			await _click("buy",i)
 	assert(_shop_choices().is_empty())
-	assert(book.total_earned() == 10000)
+	assert(book.total_earned() == budget)
 	assert(book.clean(84,0) == 1)
 	assert(hud._station_label().contains("East Graves"))
 	book.reset()
@@ -451,14 +598,14 @@ func _practice() -> void:
 func _run() -> void:
 	await process_frame
 	assert(hud.serif != ThemeDB.fallback_font)
-	assert(hud.SYMBOLS.get_size() == Vector2(1024,1408))
+	assert(hud.SYMBOLS.get_size() == Vector2(1024,1792))
 	var seen := {}
 	for symbol in hud.MARKS:
 		assert(not seen.has(symbol), "Duplicate symbol " + symbol)
 		seen[symbol] = true
-	assert(seen.size() == 88 and seen.has("survey") and seen.has("landmark"))
+	assert(seen.size() == 112 and seen.has("survey") and seen.has("landmark"))
 	assert(seen.has("push") and seen.has("key") and seen.has("storage"))
-	for variant in loose._types:
+	for variant in book.Catalog.PRICES:
 		assert(seen.has(variant))
 	for symbol in hud.AREAS + hud.GLYPHS.values():
 		assert(seen.has(symbol), "Missing mark " + str(symbol))
@@ -466,6 +613,9 @@ func _run() -> void:
 	await _search_furniture()
 	await _equipment()
 	await _practice()
+	await _inventory()
+	await _voyage()
+	await _documents()
 	await _survey()
 	for i in book.rooms.size():
 		area = i
@@ -506,6 +656,10 @@ func _run() -> void:
 	for i in book.finds.size():
 		assert(book.claim_find(i))
 	book.gold = 260
+	var expected_gold := book.gold + book.finds_value()
+	book.voyage.accept(book.voyage.space()-2)
+	assert(hud._find_offer() == Vector2i(2,book.finds[0].gold+book.finds[1].gold))
+	book.voyage.reset()
 	book.completed = true
 	for i in book.finds.size():
 		selected = i
@@ -515,7 +669,7 @@ func _run() -> void:
 	assert(book.gold == 260)
 	await _click("review")
 	await _click("confirm")
-	assert(book.gold == 2760)
+	assert(book.gold == expected_gold)
 	await _show_page("end")
 	await _show_page("tools")
 	await _show_page("pause")
@@ -525,8 +679,8 @@ func _run() -> void:
 	for i in hud.STUDIES.size():
 		await _click("page_note",i)
 		assert(hud.note == i)
-	assert(hud.images.size() == 31)
+	assert(hud.images.size() == 33)
 	for path in hud.images:
 		assert(hud.images[path] != null, "Missing art " + path)
-	print("HUD checks passed for 88 symbols, storage, keys, paged cargo, pause tabs, equipment, lantern, Survey Bell, revealed finds, Warden stations, upgrades, 16 areas, 25 journal landmarks, sales and field notes.")
+	print("HUD checks passed for 112 symbols, document reader, Warden trips, inventory, rolls, sacks, robots, storage, keys, paged cargo, pause tabs, equipment, lantern, Survey Bell, revealed finds, Warden stations, upgrades, 16 areas, 25 journal landmarks, sales and field notes.")
 	quit()

@@ -10,7 +10,14 @@ var slot := "user://smoke-%d.json" % Time.get_ticks_usec()
 var errors := 0
 var count := 0
 var handovers := 0
+var partial_sales := 0
+var voyages := 0
 var positions := {}
+var sold_ids := {}
+var prices := {}
+var receipts := 0
+var extra := 0
+var elevated := 0
 var station: Transform3D
 
 
@@ -33,6 +40,35 @@ func aim(point: Vector3) -> void:
 
 func stand(at: Vector2) -> void:
 	game.player.position = Vector3(at.x, .01, -at.y)
+
+
+func target_stack() -> bool:
+	# Before removing either object, sight the frames and the book beneath
+	# them separately from one reachable standing position.
+	var frames := Vector2i(-1, -1)
+	var volume := Vector2i(-1, -1)
+	for id: Vector2i in Temple.Ledger.Catalog.decor:
+		match game.book.kind(id):
+			"Spectacles": frames = id
+			"PocketBook": volume = id
+	if not check(frames.x >= 0 and volume.x >= 0, "Missing glasses or pocket book"):
+		return false
+	var top := game.loose.spot(frames.x, frames.y)
+	var base := game.loose.spot(volume.x, volume.y)
+	if not check(top.y > base.y and top.distance_to(base) < .12, "Glasses should rest on the pocket book"):
+		return false
+	var start := game._nearest_cell(game.plan())
+	for i in range(24):
+		var around := Vector2(top.x, -top.z) + Vector2.RIGHT.rotated(i*TAU/24)*1.3
+		var cell := game._nearest_cell(around)
+		stand(Vector2(cell) * game.STEP)
+		aim(top)
+		var upper := game._candidates(false, false)
+		aim(base)
+		var lower := game._candidates(false, false)
+		if upper == [frames] and lower == [volume] and not game.grid.get_point_path(start, cell).is_empty():
+			return true
+	return check(false, "No angle resolves the glasses at %s and pocket book at %s" % [top, base])
 
 
 func approach(index: int) -> bool:
@@ -68,16 +104,93 @@ func reject_remote() -> void:
 	check(game.book.gold == gold and game.book.price() == value, "Remote sale was accepted")
 
 
+func finish_voyage() -> void:
+	var trip := game.book.voyage
+	check(trip.load_count == trip.capacity() and trip.seconds == 180.0, "Full hold starts a three-minute trip")
+	if voyages == 0:
+		check(trip.rank > 0, "First hold upgrade purchased before the first departure")
+	voyages += 1
+	var cargo := game.book.cargo.duplicate()
+	var balance := game.book.gold
+	game.warden.tick(.5)
+	check(game.warden.moving and not game._in_range(), "Departed Warden cannot accept another load")
+	game.tick_voyage(180.0)
+	game.warden.tick(.5)
+	await physics_frame
+	check(not trip.away() and trip.load_count == 0 and game.book.cargo == cargo and game.book.gold == balance,
+			"Empty Warden returns without changing cargo or balance")
+
+
 func handover() -> bool:
-	check(game.warden.global_transform == station and not game.warden.moving, "Unexpected change of Warden station")
-	if not find_warden():
+	var book := game.book
+	var trip := book.voyage
+	if not check(not book.cargo.is_empty() and not trip.away(), "Ready for a delivery") or not find_warden():
 		return false
-	var gold := game.book.gold
-	var value := game.book.price()
-	game.sell()
-	handovers += 1
-	return check(value > 0 and game.book.price() == 0 and game.book.gold == gold + value,
-			"Warden receipt %d differs from the quoted price" % handovers)
+	await physics_frame
+	while not book.cargo.is_empty():
+		if not check(game.warden.global_transform == station and not game.warden.moving and game._in_range(),
+				"Unexpected change of Warden station"):
+			return false
+		var gold := book.gold
+		var load_before := trip.load_count
+		var accepted := mini(book.cargo.size(), trip.space())
+		var remainder := book.cargo.slice(accepted)
+		var value := 0
+		for id: Vector2i in book.cargo.slice(0, accepted):
+			if not check(not sold_ids.has(id), "Duplicate sale for %s" % id):
+				return false
+			sold_ids[id] = true
+			value += book.value(id)
+		if not check(value > 0 and value == book.price(trip.space()), "Quote covers exactly the accepted items"):
+			return false
+		game.sell()
+		receipts += value
+		handovers += 1
+		if not check(book.cargo == remainder and book.gold == gold + value and trip.load_count == load_before + accepted,
+				"Wrong remaining cargo, payment or hold load at delivery %d" % handovers):
+			return false
+		if not remainder.is_empty():
+			partial_sales += 1
+			if not check(trip.away() and not book.completed and game.mode == "walk", "Partial delivery starts a trip"):
+				return false
+		if trip.away():
+			await finish_voyage()
+	return check(book.price() == 0, "Last delivery emptied the bag")
+
+
+func upgrade_hold() -> void:
+	var book := game.book
+	var trip := book.voyage
+	while trip.cost() > 0 and book.gold >= trip.cost():
+		var cost := trip.cost()
+		var new_limit := trip.next_capacity()
+		var balance := book.gold
+		var used := trip.load_count
+		game.open("tools")
+		game.buy_hold()
+		game.open("walk")
+		if not check(trip.capacity() == new_limit and trip.load_count == used and book.gold == balance - cost,
+				"Hold upgrade preserves current load and charges %d gold" % cost):
+			break
+
+
+func sell_journal() -> void:
+	var book := game.book
+	var trip := book.voyage
+	game.open("finds")
+	while book.finds_value() > 0:
+		var used := trip.load_count
+		var gold := book.gold
+		var accepted := mini(trip.space(), book.found_count() - book.sold.count(true))
+		var before := book.sale_total()
+		game.trade(true)
+		var value := book.sale_total() - before
+		if not check(value > 0 and book.gold == gold + value and trip.load_count == used + accepted,
+				"Journal receipts occupy hold space"):
+			break
+		if trip.away():
+			await finish_voyage()
+	game.back()
 
 
 func shop() -> void:
@@ -108,15 +221,28 @@ func shop() -> void:
 			check(book.capacity() == (5 if old == 0 else 10), "Early bag capacity")
 			check(book.locked(0) == (old == 0), "Broom prerequisite")
 		if tool == 0 and old == 0:
-			check(cost == 20 and not book.locked(2) and book.locked(3), "First broom unlocks sorting")
+			check(not book.locked(2) and book.locked(3), "First broom unlocks sorting")
 		if tool == 0 and old == 1:
 			check(book.power() > 1 and not book.locked(3), "Second broom unlocks Warden range")
+	if book.levels[3] >= 1:
+		upgrade_hold()
 
 
 func take(index: int, piece: int) -> bool:
 	var book := game.book
 	var prop := game.loose.piece(index, piece)
 	var id := Vector2i(index, piece)
+	var kind := book.kind(id)
+	var title := book.title(id)
+	var quote := book.value(id)
+	var prior_price := book.price()
+	var base := quote - book.bonus()
+	var appended := game.loose.is_decor(id)
+	if not check(not kind.is_empty() and not title.is_empty() and game.loose.label(index, piece) == title
+			and base > 0 and Temple.Ledger.Catalog.PRICES.get(kind) == base and prices.get(kind, base) == base,
+			"Invalid name or inconsistent base price for %s at %s" % [kind, id]):
+		return false
+	prices[kind] = base
 	var bin := book.stored(id)
 	if bin >= 0:
 		if not check(not prop.visible and not positions.has(id), "Duplicate stored piece %s" % id):
@@ -133,6 +259,7 @@ func take(index: int, piece: int) -> bool:
 		positions[id] = true
 		count += 1
 		return check(book.total_left() == before - 1 and book.cargo.has(id) and book.stored(id) == -1
+				and book.price() == prior_price + quote
 				and book.masks[index] & (1 << piece) != 0, "Take stored piece %s" % id)
 	if not check(prop.is_visible_in_tree(), "Missing loose piece %d/%d" % [index,piece]):
 		return false
@@ -144,10 +271,15 @@ func take(index: int, piece: int) -> bool:
 	var prior := book.masks[index]
 	var remaining := book.left[index]
 	var held := book.trash + book.scrap
-	for angle in range(-1, 16):
+	var source := game._nearest_cell(game.plan())
+	for angle in range(-1, 32):
 		if angle >= 0:
-			var around := Vector2(point.x,-point.z) + Vector2.RIGHT.rotated(angle*TAU/16)*1.18
-			stand(Vector2(game._nearest_cell(around)) * game.STEP)
+			var radius := 1.18 if angle < 16 else 1.95
+			var around := Vector2(point.x,-point.z) + Vector2.RIGHT.rotated(angle*TAU/16)*radius
+			var cell := game._nearest_cell(around)
+			if appended and game.grid.get_point_path(source, cell).is_empty():
+				continue
+			stand(Vector2(cell) * game.STEP)
 		aim(point)
 		# A more distant target can fall behind an intervening object. Try a
 		# closer, clear angle before taking the piece under the reticle.
@@ -156,10 +288,15 @@ func take(index: int, piece: int) -> bool:
 			continue
 		if game.collect(index) == 0:
 			continue
+		if appended:
+			extra += 1
+			if point.y > .5:
+				elevated += 1
 		count += 1
 		return check(not prop.visible and book.masks[index] == (prior | (1 << piece)) and book.left[index] == remaining-1
-				and book.trash + book.scrap == held+1, "Wrong piece lifted at %d/%d" % [index,piece])
-	return check(false, "Could not lift piece %d/%d at %s" % [index,piece,point])
+				and book.trash + book.scrap == held+1 and book.cargo.has(id) and book.price() == prior_price + quote,
+				"Wrong piece or value for %s at %s" % [title, id])
+	return check(false, "Could not lift %s (%d/%d) at %s" % [title,index,piece,point])
 
 
 func recover_find(index: int) -> bool:
@@ -189,11 +326,14 @@ func clear_pile(i: int) -> bool:
 		check(game.find_models[find_no] != null and game.find_models[find_no].visible, "Missing find %d" % find_no)
 	# Collect in reverse slot order. Taking the first available bit by default
 	# would fail on the very first pickup.
-	for piece in range(book.left[i]-1, -1, -1):
+	for piece in range(book.units(i)-1, -1, -1):
 		if book.trash + book.scrap == book.capacity():
-			if not handover():
+			if not await handover():
 				return false
+			var ready_for_bag := book.levels[1] == 0 and book.gold >= book.cost(1)
 			shop()
+			if ready_for_bag:
+				check(book.capacity() == 5 and book.levels[1] == 1, "First affordable bag holds five pieces")
 			if not approach(i):
 				return false
 		if not take(i, piece):
@@ -202,8 +342,6 @@ func clear_pile(i: int) -> bool:
 			aim(game.loose.spot(i, piece-1))
 			check(game.collect(i) == 0 and book.left[i] == piece, "A second piece fit in the starting hand")
 			reject_remote()
-		if count == 6:
-			check(book.capacity() == 5 and book.levels[1] == 1, "First five coins did not buy the bag")
 		if find_no >= 0 and piece > 0:
 			check(not book.discovered(find_no), "Premature discovery at pile %d" % i)
 	check(book.left[i] == 0, "Debris still present in pile %d" % i)
@@ -226,7 +364,13 @@ func run() -> void:
 	for frame in range(12):
 		await physics_frame
 	var book := game.book
-	check(book.total_left() == 1632 and book.capacity() == 1, "Starting inventory")
+	var total := 0
+	var original := 0
+	for index in range(book.left.size()):
+		total += book.units(index)
+		original += int(book.rooms[floori(index / float(book.PILES))]["units"])
+	check(total > original and total == book.total_pieces() and book.total_left() == total
+			and book.capacity() == 1, "Starting inventory includes the added clutter")
 	check(book.locked(0) and not book.locked(1) and book.locked(2) and book.locked(3), "Shop prerequisites")
 	check(game.points.size() == 96 and game.find_models.size() == 25, "Missing placements")
 	check(game.eyes.far > 160 and game.eyes.environment != null, "Missing sky or distant hills")
@@ -240,17 +384,19 @@ func run() -> void:
 		check(book.set_door(Temple.Plan.key_in(bin), true), "Open matching door")
 	game.doors.reset()
 	await physics_frame
+	target_stack()
 	# Clear one cluster in every room before finishing any area. Start in
 	# the Sanctuary and end in the eastern cemetery with the nave in between.
 	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 14]
 	for cluster: int in [0, 5, 2, 1, 3, 4]:
 		for room: int in route:
-			if not clear_pile(room * 6 + cluster):
+			var pile := room * book.PILES + cluster
+			var room_before := book.remaining(room)
+			if not await clear_pile(pile):
 				break
 			await physics_frame
 			check(game.warden.global_transform == station and not game.warden.moving, "Warden moved without dispatch")
-			if cluster == 0:
-				check(book.remaining(room) == int(book.rooms[room]["units"]) * 5, "First cluster in %d" % room)
+			check(book.remaining(room) == room_before - book.units(pile), "Cluster %d progress in %d" % [cluster,room])
 			if cluster == 4:
 				check(book.remaining(room) == 0, "Incomplete area %d" % room)
 				print("Cleared %s | %d pieces" % [book.rooms[room]["name"], count])
@@ -260,7 +406,9 @@ func run() -> void:
 			var midway := Temple.Ledger.new(slot)
 			check(midway.load_game() and midway.masks == book.masks and midway.left == book.left,
 					"Mixed partial progress in all 16 areas failed to reload")
-	check(count == 1632 and positions.size() == count and book.total_left() == 0, "Incomplete walkthrough")
+	check(count == total and positions.size() == count and book.total_left() == 0, "Incomplete walkthrough")
+	check(extra == total - original and elevated > 0, "All added items and elevated clutter were targeted in place")
+	check(prices.size() == Temple.Ledger.Catalog.PRICES.size(), "Every catalogued item type was priced")
 	if errors == 0:
 		check(book.levels[0] >= 2 and book.levels[1] >= 2 and book.levels[2] >= 1 and book.levels[3] >= 1,
 				"All four upgrades should have been purchased")
@@ -268,22 +416,25 @@ func run() -> void:
 		check(not book.completed and book.price() > 0, "The last sale should end the vigil")
 		reject_remote()
 		check(not book.completed and game.mode == "walk", "Remote handover ended the vigil")
-		handover()
+		await handover()
 		check(book.completed and game.mode == "end", "Ending missing")
+		check(book.voyage.capacity() == 360 and voyages > 0 and partial_sales > 0, "Full hold progression and split deliveries")
+		check(sold_ids.size() == total and book.total_earned() == receipts, "Every item paid out once")
 		check(book.sale_total() == 0 and book.finds_value() == 2500, "Ordinary sale included finds")
-		game.open("finds")
-		game.trade(true)
-		game.back()
-		check(game.mode == "end" and book.sale_total() == 2500, "Unable to sell from the ending")
+		await sell_journal()
+		check(game.mode == "end" and book.sale_total() == 2500 and book.total_earned() == receipts + 2500,
+				"Unable to sell from the ending")
 		var restored := Temple.Ledger.new(slot)
 		check(restored.load_game() and restored.completed and restored.gold == book.gold
-				and restored.masks == book.masks, "Final save failed")
+				and restored.masks == book.masks and restored.voyage.snapshot() == book.voyage.snapshot(), "Final save failed")
 		game.restart()
-		check(book.total_left() == 1632 and book.found_count() == 0 and book.gold == 0 and book.capacity() == 1,
+		check(book.total_left() == total and book.found_count() == 0 and book.gold == 0 and book.capacity() == 1,
 				"Restart failed")
+		check(book.voyage.space() == 60 and not book.voyage.away(), "Restart resets Warden hold and timer")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if errors == 0:
-		print("PASS | 16 areas in mixed order | 96 piles | 1,632 targeted pieces | %d Warden sales | 25 finds | upgrades, ending, save and restart" % handovers)
+		print("PASS | 16 areas, 96 piles | %d pieces, %d new, %d elevated | %d kinds | %d Warden sales for %d gold | %d partial, %d trips | 25 finds | upgrades, ending, save and restart" %
+				[total, extra, elevated, prices.size(), handovers, receipts, partial_sales, voyages])
 	quit(0 if errors == 0 else 1)
