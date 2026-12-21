@@ -10,7 +10,7 @@ Hand         Left click takes one piece. Right click nudges it forward.
 Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
 
-E works on the Warden, gallery doors and special finds. Take a single
+E works on the Warden, doors, furniture and special finds. Take a single
 piece back to the armored drone and press E to sell. Press E again with
 empty cargo to browse equipment. A bottle brings 1 gold and a tin brings 3.
 
@@ -19,17 +19,26 @@ slots. The first broom then costs 20. The bag works automatically.
 The Warden sells a lantern for 15 gold. Middle click or select the lantern
 slot in Equipment to switch the light. It stays on when you change tools.
 
-X tracks the Warden. N opens the field notes. M opens the map.
+X tracks the Warden. N opens the field notes. M shows the map and keys.
+
+The eight side rooms begin locked. Search the nave for the first key.
+Press E at a drawer handle or chest. Click a piece to take it, select a
+carried piece to store it, or tip the debris onto the floor for the broom.
+Select Take key even with a full hand. Press E or Esc to close the drawer.
+Press E at a matching door. The next key is somewhere beyond it.
+The map shows a clue for each missing key.
+
 After buying Warden II, open Equipment in a different area and choose
 Assign Warden here. He travels to that post and waits for your next order.
 
 Each piece picked up anywhere on the grounds advances Temple Reconsecration.
 At 50%, the Warden offers a brass Survey Bell for 240 gold. Ring it to
-trace the nearest loose item for 12 seconds. It recharges in six seconds.
+trace a floor item or drawer for 12 seconds. It recharges in six seconds.
 
 When you uncover a special find, aim at it and press E to recover it.
 The journal records all 25 finds and lets you sell them separately.
-After all 1,632 loose pieces are picked up, sell the last load to finish.
+After all 1,632 pieces are picked up, sell the last load to finish.
 
-The game saves progress, equipment and displaced debris automatically in
-%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v3.json
+This playtest saves your progress, keys and stored pieces automatically in
+%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v4.json
+It leaves earlier versions’ saves untouched.

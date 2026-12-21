@@ -127,11 +127,17 @@ func first_pickup() -> void:
 
 func lantern() -> void:
 	var book = game.book
-	# Finance every purchase through Warden II with ordinary scrap receipts.
-	for pile in [79, 82, 91, 94]:
-		while book.clean(pile):
-			book.sell()
+	# Finance all six Warden ranks with real receipts, leaving the nave,
+	# Central Walk and every storage compartment untouched.
+	for pile in range(book.PILES, book.left.size()):
+		if floori(pile / float(book.PILES)) == 12:
+			continue
+		for piece in range(book.left[pile]):
+			if book.stored(Vector2i(pile, piece)) < 0 and book.clean(pile, piece):
+				book.sell()
 		game.size_pile(pile)
+		if book.gold >= 1800:
+			break
 	game.loose.reset()
 	var gold: int = book.gold
 	await cemetery()
@@ -198,6 +204,10 @@ func run() -> void:
 	await ticks(5)
 	var book = game.book
 	await first_pickup()
+	# Exercise dispatch on the unlocked map. Key acquisition has its own test.
+	book.keys_held.fill(true)
+	book.opened.fill(true)
+	game.doors.reset()
 	await lantern()
 	await equipment()
 	game.buy(3)
@@ -218,19 +228,20 @@ func run() -> void:
 	await cemetery()
 	await ticks(12)
 	check(game.warden.global_transform == post and not game.warden.moving, "Warden stays put when the player leaves")
-	# The economy suite checks affordability of the remaining range ranks.
-	book.gold = 2000
 	game.buy(3)
 	game.buy(3)
-	while book.trash + book.scrap < book.capacity():
-		if not book.clean(73):
+	for piece in range(book.left[73]):
+		if book.trash + book.scrap == book.capacity():
 			break
+		if book.stored(Vector2i(73, piece)) < 0:
+			book.clean(73, piece)
 	game.loose.reset()
 	await ticks(30)
 	check(book.trash + book.scrap == book.capacity() and game.guide_warden, "Full bag directs player home at IV")
 	check(game.warden.global_transform == post and not game.near_warden(), "Rank IV keeps Warden at the assigned post")
 	game.buy(3)
 	game.buy(3)
+	check(book.levels[3] == 6, "All six Warden ranks paid for")
 	var gold_before: int = book.gold
 	var price: int = book.price()
 	await physics_frame
@@ -256,7 +267,11 @@ func run() -> void:
 		var resting: Transform3D = game.warden.global_transform
 		game.warden.tick(.5)
 		check(game.warden.global_transform == resting, "Fixed post %d" % room)
+	var snapshot = game.Ledger.new(slot)
+	check(snapshot.load_game() and snapshot.opened.count(true) == 8 and snapshot.keys_held.count(true) == 8
+			and snapshot.gold == book.gold and snapshot.levels == book.levels, "All posts and purchases reload")
 	game.restart()
+	check(book.opened.count(true) == 0 and book.keys_held.count(true) == 0, "Restart locks the side rooms")
 	check(game.loose.piece(73, 0).visible and book.equipped == 0 and book.capacity() == 1, "Fresh vigil")
 	check(not book.lantern and not game.lamp.visible, "Lantern reset")
 	check(game.warden.global_transform.is_equal_approx(station) and book.station == 0, "Nave station after restart")

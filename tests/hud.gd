@@ -2,6 +2,29 @@ extends SceneTree
 ## Run from the imported Godot project with godot --headless --script res://tests/hud.gd.
 ## The test uses the real ledger and prevents writes to player saves.
 
+const Plan := preload("res://scripts/storage_plan.gd")
+
+class TestFurniture:
+	func label(_bin: int) -> String:
+		return "Oak drawer"
+
+class TestSalvage:
+	var _offset := PackedInt32Array()
+	var _types := PackedStringArray()
+	var names := PackedStringArray()
+
+	func setup(book) -> void:
+		var items: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/items.json"))
+		for count in book.left:
+			_offset.append(_types.size())
+			for slot in count:
+				var item: Dictionary = items[_types.size() % items.size()]
+				_types.append(item.node)
+				names.append(item.name)
+
+	func label(index: int, slot: int) -> String:
+		return names[_offset[index]+slot]
+
 class TestLedger:
 	extends "res://scripts/ledger.gd"
 
@@ -11,6 +34,10 @@ class TestLedger:
 var hud
 var book := TestLedger.new()
 var mode := "walk"
+var active_bin: int = Plan.KEYS[0]
+var loose := TestSalvage.new()
+var storage := TestFurniture.new()
+var doors := {"_doors": []}
 var area := 0
 var pickup := 0
 var guide_distance := 4.2
@@ -40,6 +67,9 @@ func _initialize() -> void:
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/layout.json"))
 	for p: Array in layout.piles:
 		points.append(Vector2(p[0],p[1]))
+	loose.setup(book)
+	for area_index in Plan.DESTINATIONS:
+		doors._doors.append({"center":points[area_index*6]})
 	hud = preload("res://scripts/hud.gd").new()
 	hud.size = Vector2(1440,810)
 	hud.game = self
@@ -49,6 +79,34 @@ func _initialize() -> void:
 	player.add_child(eyes)
 	eyes.position.y = 1.61
 	_run()
+
+
+func bin_key() -> int:
+	var key := Plan.key_in(active_bin)
+	return key if key >= 0 and not book.keys_held[key] else -1
+
+
+func key_hint() -> String:
+	var next := book.keys_held.count(true)
+	return Plan.CLUES[next] if next < Plan.CLUES.size() else ""
+
+
+func take_key() -> void:
+	assert(book.claim_key(active_bin))
+
+
+func take_stored(id: Vector2i) -> void:
+	assert(book.stored(id) == active_bin)
+	assert(book.clean(id.x,id.y) == 1)
+
+
+func spill_bin() -> void:
+	for id: Vector2i in book.bins[active_bin].duplicate():
+		assert(book.spill(active_bin,id,Vector3.ZERO))
+
+
+func deposit(id: Vector2i) -> void:
+	assert(book.deposit(active_bin,id))
 
 
 func plan() -> Vector2:
@@ -158,6 +216,67 @@ func _clickable(action: String, index: int = -1) -> bool:
 	return false
 
 
+func _search_furniture() -> void:
+	await _show_page("storage")
+	assert(_clickable("take_key") and _clickable("take_stored"))
+	var first: Vector2i = book.bins[active_bin][0]
+	await _click("take_stored",0)
+	assert(book.cargo == [first] and not _clickable("take_stored"))
+	await _click("take_key")
+	assert(book.keys_held[2] and book.cargo == [first] and not _clickable("take_key"))
+	await _click("deposit",0)
+	assert(book.stored(first) == active_bin and book.cargo.is_empty())
+	await _click("spill")
+	assert(book.bins[active_bin].is_empty() and not _clickable("spill"))
+	await _click("back")
+	assert(mode == "walk")
+	await _show_page("map")
+	assert(hud._lock_glyph(2) == "key" and hud._lock_glyph(0) == "lock")
+	assert(book.set_door(2,true))
+	await _show_page("map")
+	assert(hud._lock_glyph(2) == "unlocked")
+	for i in range(1,Plan.KEYS.size()):
+		assert(book.claim_key(Plan.KEYS[i]))
+	await _show_page("map")
+	assert(key_hint().is_empty())
+	book.levels[1] = book.tools[1].cost.size()
+	for pile in book.left.size():
+		if book.find_at(pile) >= 0:
+			continue
+		for slot in book.left[pile]:
+			if book.cargo.size() == book.capacity():
+				break
+			assert(book.clean(pile,slot) == 1)
+		if book.cargo.size() == book.capacity():
+			break
+	await _show_page("storage")
+	assert(book.cargo.size() == book.capacity() and hud._cargo_pages() > 1)
+	await _click("cargo_page",1)
+	assert(hud.cargo_page == 1 and _clickable("deposit",8))
+	var scroll := InputEventMouseButton.new()
+	scroll.pressed = true
+	scroll.button_index = MOUSE_BUTTON_WHEEL_UP
+	hud._input(scroll)
+	await _show_page("storage")
+	assert(hud.cargo_page == 0 and _clickable("deposit",0))
+	scroll.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	hud._input(scroll)
+	await _show_page("storage")
+	assert(hud.cargo_page == 1)
+	var piece := book.cargo[8]
+	await _click("deposit",8)
+	assert(book.stored(piece) == active_bin)
+	for i in range(Plan.CAPACITY-1):
+		await _click("deposit",8)
+	assert(not _clickable("deposit") and book.bins[active_bin].size() == Plan.CAPACITY)
+	await _click("spill")
+	hud._action("cargo_page",500)
+	await _show_page("storage")
+	assert(_clickable("deposit",book.cargo.size()-1))
+	await _click("back")
+	book.reset()
+
+
 func _equipment() -> void:
 	await _show_page("pause")
 	for tab in ["guide","notes","kit","tools","walk","finds","map"]:
@@ -196,7 +315,7 @@ func _equipment() -> void:
 	await _show_page("kit")
 	await _click("lantern")
 	assert(book.lantern_lit)
-	for kind in ["warden","find","door",""]:
+	for kind in ["warden","find","door","storage",""]:
 		focus_kind = kind
 		await _show_page("walk")
 		assert(hud.hits.is_empty())
@@ -332,16 +451,19 @@ func _practice() -> void:
 func _run() -> void:
 	await process_frame
 	assert(hud.serif != ThemeDB.fallback_font)
-	assert(hud.SYMBOLS.get_size() == Vector2(1024,1024))
+	assert(hud.SYMBOLS.get_size() == Vector2(1024,1408))
 	var seen := {}
 	for symbol in hud.MARKS:
 		assert(not seen.has(symbol), "Duplicate symbol " + symbol)
 		seen[symbol] = true
-	assert(seen.size() == 64 and seen.has("survey") and seen.has("landmark"))
-	assert(seen.has("push"))
+	assert(seen.size() == 88 and seen.has("survey") and seen.has("landmark"))
+	assert(seen.has("push") and seen.has("key") and seen.has("storage"))
+	for variant in loose._types:
+		assert(seen.has(variant))
 	for symbol in hud.AREAS + hud.GLYPHS.values():
 		assert(seen.has(symbol), "Missing mark " + str(symbol))
 	await _show_page("front")
+	await _search_furniture()
 	await _equipment()
 	await _practice()
 	await _survey()
@@ -406,5 +528,5 @@ func _run() -> void:
 	assert(hud.images.size() == 31)
 	for path in hud.images:
 		assert(hud.images[path] != null, "Missing art " + path)
-	print("HUD checks passed for 64 symbols, pause tabs, equipment, lantern, Survey Bell, revealed finds, Warden stations, upgrades, 16 areas, 25 journal landmarks, sales and field notes.")
+	print("HUD checks passed for 88 symbols, storage, keys, paged cargo, pause tabs, equipment, lantern, Survey Bell, revealed finds, Warden stations, upgrades, 16 areas, 25 journal landmarks, sales and field notes.")
 	quit()

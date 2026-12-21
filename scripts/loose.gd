@@ -1,6 +1,7 @@
 extends Node3D
 ## One physical prop per ledger bit. A collected piece keeps its place in the
 ## layout so a reload never rearranges the remaining rubbish.
+const Plan := preload("res://scripts/storage_plan.gd")
 const MODELS := preload("res://assets/items.glb")
 const CATALOGUE := "res://assets/items.json"
 const GOLDEN_ANGLE := 2.399963229728653
@@ -52,6 +53,9 @@ func setup(game) -> void:
 	for room in range(game.book.rooms.size()):
 		_arrange(room)
 	_occupied.clear()
+	# Reserve thresholds during layout, then restore saved openings before
+	# validating the positions of pieces pushed through those doors.
+	_game.doors.reset()
 	reset()
 
 
@@ -176,8 +180,13 @@ func nearest(p: Vector2) -> Vector2i:
 			var slot := k - _offset[i]
 			if _game.book.masks[i] & (1 << slot):
 				continue
-			var point := spot(i, slot)
-			var distance := p.distance_squared_to(Vector2(point.x, -point.z))
+			var bin: int = _game.book.stored(Vector2i(i, slot))
+			var point: Vector3 = _game.storage.point(bin) if bin >= 0 else spot(i, slot)
+			var at := Vector2(point.x, -point.z)
+			var door := Plan.door_for_room(_game.area_at(at))
+			if door >= 0 and _game.doors.locked(door):
+				continue
+			var distance := p.distance_squared_to(at)
 			if distance < best:
 				best = distance
 				id = Vector2i(i, slot)
@@ -192,8 +201,39 @@ func reset() -> void:
 			var obj := _props[k]
 			obj.transform = _rest[k]
 			obj.transparency = 0.0
-			obj.visible = (mask & (1 << (k - _offset[i]))) == 0
+			var slot := k - _offset[i]
+			obj.visible = (mask & (1 << slot)) == 0 and _game.book.stored(Vector2i(i, slot)) < 0
 	motion.rebuild(_game, self)
+
+
+# Reuse the layout spatial hash to scatter the actual contents in clear
+# spots within reach of the furniture. Anything that cannot fit stays inside.
+func tip_out(bin: int) -> int:
+	var center: Vector2 = _game.storage.approach(bin)
+	for body in motion.nearby(center, 3.2):
+		_reserve(body.p, body.radius)
+	for pos: Vector3 in _game.find_points:
+		_reserve(Vector2(pos.x, -pos.z), .285)
+	_reserve(_game.plan(), .34)
+	var count := 0
+	var trial := 0
+	for id: Vector2i in _game.book.bins[bin].duplicate():
+		var radius := _radii[_offset[id.x] + id.y]
+		while trial < 700:
+			var p := center + Vector2.RIGHT.rotated(trial * GOLDEN_ANGLE) * (.092 * sqrt(trial))
+			trial += 1
+			if not _clear(p) or _game.area_at(p) != Plan.room(bin) or not _fits(p, radius):
+				continue
+			if not _game._visible_from_here(Vector3(p.x, .18, -p.y)):
+				continue
+			if _game.book.spill(bin, id, Vector3(p.x, p.y, randf_range(-PI, PI))):
+				_reserve(p, radius)
+				count += 1
+			break
+	_occupied.clear()
+	if count:
+		reset()
+	return count
 
 
 func highlight(i: int, s: int = -1) -> void:

@@ -1,6 +1,6 @@
 extends Node3D
-## Paired pocket doors sit inside the gallery partitions. Keep the route grid
-## traversable so a compass path can lead up to a door and through it.
+## Paired pocket doors sit inside the gallery partitions. The keyring controls
+## access. Once found, a key works from either side for the rest of the vigil.
 
 const REACH := 2.55
 const TRAVEL := 1.15
@@ -12,8 +12,8 @@ class Door:
 	var center: Vector2
 	var across_x: bool
 	var leaves: Array[StaticBody3D] = []
-	var opening := true
-	var progress := 1.0
+	var opening := false
+	var progress := 0.0
 
 	# Distance along the opening and distance through the threshold.
 	func offsets(point: Vector2) -> Vector2:
@@ -67,14 +67,23 @@ func _pair(mesh: ArrayMesh, point: Vector2, across_x: bool) -> void:
 		door.leaves.append(leaf)
 	door.place()
 	_doors.append(door)
+	# Reserve every threshold for the initial placement pass, even on reload.
+	_barriers.append(door)
 
 
 func reset() -> void:
 	_barriers.clear()
-	for door in _doors:
-		door.opening = true
-		door.progress = 1.0
+	for index in range(_doors.size()):
+		var door := _doors[index]
+		door.opening = not locked(index) and _game.book.opened[index]
+		door.progress = 1.0 if door.opening else 0.0
 		door.place()
+		if not door.opening:
+			_barriers.append(door)
+
+
+func locked(index: int) -> bool:
+	return not _game.book.keys_held[index]
 
 
 func is_open(index: int) -> bool:
@@ -149,25 +158,33 @@ func _obstruction(door: Door) -> String:
 func interact(index: int) -> void:
 	if index < 0 or index != focus():
 		return
+	if locked(index):
+		_game.notify("Locked   ·   %s key required" % _game.book.door_name(index), 1.8)
+		return
 	var door := _doors[index]
 	if door.opening:
 		var reason := _obstruction(door)
 		if not reason.is_empty():
 			_game.notify(reason, 1.3)
 			return
-		if not door in _barriers:
-			_barriers.append(door)
+	if not _game.book.set_door(index, not door.opening):
+		return
 	door.opening = not door.opening
+	if not door.opening and not door in _barriers:
+		_barriers.append(door)
 	_game.play("door", -5.0, .86 if door.opening else 1.07)
 
 
 func tick(dt: float) -> void:
-	for door in _doors:
-		if door.opening and door.progress == 1.0:
+	for index in range(_doors.size()):
+		var door := _doors[index]
+		if locked(index) or (door.opening and door.progress == 1.0):
 			continue
 		if not door.opening:
 			var player := door.offsets(_game.plan())
 			if _warden_passage(door) or (door.progress > 0 and player.x < 1.64 and player.y < .45):
+				if not _game.book.set_door(index, true):
+					continue
 				door.opening = true
 			elif door.progress == 0.0:
 				continue
@@ -224,6 +241,9 @@ func _carve() -> ArrayMesh:
 			_block(brass, c + Vector3.BACK * .011 * side, Vector3(.075,.075,.006), PI * .25)
 		# The pull remains proud of the pocket so it can be grasped from either side.
 		_block(brass, Vector3(.577, 1.215, .052 * side), Vector3(.098,.463,.012))
+		_block(brass, Vector3(.577, .902, .052 * side), Vector3(.084,.084,.012), PI * .25)
+		_block(oak, Vector3(.577, .915, .061 * side), Vector3(.021,.021,.008), PI * .25)
+		_block(oak, Vector3(.577, .893, .061 * side), Vector3(.011,.03,.008))
 		for h in [1.036, 1.394]:
 			_block(brass, Vector3(.577, h, .084 * side), Vector3(.039,.032,.060))
 		var pull := CylinderMesh.new()

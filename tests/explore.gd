@@ -113,6 +113,15 @@ func run() -> void:
 	game = Scene.instantiate() as Temple
 	game.save_path = "user://explore-%d.json" % Time.get_ticks_usec()
 	root.add_child(game)
+	# The locked sequence is tested independently. Here the player should
+	# be able to cross every threshold while the furniture stays solid.
+	game.book.keys_held.fill(true)
+	game.book.opened.fill(true)
+	game.doors.reset()
+	var contents := game.book.bins.duplicate(true)
+	for index in range(8):
+		if game.doors.locked(index) or not game.doors.is_open(index):
+			error = "Failed to open doorway %d for the traversal" % index
 	if game.mode == "front":
 		game.hud._action("walk")
 	# The capsule starts three centimetres above the stone.
@@ -136,10 +145,24 @@ func run() -> void:
 	var valid := error.is_empty() and visits == 96 and entered.size() == 16 and game.book.total_left() == 1632
 	var moved := game.book.poses.size()
 	valid = valid and moved > 0
-	for pose: Vector3 in game.book.poses.values():
+	if contacts > 0 or game.book.bins != contents:
+		push_error("Route contacted an obstacle or disturbed storage")
+		valid = false
+	for id: Vector2i in game.book.poses:
+		var pose: Vector3 = game.book.poses[id]
+		if game.book.stored(id) >= 0:
+			push_error("Boots displaced an item inside a cabinet at %s" % id)
+			valid = false
+			break
 		if not game.loose._clear(Vector2(pose.x, pose.y)):
 			push_error("Moved outside playable floor at %s" % pose)
 			valid = false
+			break
+	game.open("pause")
+	var saved := Temple.Ledger.new(game.save_path)
+	if not saved.load_game() or saved.poses.size() != moved or saved.bins != contents:
+		push_error("Reload lost displaced items or changed a compartment")
+		valid = false
 	print("FOOT CONTACT | %d displaced pieces" % moved)
 	print("ITINERARY | ", " > ".join(transitions))
 	print("%s | %d rooms | %d piles | %.2f m | %d physics frames | %d wall contacts | %d waypoints | %s" %

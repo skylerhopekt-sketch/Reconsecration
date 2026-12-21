@@ -116,6 +116,24 @@ func shop() -> void:
 func take(index: int, piece: int) -> bool:
 	var book := game.book
 	var prop := game.loose.piece(index, piece)
+	var id := Vector2i(index, piece)
+	var bin := book.stored(id)
+	if bin >= 0:
+		if not check(not prop.visible and not positions.has(id), "Duplicate stored piece %s" % id):
+			return false
+		stand(game.storage.approach(bin))
+		aim(game.storage.point(bin))
+		game._focus_interaction()
+		if not check(game.focus_kind == "storage" and game.focus_index == bin, "Reach container %d" % bin):
+			return false
+		game.interact()
+		var before := book.total_left()
+		game.take_stored(id)
+		game.back()
+		positions[id] = true
+		count += 1
+		return check(book.total_left() == before - 1 and book.cargo.has(id) and book.stored(id) == -1
+				and book.masks[index] & (1 << piece) != 0, "Take stored piece %s" % id)
 	if not check(prop.is_visible_in_tree(), "Missing loose piece %d/%d" % [index,piece]):
 		return false
 	var point: Vector3 = game.loose.spot(index, piece)
@@ -215,6 +233,13 @@ func run() -> void:
 	check(game.player.is_on_floor(), "No floor at the entrance")
 	aim(game.loose.spot(0, 0))
 	check(game.collect(0) == 0, "Out-of-reach cleanup from the entrance")
+	# Doors and storage exercise the key route separately. Open all eight
+	# here so the cleanup run can cross between areas in arbitrary order.
+	for bin: int in Temple.Plan.KEYS:
+		check(book.claim_key(bin), "Claim key from %s" % bin)
+		check(book.set_door(Temple.Plan.key_in(bin), true), "Open matching door")
+	game.doors.reset()
+	await physics_frame
 	# Clear one cluster in every room before finishing any area. Start in
 	# the Sanctuary and end in the eastern cemetery with the nave in between.
 	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 14]

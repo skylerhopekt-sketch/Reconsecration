@@ -1,11 +1,12 @@
-## In Hand and on the Belt
+**Windows playtest** · Extract **Reconsecration-Windows.zip** and run **Reconsecration.exe**. Press **Enter** to begin. The unsigned game runs offline on Windows x64.
 
-The lantern hangs from your belt. A turn of the wheel puts a different tool in your hand.
+Eight locked doors stand between the nave and the last room. A key waits somewhere among the pews.
 
-- **Esc** opens the controls and the **X** Warden compass, **N** field notes and **M** map tabs. The walking display shows your equipment and cargo. **Tab** opens Equipment.
-- Scroll to change tools. With your **hand**, left-click takes one piece and right-click nudges it. With the **broom**, hold left to push or right to gather. With the **Survey Bell**, left rings and right silences it.
-- Buy a **lantern** from the Warden for **15 gold**. Middle-click or select the belt slot to switch the light. The bag works automatically.
-- **E** sells a load at the Warden or opens his shop when your cargo is empty. It also operates eight pairs of gallery doors and recovers special finds once the surrounding debris is clear.
-- Existing saves retain their discoveries. New finds wait in the world until claimed.
+- **E** opens the drawer or chest under your crosshair. Take individual pieces, put them back, or tip the contents onto the floor and bring out the broom.
+- **Take key** adds a key to your ring even with a full hand. Use **E** at the matching door. Each newly opened room holds the next key.
+- **M** shows the keyring, door states and a clue. **Esc** shows controls. **Tab** opens equipment.
+- The Survey Bell tracks debris in drawers as well as on the floor. One meter counts all 1,632 pieces across the temple and grounds.
 
-Extract **Reconsecration-Windows.zip** and run **Reconsecration.exe**. The unsigned game runs offline on Windows x64. **Reconsecration-Project.zip** includes the Windows build, Godot and Blender sources, guides and the earlier browser edition. Tests run on Godot 4.8 for Linux.
+The game saves and resumes your progress in this playtest. Earlier save files stay untouched.
+
+**Reconsecration-Project.zip** includes the Windows game, Godot and Blender sources, guides and the earlier browser edition.

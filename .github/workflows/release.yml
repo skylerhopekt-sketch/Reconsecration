@@ -8,6 +8,9 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+      checksum: ${{ steps.publish.outputs.checksum }}
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
@@ -15,12 +18,12 @@ jobs:
           persist-credentials: false
       - name: Get the verified Godot 4.8 editor and export templates
         run: bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine"
-      - name: Import the project and test the open grounds
+      - name: Import the project and test the temple and grounds
         run: |
           set -eu
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
-          for check in economy finds hud controls field motion survey doors smoke finds_ui explore; do
+          for check in economy finds hud controls field motion survey doors storage smoke finds_ui explore; do
             timeout 180 "$engine" --headless --script "res://tests/$check.gd"
           done
       - name: Export the Windows game and package the source
@@ -29,13 +32,13 @@ jobs:
           exe="$RUNNER_TEMP/Reconsecration.exe"
           "$RUNNER_TEMP/engine/godot" --headless --export-release 'Windows Desktop' "$exe"
           python3 Distribution/assemble.py "$exe"
-      - name: Capture the pause and equipment screens
+      - name: Capture the controls, map, storage and equipment screens
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/screens"
-          if timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
+          if timeout 180 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
               --resolution 1440x810 --fixed-fps 60 --script res://tests/controls.gd \
               -- --screens "$RUNNER_TEMP/screens"; then
@@ -44,9 +47,40 @@ jobs:
             echo "::warning::Menu image capture unavailable. The headless controls suite passed."
           fi
       - name: Publish both downloads
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           version=$(cat Distribution/version.txt)
-          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · In Hand and on the Belt" --notes-file Distribution/notes.md release/*
+          gh release create "$version" --prerelease --target "$GITHUB_SHA" --title "Reconsecration · The Keyring Playtest" --notes-file Distribution/notes.md release/*
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
+          echo "checksum=$(sha256sum release/Reconsecration-Windows.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+  windows:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - name: Download and verify the playtest on Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+          EXPECTED: ${{ needs.release.outputs.checksum }}
+        shell: pwsh
+        run: |
+          $archive = "Reconsecration-Windows.zip"
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --pattern $archive
+          if ($LASTEXITCODE -ne 0) { throw "Download failed" }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:EXPECTED) { throw "Archive mismatch" }
+          Expand-Archive -LiteralPath $archive -DestinationPath game
+      - name: Start the exported game without a display
+        shell: pwsh
+        run: |
+          $game = Start-Process -FilePath "$PWD/game/Reconsecration.exe" -WorkingDirectory "$PWD/game" -ArgumentList "--headless --quit-after 20 --log-file startup.log" -Wait -PassThru
+          if ($game.ExitCode -ne 0) { throw "Exit code $($game.ExitCode)" }
+          if (Test-Path "game/startup.log") {
+            Get-Content "game/startup.log"
+            if (Select-String -Path "game/startup.log" -Pattern "ERROR:|SCRIPT ERROR:") { throw "Startup error" }
+          }

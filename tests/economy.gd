@@ -27,15 +27,14 @@ func _initialize() -> void:
 	check_upgrades(path, true, true, LanternPlan.EARLY)
 	check_upgrades(path, false, true, LanternPlan.AFTER_SORTING)
 	check_upgrades(path, false, true, LanternPlan.EARLY)
-	check_v2(path + ".new", path + ".previous", path + ".old")
-	for stage in [3, 4, 5]:
-		check_migration(path + ".new", path + ".old", int(stage))
-	for suffix in ["", ".tmp", ".new", ".new.tmp", ".old", ".previous"]:
+	check_storage(path)
+	check_keys(path)
+	for suffix in ["", ".tmp"]:
 		var target: String = path + str(suffix)
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("Economy checks passed, including equipment, lantern, cleanup progress, floor movement, station assignments and saves.")
+		print("Economy checks passed, including ordered keys, inventory transfers, equipment, cleanup progress and v4 saves.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -128,10 +127,9 @@ func run_checks(path: String) -> void:
 		check(not resumed.load_game(), "reject invalid snapshot %d" % problem)
 		check(resumed.left == game.left and resumed.gold == game.gold, "failed load is atomic")
 	check(resumed.save_game(), "replace bad snapshot")
-	var earlier: Dictionary = state.duplicate(true)
-	earlier.erase("masks")
-	check(write_fixture(path, earlier) and resumed.load_game(), "old counts-only save")
-	check(resumed.masks[7] == 7 and resumed.masks[6] == 1, "legacy counts become a cleared prefix")
+	state["version"] = 3
+	check(write_fixture(path, state) and not resumed.load_game(), "ignore previous save format")
+	check(resumed.save_game(), "save v4 again")
 
 	# Clear the Sanctuary first. Finish the vigil in the West Gallery.
 	for pile in range(95, 5, -1):
@@ -208,15 +206,109 @@ func check_floor_poses(path: String) -> void:
 	state["poses"] = "damaged"
 	check(write_fixture(path, state) and game.load_game() and game.poses.is_empty(), "ignore malformed pose list")
 	state.erase("poses")
-	check(write_fixture(path, state) and game.load_game() and game.sell() == 3, "load v3 before floor movement")
+	check(write_fixture(path, state) and game.load_game() and game.sell() == 3, "movement metadata is optional")
 
 	game.reset()
+	for bin in range(game.bins.size()):
+		for id: Vector2i in game.bins[bin].duplicate():
+			check(game.spill(bin, id, Vector3.ZERO), "spill stored stock before moving every piece")
 	for pile in range(game.left.size()):
 		for slot in range(game.left[pile]):
 			game.poses[Vector2i(pile, slot)] = Vector3(pile * 0.314, slot * -1.875, 0.9375)
 	check(game.save_game() and resumed.load_game() and resumed.poses.size() == 1632, "all pieces can move")
 	resumed.reset()
 	check(resumed.poses.is_empty() and game.load_game() and game.poses.is_empty(), "reset restores original spawns")
+
+
+func check_storage(path: String) -> void:
+	var game := Ledger.new(path)
+	var initial := game.bins.duplicate(true)
+	var seen := {}
+	for bin in range(Ledger.Plan.BINS):
+		check(game.bins[bin].size() <= Ledger.Plan.CAPACITY, "compartment respects capacity")
+		for id: Vector2i in game.bins[bin]:
+			check(game.stored(id) == bin and not seen.has(id), "unique compartment per stored piece")
+			seen[id] = true
+	check(seen.size() > 0 and game.total_left() == 1632, "stored stock stays within temple total")
+	var item: Vector2i = game.bins[0][0]
+	check(game.clean(item.x, item.y) == 1 and game.stored(item) == -1, "take from bin")
+	check(game.hand == item and game.cargo == [item] and game.total_left() == 1631, "cargo and held item agree")
+	check(not game.deposit(-1, item) and not game.deposit(36, item), "invalid deposit preserves inventory")
+	check(game.deposit(5, item) and not game.deposit(5, item) and game.stored(item) == 5, "transfer to empty bin")
+	check(game.cargo.is_empty() and game.price() == 0 and game.hand.x == -1, "deposit cancels pickup")
+	check(game.load_game() and game.bins[5] == [item] and game.progress() == 0.0, "moved inventory persists")
+	var pose := Vector3(-8.25, 7.5, 0.75)
+	check(not game.spill(0, item, pose) and not game.spill(5, item, Vector3.INF), "reject invalid spill")
+	check(game.spill(5, item, pose) and not game.spill(5, item, pose), "spill once")
+	check(game.load_game() and game.poses.get(item) == pose and game.stored(item) == -1, "spilled item on floor")
+	check(game.price() == 0 and game.total_left() == 1632, "spilling earns no progress")
+	check(game.clean(item.x, item.y) == 1 and not game.poses.has(item), "pick up spilled piece")
+	check(game.sell() > 0 and game.cargo.is_empty() and not game.deposit(5, item), "sold piece cannot return")
+
+	for i in range(7):
+		check(game.clean(7, i) == 1 and game.sell() == 3, "earn two bag tiers")
+	check(game.upgrade(1) and game.upgrade(1), "ten-slot bag for storage")
+	for i in range(9):
+		check(game.clean(9, i) == 1, "load bag in slot order")
+	check(game.deposit(5, Vector2i(9, 3)) and game.load_game(), "deposit middle item")
+	check(game.cargo.size() == 8 and game.cargo[3] == Vector2i(9, 4), "remaining bag order persists")
+	for i in range(7):
+		check(game.deposit(5, game.cargo[0]), "fill compartment")
+	check(not game.deposit(5, game.cargo[0]) and game.price() == 1, "full bin keeps last item in bag")
+	check(game.load_game() and game.bins[5].size() == Ledger.Plan.CAPACITY, "full compartment persists")
+	var snapshot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for fault in range(12):
+		var bad := snapshot.duplicate(true)
+		match fault:
+			0: bad["bins"][17].append(bad["bins"][5][0])
+			1: bad["bins"][17].append(bad["cargo"][0])
+			2: bad["bins"][5].append([2, 0])
+			3: bad["bins"].pop_back()
+			4: bad["cargo"].append(bad["cargo"][0])
+			5: bad["cargo"] = [[0, 0]]
+			6: bad["cargo"] = [[9, 99]]
+			7: bad["cargo"] = []
+			8: bad["bins"][17].append([1, -1])
+			9: bad["bins"][17].append([1.5, 0])
+			10: bad["bins"][17].append(null)
+			11: bad["bins"][17].append([96, 0])
+		check(write_fixture(path, bad) and not game.load_game(), "reject inventory fault %d" % fault)
+		check(game.cargo == [Vector2i(9, 8)] and game.stored(Vector2i(9, 3)) == 5, "inventory restore is atomic")
+	game.reset()
+	check(game.load_game() and game.bins == initial and game.cargo.is_empty(), "reset restores original inventory")
+
+
+func check_keys(path: String) -> void:
+	var game := Ledger.new(path)
+	check(game.keys_held.count(false) == 8 and game.opened.count(false) == 8, "eight closed locks")
+	check(not game.claim_key(-1) and not game.claim_key(36) and not game.claim_key(0), "invalid or empty key slot")
+	check(not game.set_door(-1, true) and not game.set_door(8, true), "door bounds")
+	check(not game.claim_key(Ledger.Plan.KEYS[1]), "key sequence cannot skip a room")
+	for i in range(Ledger.Plan.ORDER.size()):
+		var door: int = Ledger.Plan.ORDER[i]
+		var bin: int = Ledger.Plan.KEYS[i]
+		check(not game.set_door(door, true), "key required")
+		check(game.claim_key(bin) and not game.claim_key(bin), "single key pickup")
+		check(game.load_game() and game.keys_held[door] and not game.opened[door], "key persists before opening")
+		check(game.door_name(door) == game.rooms[Ledger.Plan.room_for_door(door)]["name"], "key label")
+		check(game.set_door(door, true) and not game.set_door(door, true), "open once")
+		check(game.load_game() and game.opened[door] and game.set_door(door, false), "open state persists")
+	check(game.cargo.is_empty() and game.progress() == 0.0, "keys use no cargo space or cleanup credit")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for fault in range(5):
+		var bad := state.duplicate(true)
+		match fault:
+			0: bad["keys_held"][2] = false
+			1: bad["keys_held"][7] = false
+			2: bad["keys_held"][0] = 1
+			3: bad["opened"][2] = null
+			4: bad["opened"].pop_back()
+		if fault == 1:
+			bad["opened"][7] = true
+		check(write_fixture(path, bad) and not game.load_game(), "reject impossible keys or doors")
+		check(game.keys_held.count(true) == 8 and game.opened.count(false) == 8, "door restore is atomic")
+	game.reset()
+	check(game.load_game() and game.keys_held.count(false) == 8 and game.opened.count(false) == 8, "locks reset")
 
 
 func check_equipment(path: String) -> void:
@@ -229,8 +321,6 @@ func check_equipment(path: String) -> void:
 		check(not game.buy_lantern(), "insufficient lantern funds")
 		check(game.clean(1, i) == 1 and game.sell() == 3, "earn lantern cost")
 	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	for field in ["lantern", "lantern_lit", "equipped"]:
-		old.erase(field)
 	check(game.gold == 15 and game.buy_lantern() and game.lantern_lit and game.gold == 0, "lantern lights on purchase")
 	check(game.total_earned() == 15 and game.equipped == 0, "lantern is independent of selected item")
 	var resumed := Ledger.new(path)
@@ -252,8 +342,8 @@ func check_equipment(path: String) -> void:
 	var impossible := old.duplicate()
 	impossible["lantern_lit"] = true
 	check(write_fixture(path, impossible) and not resumed.load_game(), "reject unowned light")
-	check(write_fixture(path, old) and resumed.load_game() and resumed.equipped == 0, "old save defaults to hand")
-	check(not resumed.lantern and not resumed.lantern_lit and resumed.gold == 15, "no retroactive lantern purchase")
+	check(write_fixture(path, old) and resumed.load_game() and resumed.equipped == 0, "restore original equipment")
+	check(not resumed.lantern and not resumed.lantern_lit and resumed.gold == 15, "restore original balance")
 	resumed.reset()
 
 
@@ -291,8 +381,8 @@ func check_bell(path: String) -> void:
 	for invalid in ["true", 1, null]:
 		state["bell"] = invalid
 		check(write_fixture(path, state) and not resumed.load_game() and resumed.bell, "reject malformed bell atomically")
-	state.erase("bell")
-	check(write_fixture(path, state) and resumed.load_game() and not resumed.bell, "v3 without bell receipt")
+	state["bell"] = false
+	check(write_fixture(path, state) and resumed.load_game() and not resumed.bell, "valid snapshot before bell purchase")
 	check(resumed.bell_unlocked() and resumed.buy_bell(), "existing campaign can purchase bell")
 	check(resumed.buy_lantern() and resumed.can_equip(2) and resumed.equip(2), "select Bell with lantern lit")
 	check(game.load_game() and game.equipped == 2 and game.lantern_lit and game.hand == resumed.hand, "slot persists with cargo")
@@ -300,9 +390,9 @@ func check_bell(path: String) -> void:
 	check(game.can_equip(1) and game.equip(1) and game.lantern_lit and game.equipped == 1, "switch to broom")
 	check(game.toggle_lantern() and game.equipped == 1 and not game.lantern_lit, "light preserves slot")
 	check(game.equip(0) and not game.equip(0) and game.load_game() and game.equipped == 0, "keep hand with broom owned")
-	var older: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	older.erase("equipped")
-	check(write_fixture(path, older) and game.load_game() and game.equipped == 1, "old save defaults to owned broom")
+	var held := game.cargo[0]
+	check(game.deposit(5, held) and game.progress() < 0.5, "deposits lower live progress")
+	check(game.load_game() and game.bell and game.bell_unlocked(), "earned Bell survives progress drop")
 	resumed.reset()
 	check(game.load_game() and not game.bell and not game.bell_unlocked(), "reset clears bell")
 	check(game.equipped == 0 and not game.lantern and not game.lantern_lit, "reset clears equipment")
@@ -323,6 +413,7 @@ func check_station(path: String) -> void:
 	early["station"] = 11
 	check(write_fixture(path, early) and not game.load_game(), "reject early station in save")
 	check(game.upgrade(3) and game.clean(85, 23) == 1, "Warden II and unpaid scrap")
+	check(not game.assign_station(2), "dispatch to a locked post requires its key")
 	var balance: int = game.gold
 	check(game.assign_station(15) and game.station == 15, "dispatch to Sanctuary at Warden II")
 	check(not game.assign_station(15) and not game.assign_station(-1) and not game.assign_station(16), "invalid or repeated dispatch")
@@ -330,13 +421,14 @@ func check_station(path: String) -> void:
 	check(resumed.load_game() and resumed.station == 15, "dispatch persists immediately")
 	check(resumed.gold == balance and resumed.price() == 3, "dispatch preserves gold and cargo")
 	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	for invalid in [-1, 16, 2.5, "2", true, null]:
+	for invalid in [-1, 16, 2, 2.5, "2", true, null]:
 		state["station"] = invalid
 		check(write_fixture(path, state) and not resumed.load_game() and resumed.station == 15, "reject invalid station atomically")
-	state.erase("station")
-	check(write_fixture(path, state) and resumed.load_game() and resumed.station == 0, "v3 without a station defaults to nave")
+	state["station"] = 0
+	check(write_fixture(path, state) and resumed.load_game() and resumed.station == 0, "restore nave station")
 	check(resumed.assign_station(11) and resumed.sell() == 3 and resumed.station == 11, "manual sale preserves dispatch")
 	check(resumed.assign_station(0) and resumed.assign_station(14), "return to nave and reassign")
+	check(resumed.claim_key(1) and resumed.assign_station(2) and resumed.load_game(), "dispatch to unlocked Council Room")
 	resumed.reset()
 	check(game.load_game() and game.station == 0, "reset restores nave station")
 
@@ -416,108 +508,8 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool, light := Lan
 func write_fixture(path: String, state: Dictionary) -> bool:
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		check(false, "old save fixture is writable")
+		check(false, "save fixture is writable")
 		return false
 	file.store_string(JSON.stringify(state))
 	file.close()
 	return true
-
-
-func check_migration(path: String, old_path: String, stage: int) -> void:
-	# Fixtures represent partial Drawing Room, partial Sanctuary and finished saves.
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var old_units: Array[int] = [6, 9, 12, 16, 21]
-	var old_piles: Array[int] = []
-	for room in range(5):
-		for _slot in range(6):
-			old_piles.append(0 if room < stage else old_units[room])
-	var partial: bool = stage < 5
-	if partial:
-		old_piles[stage * 6] -= 3
-		old_piles[stage * 6 + 1] -= 2
-	var coins: int = int([359, 615, 951][stage - 3])
-	var state: Dictionary = {
-		"version": 1, "gold": coins, "levels": [1, 1, 1], "left": old_piles,
-		"trash": 3 if partial else 0, "scrap": 2 if partial else 0
-	}
-	var game: Ledger = Ledger.new(path, old_path)
-	if stage == 3:
-		var invalid: Dictionary = state.duplicate(true)
-		invalid["left"][24] = 22
-		if not write_fixture(old_path, invalid):
-			return
-		check(not game.load_game() and not FileAccess.file_exists(path), "old pile capacity validated")
-	if not write_fixture(old_path, state):
-		return
-	var original: String = FileAccess.get_file_as_string(old_path)
-	if not game.load_game():
-		check(false, "migrate stage %d" % stage)
-		return
-	check(game.gold == coins and game.levels == [1, 2, 1, 0], "preserve gold, grant required bag")
-	check(game.station == 0 and not game.bell, "v1 defaults to nave without bell")
-	check(game.trash == int(state["trash"]) and game.scrap == int(state["scrap"]), "preserve sack")
-	check(game.remaining(3) == 84, "Archive starts untouched")
-	for old_room in range(5):
-		var new_room: int = int([0, 1, 2, 7, 15][old_room])
-		for slot in range(6):
-			check(game.left[new_room * 6 + slot] == old_piles[old_room * 6 + slot], "remap each pile")
-	var resumed: Ledger = Ledger.new(path, old_path)
-	check(resumed.load_game() and resumed.left == game.left and resumed.save_ok, "expanded save reload")
-	if stage < 5:
-		check(resumed.clean(90) == 1 and resumed.clean(66) == 1, "visit Sanctuary and courtyard after migration")
-		check(resumed.load_game() and resumed.remaining(3) == 84, "free-order migration survives reload")
-	if stage == 5:
-		check(resumed.total_left() == 1248 and not resumed.completed, "new work after old ending")
-		while resumed.total_left() > 0:
-			if resumed.trash + resumed.scrap == resumed.capacity():
-				resumed.sell()
-			var pile: int = 0
-			while pile < resumed.left.size() and resumed.left[pile] == 0:
-				pile += 1
-			if resumed.clean(pile) == 0:
-				check(false, "migration route stalled")
-				return
-		resumed.sell()
-		check(resumed.completed and resumed.gold == 4279, "finish expansion without duplicate rewards")
-	resumed.reset()
-	check(game.load_game() and game.total_left() == 1632 and game.gold == 0, "reset overrides migration")
-	check(FileAccess.get_file_as_string(old_path) == original, "old save preserved byte for byte")
-
-
-func check_v2(path: String, previous_path: String, old_path: String) -> void:
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	# A v2 player bought only sorting and kept a full ten-piece load.
-	var game: Ledger = Ledger.new(path, old_path, previous_path)
-	var original: Array[int] = game.left.duplicate()
-	for i in range(6):
-		original[i] = 0
-	original[6] = 0
-	original[7] = 8
-	var previous: Dictionary = {
-		"version": 2, "legacy": false, "left": original, "levels": [0, 0, 1],
-		"trash": 9, "scrap": 1, "gold": 80, "sold_find_ids": ["portrait"]
-	}
-	check(write_fixture(old_path, {}) and write_fixture(previous_path, previous), "old campaign fixtures")
-	check(game.load_game() and game.gold == 80 and game.total_earned() == 105, "v2 precedes v1")
-	check(game.station == 0 and not game.bell, "v2 defaults to nave without bell")
-	check(game.levels == [1, 2, 1, 0] and game.masks[7] == 1, "retroactive prerequisites and slots")
-	check(game.sale_total() == 45 and game.sell_find(0) == 0, "old treasure receipt")
-	check(game.load_game() and game.trash == 9 and game.scrap == 1, "carried goods remain unpaid")
-	check(game.sell() == 22 and game.gold == 102, "migrated load correctly paid")
-	check(game.upgrade(0) and not game.locked(3) and game.upgrade(3), "new drone equipment")
-	check(game.load_game() and game.gold == 8 and game.total_earned() == 127, "both price lists preserved")
-	check(FileAccess.get_file_as_string(previous_path) == JSON.stringify(previous), "v2 remains untouched")
-
-	# Import an old sack too large for its new tier. Hand over the load once.
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	previous["levels"] = [0, 0, 0]
-	previous["gold"] = 105
-	check(write_fixture(previous_path, previous) and game.load_game(), "import full sack")
-	check(game.capacity() == 10 and game.clean(7) == 0, "no room in grandfathered load")
-	check(game.load_game() and game.sell() == 12 and game.capacity() == 1, "return to one hand")
-	check(game.load_game() and game.gold == 117 and game.sell() == 0, "payment persists")
-	check(game.locked(0) and not game.upgrade(0) and not game.upgrade(2) and not game.upgrade(3), "prerequisites despite gold")
-	game.reset()
-	check(game.load_game() and game.total_left() == 1632 and game.gold == 0, "v3 reset takes precedence")

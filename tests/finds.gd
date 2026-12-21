@@ -19,13 +19,13 @@ func _initialize() -> void:
 	if failures == 0:
 		check_route(game, path)
 		check_find_purchases(game, path)
-		check_older_saves(path + ".v3", path + ".v2", path + ".v1")
-	for suffix in ["", ".tmp", ".v3", ".v3.tmp", ".v2", ".v2.tmp", ".v1"]:
+		check_receipts(path)
+	for suffix in ["", ".tmp"]:
 		var target: String = path + str(suffix)
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("All 25 manual claims, sale receipts, ordinary sales and save migrations passed.")
+		print("All 25 manual claims, sale receipts, ordinary sales and v4 save checks passed.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -124,8 +124,10 @@ func check_find_purchases(game: Ledger, path: String) -> void:
 	for _unit in range(5):
 		check(game.clean(0) == 1 and game.sell() == 1, "single handover")
 	check(game.upgrade(1) and game.clean(0) == 1 and game.trash == 1, "uncover painting")
+	check(not game.deposit(5, Vector2i(0, 5)) and game.exposed(game.find_at(0)), "deposit cannot bury exposed find")
 	check(game.sell_finds() == 0 and game.claim_find(game.find_at(0)), "bulk sale excludes unclaimed painting")
 	check(game.sell_finds() == 45 and game.upgrade(1) and game.upgrade(0), "spend proceeds on equipment")
+	check(not game.deposit(5, Vector2i(0, 5)), "deposit cannot invalidate a sale")
 	check(game.gold == 11 and game.trash == 1 and game.sale_total() == 45, "spending keeps sale history")
 	var resumed: Ledger = Ledger.new(path)
 	check(resumed.load_game() and resumed.gold == 11 and resumed.capacity() == 10, "purchase reloads")
@@ -149,84 +151,30 @@ func fixture(path: String, state: Dictionary) -> void:
 	file.close()
 
 
-func check_older_saves(path: String, previous_path: String, old_path: String) -> void:
-	var game: Ledger = Ledger.new(path, old_path, previous_path)
-	var old_left: Array[int] = []
-	old_left.resize(30)
-	old_left.fill(0)
-	var old: Dictionary = {
-		"version": 1, "left": old_left, "levels": [0, 0, 0],
-		"gold": 640, "trash": 0, "scrap": 0
-	}
-	fixture(old_path, old)
-	check(game.load_game() and game.gold == 640 and game.sale_total() == 0, "original five-room save")
-	var available: int = 0
-	var available_gold: int = 0
-	var hidden: int = -1
-	for i in range(game.finds.size()):
-		var area: int = floori(float(game.finds[i]["pile"]) / 6.0)
-		if area in [0, 1, 2, 7, 15]:
-			available += 1
-			available_gold += int(game.finds[i]["gold"])
-			check(game.discovered(i), "previously cleared legacy pile reveals its find")
-		else:
-			hidden = i
-			check(not game.discovered(i), "finds in untouched piles stay hidden")
-	check(game.found_count() == available and game.finds_value() == available_gold, "legacy appraisal")
-	check(game.sell_finds() == available_gold and game.load_game(), "legacy item sales persist")
-	check(game.sell_finds() == 0 and game.gold == 640 + available_gold, "legacy sales cannot recur")
-	check(FileAccess.get_file_as_string(old_path) == JSON.stringify(old), "original save intact")
-
-	# A prior v2 save has no receipt field. A found item may remain unsold forever.
-	var piles: Array[int] = []
-	piles.resize(game.left.size())
-	piles.fill(0)
-	var expanded: Dictionary = {
-		"version": 2, "left": piles, "levels": [0, 0, 0], "legacy": false,
-		"gold": 2720, "trash": 0, "scrap": 0
-	}
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	fixture(previous_path, expanded)
-	check(game.load_game() and game.completed and game.found_count() == 25, "pre-journal expanded save")
-	check(game.gold == 2720 and game.sale_total() == 0, "no automatic payment")
-	var value: int = int(game.finds[0]["gold"])
-	var key: String = str(game.finds[0]["id"])
-	check(game.sell_find(0) == value and game.load_game(), "new receipts in earlier v2 save")
-	check(FileAccess.get_file_as_string(previous_path) == JSON.stringify(expanded), "v2 save intact")
-	expanded["version"] = 3
-	expanded["levels"] = [0, 0, 0, 0]
-	expanded["sold_find_ids"] = [key]
-	expanded["gold"] = 2720 + value
-	fixture(path, expanded)
-	check(game.load_game() and game.completed and game.found_count() == 25, "v3 automatic discoveries retained")
-	check(game.sold[0] and game.finds_value() == 2500 - value and not game.claim_find(0), "v3 sales retained")
-	check(game.save_game() and game.load_game() and game.found_count() == 25, "migrated claims persist")
-	for issue in range(11):
-		var bad: Dictionary = expanded.duplicate(true)
+func check_receipts(path: String) -> void:
+	var game := Ledger.new(path)
+	for _slot in range(6):
+		check(game.clean(0) == 1 and game.sell() == 1, "clear portrait site")
+	var index := game.find_at(0)
+	var key: String = game.finds[index]["id"]
+	var value := int(game.finds[index]["gold"])
+	check(game.claim_find(index) and game.sell_find(index) == value, "valid portrait receipt")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for issue in range(12):
+		var bad: Dictionary = state.duplicate(true)
 		match issue:
 			0: bad["sold_find_ids"] = [key, key]
 			1: bad["sold_find_ids"] = ["unknown-item"]
 			2: bad["sold_find_ids"] = true
-			3: bad["gold"] = 2720 + value + 1
-			4: bad["gold"] = 2720
+			3: bad["gold"] = game.gold + 1
+			4: bad["gold"] = 6
 			5: bad["sold_find_ids"] = [1]
 			6: bad["claimed_find_ids"] = [key, key]
 			7: bad["claimed_find_ids"] = ["unknown-item"]
 			8: bad["claimed_find_ids"] = null
 			9: bad["claimed_find_ids"] = []
 			10: bad["claimed_find_ids"] = [1]
+			11: bad["claimed_find_ids"] = [key, game.finds[game.find_at(4)]["id"]]
 		fixture(path, bad)
-		check(not game.load_game(), "invalid receipt or amount %d" % issue)
-		check(game.sold[0] and game.gold == 2720 + value, "invalid restore leaves prior state intact")
-	if hidden >= 0:
-		var untouched: Ledger = Ledger.new(path)
-		expanded["left"] = untouched.left
-		expanded["sold_find_ids"] = [game.finds[hidden]["id"]]
-		expanded["gold"] = int(game.finds[hidden]["gold"])
-		fixture(path, expanded)
-		check(not game.load_game(), "cannot claim a receipt for an uncleared pile")
-		expanded["claimed_find_ids"] = expanded["sold_find_ids"]
-		expanded["sold_find_ids"] = []
-		expanded["gold"] = 0
-		fixture(path, expanded)
-		check(not game.load_game() and game.found_count() == 25, "reject hidden claim atomically")
+		check(not game.load_game(), "invalid receipt, claim or amount %d" % issue)
+		check(game.sold[index] and game.gold == 6 + value and game.found_count() == 1, "invalid restore is atomic")

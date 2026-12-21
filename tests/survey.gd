@@ -74,6 +74,10 @@ func buy_at_halfway() -> void:
 	check(book.progress_text() == "0.00%" and not book.bell, "Fresh temple progress")
 	await press(KEY_G)
 	check(game.ping_time == 0 and game.guide_distance == 0, "No salvage guide before buying the bell")
+	# This test starts its cleanup route with access to every room.
+	book.keys_held.fill(true)
+	book.opened.fill(true)
+	game.doors.reset()
 	# Stop one pickup short of halfway, with enough receipts to pay for the bell.
 	var pile := 0
 	for i in range(815):
@@ -113,6 +117,7 @@ func buy_at_halfway() -> void:
 	check(book.gold == gold - 240, "Repeat purchase has no charge")
 	game.open("walk")
 	# Two non-leading slots from the same distant pile now lie in West Gallery.
+	check(book.stored(NEAR) < 0 and book.stored(OTHER) < 0, "Survey targets are floor pieces")
 	book.poses[NEAR] = Vector3(-10, 17.5, 0)
 	book.poses[OTHER] = Vector3(-12.4, 18.8, 0)
 	check(book.save_game(), "Save staged positions")
@@ -190,11 +195,36 @@ func full_bag() -> void:
 	check(game.ping_time == 0 and game.guide_warden, "X returns to the Warden during a ping")
 
 
+func final_drawer() -> void:
+	# Leave the previously tracked item in a different room from its origin.
+	# Settle the remaining cargo and clear the rest of the temple.
+	var book = game.book
+	var drawer: int = book.Plan.first(1)
+	check(book.deposit(drawer, NEAR), "Transferred the marked piece into a West Gallery drawer")
+	book.sell()
+	for pile in range(book.left.size()):
+		var room := floori(pile / float(book.PILES))
+		for piece in range(int(book.rooms[room]["units"])):
+			if Vector2i(pile, piece) == NEAR or book.masks[pile] & (1 << piece):
+				continue
+			book.clean(pile, piece)
+			if book.cargo.size() == book.capacity():
+				book.sell()
+	book.sell()
+	await load_scene()
+	check(game.book.total_left() == 1 and game.book.stored(NEAR) == drawer and not game.book.completed,
+			"Stored litter survives reload and keeps the vigil open")
+	await click(MOUSE_BUTTON_LEFT)
+	check(game.ping_id == NEAR and game.ping_point().is_equal_approx(game.storage.point(drawer))
+			and game.ping_time > 0 and game.guide_distance > 0, "Bell locates the last piece in its drawer")
+
+
 func run() -> void:
 	await load_scene()
 	await buy_at_halfway()
 	await follow_piece()
 	await full_bag()
+	await final_drawer()
 	game.restart()
 	check(not game.book.bell and game.book.progress_text() == "0.00%" and game.ping_wait == 0
 			and game.ping_time == 0 and game.guide_distance == 0, "Fresh vigil clears the bell and timers")
@@ -202,5 +232,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if not failures:
-		print("PASS | halfway, Warden purchase, bell reload, wheel, moving target, pickup, cooldown, timeout, silence, X")
+		print("PASS | halfway, Warden purchase, bell reload, wheel, moving target, pickup, cooldown, timeout, silence, X, last drawer")
 	quit(1 if failures else 0)

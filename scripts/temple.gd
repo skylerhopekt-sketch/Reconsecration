@@ -4,6 +4,7 @@ extends Node3D
 ## Convert into Godot's Y-up coordinates only at the boundary of the 3D world.
 
 const Ledger = preload("res://scripts/ledger.gd")
+const Plan := preload("res://scripts/storage_plan.gd")
 const REACH := 2.5
 const STEP := 0.25
 const START := Vector3(0, 0.03, -2)
@@ -58,6 +59,8 @@ var target_slot := -1
 var broom_equipped: bool:
 	get:
 		return book != null and book.equipped == Ledger.BROOM
+var storage := preload("res://scripts/storage.gd").new()
+var active_bin := -1
 var doors := preload("res://scripts/doors.gd").new()
 var lantern_glow := OmniLight3D.new()
 var gear := preload("res://scripts/gear.gd").new()
@@ -201,7 +204,15 @@ func _make_pulse() -> void:
 func ping_point() -> Vector3:
 	if ping_id == NO_PING:
 		return Vector3.ZERO
+	var bin := book.stored(ping_id)
+	if bin >= 0:
+		return storage.point(bin)
 	return loose.spot(ping_id.x, ping_id.y)
+
+
+func _ping_label() -> String:
+	var bin := book.stored(ping_id)
+	return storage.label(bin) if bin >= 0 else loose.label(ping_id.x, ping_id.y)
 
 
 func _end_ping() -> void:
@@ -219,6 +230,9 @@ func _tick_ping(dt: float) -> void:
 		_end_ping()
 		return
 	var t := fmod((PING_SECONDS - ping_time) / 1.35, 1.0)
+	if book.stored(ping_id) >= 0:
+		pulse.hide() # The sight marker tracks the handle, even as the drawer slides.
+		return
 	pulse.position = loose.piece(ping_id.x, ping_id.y).position + Vector3.UP * .027
 	pulse.scale = Vector3.ONE * (.92 + .86 * t)
 	pulse_material.albedo_color.a = (.93 - .72 * t) * minf(1.0, ping_time * 2)
@@ -282,7 +296,7 @@ func ring_bell() -> void:
 		return
 	var id := loose.nearest(plan())
 	if id == NO_PING:
-		notify("The temple is clean   ·   Deliver the last load")
+		notify(key_hint() if book.total_left() > 0 else "The temple is clean   ·   Deliver the last load")
 		return
 	ping_id = id
 	ping_time = PING_SECONDS
@@ -294,7 +308,7 @@ func ring_bell() -> void:
 	play("survey", -3)
 	var p := ping_point()
 	var room := area_at(Vector2(p.x, -p.z))
-	notify("%s   ·   %s" % [loose.label(id.x, id.y), book.rooms[room]["name"]], 2.4)
+	notify("%s   ·   %s" % [_ping_label(), book.rooms[room]["name"]], 2.4)
 
 
 func _guide() -> void:
@@ -483,14 +497,16 @@ func _ready() -> void:
 		push_error("The temple plan and vigil ledger have different pile counts.")
 		return
 	_geometry()
+	add_child(doors)
+	doors.setup(self)
+	add_child(storage)
+	storage.setup(self)
 	add_child(loose)
 	loose.setup(self)
 	_make_pulse()
 	eyes.add_child(gear)
 	add_child(warden)
 	warden.setup(self)
-	add_child(doors)
-	doors.setup(self)
 	lantern_glow.name = "LanternGlow"
 	lantern_glow.light_color = Color("ffbf75")
 	lantern_glow.light_energy = 1.15
@@ -532,6 +548,9 @@ func open(page: String) -> void:
 
 
 func _show(page: String) -> void:
+	if mode == "storage" and page != "storage":
+		storage.shut()
+		active_bin = -1
 	if page != "walk":
 		loose.motion.flush()
 	mode = page
@@ -567,6 +586,8 @@ func quit_game() -> void:
 
 func restart() -> void:
 	book.reset()
+	storage.reset()
+	active_bin = -1
 	doors.reset()
 	loose.reset()
 	_end_ping()
@@ -692,7 +713,10 @@ func _in_range() -> bool:
 # at a find or door wins over the Warden's proximity-based trading radius.
 func _focus_interaction() -> void:
 	focus_kind = ""
-	focus_index = -1
+	focus_index = storage.focus()
+	if focus_index >= 0:
+		focus_kind = "storage"
+		return
 	var best := .977
 	for i in range(find_points.size()):
 		if not find_models[i] or not find_models[i].visible:
@@ -716,6 +740,11 @@ func _focus_interaction() -> void:
 
 func interact() -> void:
 	match focus_kind:
+		"storage":
+			active_bin = focus_index
+			storage.show_bin(active_bin)
+			open("storage")
+			play("creak", -8.0, 1.28)
 		"door":
 			doors.interact(focus_index)
 		"warden":
@@ -739,11 +768,76 @@ func interact() -> void:
 				focus_kind = ""
 
 
+func key_hint() -> String:
+	var next := book.keys_held.count(true)
+	return Plan.CLUES[next] if next < Plan.ORDER.size() else ""
+
+
+func bin_key() -> int:
+	var door := Plan.key_in(active_bin)
+	return door if door >= 0 and not book.keys_held[door] else -1
+
+
+func take_key() -> void:
+	var key := bin_key()
+	if mode != "storage" or key < 0 or not book.claim_key(active_bin):
+		return
+	storage.refresh_contents()
+	sales = "%s key added to the ring." % book.door_name(key)
+	play("ignite", -5.0)
+	hud.queue_redraw()
+
+
+func take_stored(id: Vector2i) -> void:
+	if mode != "storage" or active_bin < 0 or book.stored(id) != active_bin:
+		return
+	var hits: Array[Vector2i] = [id]
+	if _gather(hits, false):
+		storage.refresh_contents()
+		sales = "Taken   ·   " + loose.label(id.x, id.y)
+	else:
+		sales = "Your hand is full." if book.capacity() == 1 else "Your bag is full."
+	hud.queue_redraw()
+
+
+func deposit(id: Vector2i) -> void:
+	if mode != "storage" or not book.cargo.has(id):
+		return
+	if book.deposit(active_bin, id):
+		if book.hand.x < 0:
+			_clear_hand()
+		size_pile(id.x)
+		gear.fill_ratio(float(book.cargo.size()) / book.capacity())
+		storage.refresh_contents()
+		sales = "Stored   ·   " + loose.label(id.x, id.y)
+		play("paper1")
+	elif book.bins[active_bin].size() >= Plan.CAPACITY:
+		sales = "All eight spaces are occupied."
+	else:
+		sales = "Deliver this piece to the Warden."
+	hud.queue_redraw()
+
+
+func spill_bin() -> void:
+	if mode != "storage" or active_bin < 0:
+		return
+	var count := loose.tip_out(active_bin)
+	if count > 0:
+		storage.refresh_contents()
+		play("tin2", -5.0)
+	sales = "Tipped onto floor   ·   %d" % count if book.bins[active_bin].is_empty() else "Clear some floor space first."
+	hud.queue_redraw()
+
+
 func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"storage":
+			return "Search   ·   " + storage.label(focus_index)
 		"door":
+			if doors.locked(focus_index):
+				return "Locked   ·   " + book.door_name(focus_index)
 			return "Close doors" if doors.is_open(focus_index) else "Open doors"
 		"find":
 			var verb := "Recover" if book.exposed(focus_index) else "Examine"
@@ -757,7 +851,7 @@ func prompt() -> String:
 	if target >= 0 and target_slot >= 0:
 		return loose.label(target, target_slot)
 	if ping_time > 0.0:
-		return "%s   ·   %.1f m" % [loose.label(ping_id.x, ping_id.y), guide_distance]
+		return "%s   ·   %.1f m" % [_ping_label(), guide_distance]
 	return ""
 
 
@@ -829,6 +923,8 @@ func _lift(i: int, slot: int, brushing: bool, resumed: bool = false) -> void:
 	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	eyes.add_child(prop)
 	prop.global_transform = source.global_transform
+	if active_bin >= 0:
+		prop.global_position = storage.point(active_bin)
 	var tween := prop.create_tween().set_parallel()
 	var time := .22 if brushing else .28
 	var in_hand := book.levels[1] == 0
@@ -908,7 +1004,8 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 		play("bell")
 	elif count > 1:
 		notify("%d pieces swept" % count, .65)
-	target = _pick()
+	if mode == "walk":
+		target = _pick()
 	return count
 
 
@@ -1041,6 +1138,10 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			back()
+			return
+		if mode == "storage":
+			if event.keycode == KEY_E:
+				back()
 			return
 		if mode in ["front", "restart"]:
 			return

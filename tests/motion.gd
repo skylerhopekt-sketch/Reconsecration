@@ -4,6 +4,7 @@ extends SceneTree
 const Scene = preload("res://temple.tscn")
 const WEST := 6
 const EAST := 37
+const THRESHOLD := 40
 var game
 var save_path := "user://motion-%d.json" % Time.get_ticks_usec()
 var failures := 0
@@ -85,6 +86,28 @@ func movement() -> void:
 			KEY_W: check(offset.y > stride * .5, "Shift and W run faster than a walk")
 
 
+func furniture_contact() -> void:
+	# Walk squarely into the nave dresser. Verify which collider stopped us.
+	var approach: Vector2 = game.storage.approach(1)
+	var contents: Array = game.book.bins[1].duplicate()
+	game.player.position = Vector3(approach.x, .03, -approach.y)
+	aim(game.storage.point(1))
+	await ticks(8)
+	key(KEY_W, true)
+	var hit := false
+	for frame in range(36):
+		await physics_frame
+		for i in range(game.player.get_slide_collision_count()):
+			var collider = game.player.get_slide_collision(i).get_collider()
+			if collider and game.storage.is_ancestor_of(collider):
+				hit = true
+	key(KEY_W, false)
+	await ticks(16)
+	check(hit and game.plan().distance_to(approach) < 1.0,
+			"Dresser collision %s, approach %s, stopped at %s" % [hit, approach, game.plan()])
+	check(not contents.is_empty() and game.book.bins[1] == contents, "Contact preserved the drawer contents")
+
+
 func walk_through_litter() -> void:
 	# Approach the nearest edge of the first nave cluster head-on.
 	var slot := 0
@@ -115,18 +138,22 @@ func prepare_galleries() -> void:
 	var book = game.book
 	for room in [1, 6]:
 		for pile in range(room * book.PILES, (room + 1) * book.PILES):
-			var first := 1 if pile in [WEST, EAST, 38, 39] else 0
+			var first := 1 if pile in [WEST, EAST, 38, 39, THRESHOLD] else 0
 			for slot in range(first, book.left[pile]):
-				book.clean(pile, slot)
-				book.sell()
+				if book.stored(Vector2i(pile, slot)) < 0 and book.clean(pile, slot):
+					book.sell()
 	game.buy(1)
 	game.buy(1)
 	game.buy(0)
-	for slot in range(book.capacity()):
-		book.clean(90, slot)
+	for slot in range(book.left[90]):
+		if book.trash == book.capacity():
+			break
+		if book.stored(Vector2i(90, slot)) < 0:
+			book.clean(90, slot)
 	# Line up two items in the clear stretch beyond the East Passage doors.
 	book.poses[Vector2i(38, 0)] = Vector3(15.6, 17.5, 0)
 	book.poses[Vector2i(39, 0)] = Vector3(16.3, 17.5, 0)
+	book.poses[Vector2i(THRESHOLD, 0)] = Vector3(14, 17.5, 0)
 	check(book.save_game(), "Saved the collision setup")
 	await load_scene()
 	check(game.book.equipped == 1 and game.book.trash == game.book.capacity(),
@@ -154,9 +181,8 @@ func push_into_item() -> void:
 			"One stroke transfers momentum to a second item without crossing it")
 
 
-func push_against_wall() -> void:
-	# Solid north wall at plan y = 19.25, from x = 8.0 to 12.7.
-	var start: Vector3 = game.loose.spot(EAST, 0)
+func push_against(pile: int, limit: float, obstacle: String) -> void:
+	var start: Vector3 = game.loose.spot(pile, 0)
 	game.player.position = Vector3(start.x, .03, start.z + 1.5)
 	aim(start)
 	await ticks(10)
@@ -164,10 +190,10 @@ func push_against_wall() -> void:
 	var furthest := -start.z
 	for frame in range(160):
 		await physics_frame
-		furthest = maxf(furthest, -game.loose.spot(EAST, 0).z)
+		furthest = maxf(furthest, -game.loose.spot(pile, 0).z)
 	mouse(MOUSE_BUTTON_LEFT, false)
 	await ticks(90)
-	check(furthest > 18.85 and furthest <= 19.25, "Scrap stopped at passage wall, y = %.3f" % furthest)
+	check(furthest > limit - .5 and furthest <= limit, "Scrap stopped at %s, y = %.3f" % [obstacle, furthest])
 
 
 func push_down_gallery() -> void:
@@ -210,14 +236,18 @@ func push_down_gallery() -> void:
 func run() -> void:
 	await load_scene()
 	await movement()
+	await furniture_contact()
 	await walk_through_litter()
 	var origin: Vector3 = game.loose.spot(WEST, 0)
 	await prepare_galleries()
 	var masks: Array = game.book.masks.duplicate()
 	var gold: int = game.book.gold
 	var price: int = game.book.price()
+	# The East Passage north door at x = 14 and the adjacent wall.
+	check(game.doors.locked(4) and not game.doors.is_open(4), "East Passage door starts locked")
+	await push_against(THRESHOLD, 19.35, "locked door")
 	await push_into_item()
-	await push_against_wall()
+	await push_against(EAST, 19.25, "passage wall")
 	await push_down_gallery()
 	check(game.book.gold == gold and game.book.price() == price and game.book.masks == masks,
 			"Physical strokes preserve cargo, gold and every pickup bit")
@@ -253,7 +283,8 @@ func run() -> void:
 	mouse(MOUSE_BUTTON_LEFT, true)
 	mouse(MOUSE_BUTTON_LEFT, false)
 	await ticks(2)
-	check(game.book.left[WEST] == 0 and game.book.trash == 1 and not game.book.poses.has(Vector2i(WEST, 0)),
+	check(game.book.masks[WEST] == (masks[WEST] | 1) and game.book.trash == 1
+			and not game.book.poses.has(Vector2i(WEST, 0)),
 			"Left click collects the moved item and clears its saved position")
 	game.restart()
 	check(game.book.poses.is_empty() and game.loose.piece(WEST, 0).is_visible_in_tree()
@@ -262,6 +293,6 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if not failures:
-		print("PASS | WASD, sprint, boots, item and wall contact, full bag, %.2f m gallery push, save, hand nudge, pickup and reset" %
+		print("PASS | WASD, sprint, dresser, boots, item, locked door and wall contact, full bag, %.2f m gallery push, save, hand nudge, pickup and reset" %
 				(finish.x - origin.x))
 	quit(1 if failures else 0)

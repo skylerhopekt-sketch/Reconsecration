@@ -1,6 +1,6 @@
 extends SceneTree
 ## Drive the real menu through viewport input. A graphical run with
-## -- --screens DIR can additionally capture the controls and equipment.
+## -- --screens DIR can additionally capture the menus and searchable furniture.
 
 const Scene := preload("res://temple.tscn")
 var game
@@ -74,6 +74,7 @@ func run() -> void:
 	await capture("Reconsecration-Controls.png")
 	await click("map")
 	check(game.mode == "map" and not game.muted, "Map tab")
+	await capture("Reconsecration-Map.png")
 	await key(KEY_M)
 	check(game.mode == "pause", "Map returns to pause")
 	await click("notes")
@@ -84,6 +85,34 @@ func run() -> void:
 	check(game.mode == "walk" and game.guide_warden, "Compass tab")
 	await key(KEY_X)
 	check(not game.guide_warden, "Compass toggle")
+	# Exercise a real drawer from the viewport, with the default one-piece hand.
+	var bin: int = game.Plan.KEYS[0]
+	var at: Vector2 = game.storage.approach(bin)
+	game.player.position = Vector3(at.x, .03, -at.y)
+	await physics_frame
+	await physics_frame
+	var delta: Vector3 = game.storage.point(bin) - game.eyes.global_position
+	game.player.rotation.y = atan2(-delta.x, -delta.z)
+	game.eyes.rotation.x = atan2(delta.y, Vector2(delta.x, delta.z).length())
+	await key(KEY_E)
+	await physics_frame
+	await process_frame
+	if game.mode == "storage" and game.active_bin == bin:
+		if not folder.is_empty():
+			for frame in 26:
+				await process_frame
+		await capture("Reconsecration-Storage.png")
+		var piece: Vector2i = game.book.bins[bin][0]
+		await click("take_stored", 0)
+		check(game.book.hand == piece, "Take one item from the drawer")
+		await click("take_key")
+		check(game.bin_key() == -1 and game.book.hand == piece, "Key and cargo have separate places")
+		await click("deposit", 0)
+		check(game.book.stored(piece) == bin and game.book.cargo.is_empty(), "Store the held item")
+		await key(KEY_ESCAPE)
+		check(game.mode == "walk" and game.active_bin == -1, "Esc closes a drawer")
+	else:
+		check(false, "Aimed E opens the first key drawer")
 	# A disposable profile lets the buttons exercise all three main items.
 	game.book.gold = 400
 	game.buy(1)

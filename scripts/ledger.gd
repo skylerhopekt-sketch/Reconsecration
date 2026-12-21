@@ -4,12 +4,10 @@ extends RefCounted
 
 const CONFIG_PATH := "res://assets/vigil.json"
 const FINDS_PATH := "res://assets/finds.json"
-const DEFAULT_SAVE := "user://reconsecration-v3.json"
-const PREVIOUS_SAVE := "user://reconsecration-v2.json"
-const LEGACY_SAVE := "user://reconsecration-v1.json"
-const LEGACY_ROOMS := [0, 1, 2, 7, 15]
+const Plan := preload("res://scripts/storage_plan.gd")
+const DEFAULT_SAVE := "user://reconsecration-v4.json"
 const PILES := 6
-const VERSION := 3
+const VERSION := 4
 const BELL_PRICE := 240
 const LANTERN_PRICE := 15
 const HAND := 0
@@ -17,13 +15,6 @@ const BROOM := 1
 const SURVEY_BELL := 2
 # Allow a position and yaw for all 1,632 pieces, including JSON overhead.
 const MAX_SAVE_BYTES := 192 * 1024
-# Historical purchases keep their actual price, even after the shop changes.
-const OLD_COSTS := [
-	[16, 65, 175, 385, 515, 685, 860],
-	[12, 49, 130, 270, 330, 440, 640],
-	[25, 90, 240, 440, 500, 625, 810]
-]
-const OLD_CAPACITY := [10, 20, 35, 60, 100, 150, 220, 300]
 
 var rooms: Array = []
 var tools: Array = []
@@ -31,7 +22,13 @@ var finds: Array[Dictionary] = []
 var sold: Array[bool] = []
 var ending: String = ""
 var gold: int = 0
-var hand := Vector2i(-1, -1)
+var keys_held: Array[bool] = []
+var opened: Array[bool] = []
+var bins: Array[Array] = []
+var cargo: Array[Vector2i] = []
+var hand: Vector2i:
+	get:
+		return cargo[0] if levels[1] == 0 and not cargo.is_empty() else Vector2i(-1, -1)
 var trash: int = 0
 var scrap: int = 0
 var levels: Array[int] = [0, 0, 0, 0]
@@ -47,23 +44,15 @@ var poses: Dictionary[Vector2i, Vector3] = {}
 var completed: bool = false
 var save_ok: bool = true
 var _path: String
-var _legacy_path: String
-var _previous_path: String
-var _old_levels: Array[int] = []
-var _old_load: int = 0
-var _legacy_progress: bool = false
+var _stored: Dictionary[Vector2i, int] = {}
+var _most_picked := 0
 var _claimed: Array[bool] = []
 var _find_by_pile: Dictionary = {}
 var _find_by_id: Dictionary = {}
 
 
-func _init(save_path: String = DEFAULT_SAVE, legacy_path: String = "", previous_path: String = "") -> void:
+func _init(save_path: String = DEFAULT_SAVE) -> void:
 	_path = save_path
-	_legacy_path = legacy_path
-	_previous_path = previous_path
-	if save_path == DEFAULT_SAVE and legacy_path.is_empty() and previous_path.is_empty():
-		_previous_path = PREVIOUS_SAVE
-		_legacy_path = LEGACY_SAVE
 	var config: Variant = JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
 	if typeof(config) != TYPE_DICTIONARY:
 		push_error("Cannot read %s" % CONFIG_PATH)
@@ -109,13 +98,22 @@ func _read_finds() -> bool:
 
 
 func _start() -> void:
-	_legacy_progress = false
-	_old_levels.clear()
-	_old_load = 0
 	gold = 0
 	trash = 0
 	scrap = 0
-	hand = Vector2i(-1, -1)
+	_most_picked = 0
+	keys_held.resize(Plan.ORDER.size())
+	keys_held.fill(false)
+	opened.resize(Plan.ORDER.size())
+	opened.fill(false)
+	bins.clear()
+	_stored.clear()
+	cargo.clear()
+	for bin in range(Plan.BINS):
+		var pieces := Plan.seed(bin, rooms)
+		bins.append(pieces)
+		for id: Vector2i in pieces:
+			_stored[id] = bin
 	levels.fill(0)
 	station = 0
 	bell = false
@@ -137,7 +135,9 @@ func _start() -> void:
 
 
 func _refresh() -> void:
-	completed = total_left() == 0 and trash + scrap == 0
+	var remaining_pieces := total_left()
+	_most_picked = maxi(_most_picked, total_pieces() - remaining_pieces)
+	completed = remaining_pieces == 0 and cargo.is_empty()
 
 
 func reset() -> void:
@@ -179,7 +179,7 @@ func progress_text() -> String:
 
 
 func bell_unlocked() -> bool:
-	return progress() >= 0.5
+	return bell or progress() >= 0.5
 
 
 func buy_bell() -> bool:
@@ -234,8 +234,7 @@ func reach() -> float:
 
 
 func capacity() -> int:
-	# Carry a larger pre-migration load intact until its first handover.
-	return maxi(_old_load, int(tools[1]["values"][levels[1]]))
+	return int(tools[1]["values"][levels[1]])
 
 
 func warden_radius() -> float:
@@ -244,6 +243,9 @@ func warden_radius() -> float:
 
 func assign_station(index: int) -> bool:
 	if levels[3] < 2 or index < 0 or index >= rooms.size() or index == station:
+		return false
+	var door := Plan.door_for_room(index)
+	if door >= 0 and not keys_held[door]:
 		return false
 	station = index
 	save_game()
@@ -283,14 +285,80 @@ func upgrade(index: int) -> bool:
 		return false
 	gold -= amount
 	levels[index] += 1
-	if index == 1 and int(tools[1]["values"][levels[1]]) >= _old_load:
-		_old_load = 0
 	save_game()
 	return true
 
 
 func _is_scrap(index: int) -> bool:
 	return index % PILES == 1 or index % PILES == 4
+
+
+func door_name(door_id: int) -> String:
+	if door_id < 0 or door_id >= keys_held.size():
+		return ""
+	return str(rooms[Plan.room_for_door(door_id)]["name"])
+
+
+func claim_key(bin: int) -> bool:
+	if bin < 0 or bin >= bins.size():
+		return false
+	var door := Plan.key_in(bin)
+	var next := keys_held.count(true)
+	if door < 0 or next >= Plan.ORDER.size() or door != Plan.ORDER[next] or keys_held[door]:
+		return false
+	keys_held[door] = true
+	save_game()
+	return true
+
+
+func set_door(door_id: int, open: bool) -> bool:
+	if door_id < 0 or door_id >= opened.size() or not keys_held[door_id] or opened[door_id] == open:
+		return false
+	opened[door_id] = open
+	save_game()
+	return true
+
+
+func stored(id: Vector2i) -> int:
+	return _stored.get(id, -1)
+
+
+func _remove_stored(bin: int, id: Vector2i) -> void:
+	bins[bin].erase(id)
+	_stored.erase(id)
+
+
+func deposit(bin: int, id: Vector2i) -> bool:
+	if bin < 0 or bin >= bins.size() or bins[bin].size() >= Plan.CAPACITY or not cargo.has(id):
+		return false
+	# An exposed find must stay visible and eligible for its single claim.
+	if exposed(find_at(id.x)):
+		return false
+	cargo.erase(id)
+	bins[bin].append(id)
+	_stored[id] = bin
+	masks[id.x] &= ~(1 << id.y)
+	left[id.x] += 1
+	if _is_scrap(id.x):
+		scrap -= 1
+	else:
+		trash -= 1
+	_refresh()
+	save_game()
+	return true
+
+
+func _valid_pose(pose: Vector3) -> bool:
+	return pose.is_finite() and absf(pose.x) <= 34.0 and pose.y >= -47.0 and pose.y <= 34.0
+
+
+func spill(bin: int, id: Vector2i, pose: Vector3) -> bool:
+	if bin < 0 or bin >= bins.size() or stored(id) != bin or not _valid_pose(pose):
+		return false
+	_remove_stored(bin, id)
+	poses[id] = pose
+	save_game()
+	return true
 
 
 func clean(index: int, slot: int = -1) -> int:
@@ -306,10 +374,13 @@ func clean(index: int, slot: int = -1) -> int:
 			slot += 1
 	if slot < 0 or slot >= units or (masks[index] & (1 << slot)) != 0:
 		return 0
-	if levels[1] == 0:
-		hand = Vector2i(index, slot)
+	var id := Vector2i(index, slot)
+	var bin := stored(id)
+	if bin >= 0:
+		_remove_stored(bin, id)
+	cargo.append(id)
 	masks[index] |= 1 << slot
-	poses.erase(Vector2i(index, slot))
+	poses.erase(id)
 	left[index] -= 1
 	if _is_scrap(index):
 		scrap += 1
@@ -328,10 +399,9 @@ func sell() -> int:
 	var gain: int = price()
 	if gain > 0:
 		gold += gain
-		hand = Vector2i(-1, -1)
+		cargo.clear()
 		trash = 0
 		scrap = 0
-		_old_load = 0
 		_refresh()
 		save_game()
 	return gain
@@ -400,6 +470,13 @@ func sell_finds() -> int:
 	return gain
 
 
+func _piece_rows(pieces: Array) -> Array:
+	var rows: Array = []
+	for id: Vector2i in pieces:
+		rows.append([id.x, id.y])
+	return rows
+
+
 func save_game() -> bool:
 	# IDs preserve journal entries and receipts when the catalogue is reordered.
 	var claimed_ids: Array[String] = []
@@ -414,13 +491,17 @@ func save_game() -> bool:
 		var pose: Vector3 = poses[key]
 		if pose.is_finite():
 			moved.append([key.x, key.y, pose.x, pose.y, pose.z])
+	var containers: Array = []
+	for bin: Array in bins:
+		containers.append(_piece_rows(bin))
 	var state: Dictionary = {
 		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap, "station": station,
 		"poses": moved, "bell": bell,
 		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped,
 		"claimed_find_ids": claimed_ids,
-		"levels": levels, "left": left, "masks": masks, "hand": [hand.x, hand.y], "legacy": _legacy_progress,
-		"sold_find_ids": sold_ids, "old_levels": _old_levels, "old_load": _old_load
+		"levels": levels, "left": left, "masks": masks, "most_picked": _most_picked,
+		"sold_find_ids": sold_ids, "keys_held": keys_held, "opened": opened,
+		"bins": containers, "cargo": _piece_rows(cargo)
 	}
 	# Keep the previous save intact if opening or writing the new file fails.
 	var pending: String = _path + ".tmp"
@@ -457,76 +538,32 @@ func _within(value: Variant, limit: int) -> bool:
 
 
 func load_game() -> bool:
-	if not _path.begins_with("user://"):
+	if not _path.begins_with("user://") or not FileAccess.file_exists(_path):
 		return false
-	# A reset writes a v3 file and takes precedence over both untouched originals.
-	var expected: int = VERSION
-	var source: String = _path
-	if not FileAccess.file_exists(source):
-		if _previous_path.begins_with("user://") and FileAccess.file_exists(_previous_path):
-			source = _previous_path
-			expected = 2
-		else:
-			source = _legacy_path
-			expected = 1
-	if not source.begins_with("user://") or not FileAccess.file_exists(source):
-		return false
-	var file: FileAccess = FileAccess.open(source, FileAccess.READ)
+	var file := FileAccess.open(_path, FileAccess.READ)
 	if file == null:
 		return false
-	var size: int = file.get_length()
+	var size := file.get_length()
 	if size < 2 or size > MAX_SAVE_BYTES:
 		file.close()
 		return false
 	var data: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
-	if typeof(data) != TYPE_DICTIONARY:
-		return false
-	if not _restore(data, expected):
-		return false
-	if expected < VERSION:
-		save_game()
-	return true
+	return data is Dictionary and _restore(data)
 
 
-func _expand_legacy(old_piles: Array) -> Array:
-	var expanded: Array = []
-	for room: Dictionary in rooms:
-		for _slot in range(PILES):
-			expanded.append(int(room["units"]))
-	for original in range(LEGACY_ROOMS.size()):
-		var start: int = int(LEGACY_ROOMS[original]) * PILES
-		for slot in range(PILES):
-			expanded[start + slot] = old_piles[original * PILES + slot]
-	return expanded
-
-
-func _starting_ranks(previous: Array[int]) -> Array[int]:
-	# Original campaigns allowed buying tools in any order. Grant any missing
-	# prerequisite alongside the purchased rank without charging it again.
-	if previous.is_empty():
-		return [0, 0, 0, 0]
-	var broom: int = maxi(previous[0], 1 if previous[2] > 0 else 0)
-	var bag: int = maxi(previous[1], 2 if broom > 0 else 0)
-	return [broom, bag, previous[2], 0]
-
-
-func _spent(ranks: Array[int], previous: Array[int], owns_bell: bool, owns_lantern: bool) -> int:
+func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool) -> int:
 	var total: int = BELL_PRICE if owns_bell else 0
 	if owns_lantern:
 		total += LANTERN_PRICE
-	var start: Array[int] = _starting_ranks(previous)
-	for i in range(previous.size()):
-		for rank in range(previous[i]):
-			total += int(OLD_COSTS[i][rank])
 	for i in range(ranks.size()):
-		for rank in range(start[i], ranks[i]):
+		for rank in range(ranks[i]):
 			total += int(tools[i]["cost"][rank])
 	return total
 
 
 func total_earned() -> int:
-	return gold + _spent(levels, _old_levels, bell, lantern)
+	return gold + _spent(levels, bell, lantern)
 
 
 func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
@@ -559,166 +596,190 @@ func _restore_poses(rows: Variant) -> void:
 		if not _number(row[2]) or not _number(row[3]) or not _number(row[4]):
 			continue
 		var pose := Vector3(row[2], row[3], row[4])
-		if pose.is_finite() and absf(pose.x) <= 34.0 and pose.y >= -47.0 and pose.y <= 34.0:
-			poses[Vector2i(pile, int(row[1]))] = pose
+		var id := Vector2i(pile, int(row[1]))
+		if _valid_pose(pose) and stored(id) < 0 and not poses.has(id):
+			poses[id] = pose
 
 
-func _restore(state: Dictionary, expected: int) -> bool:
-	var importing: bool = expected == 1
-	if not _within(state.get("version"), VERSION) or int(state["version"]) != expected:
+# Each ID may occur once across cargo and all bins. The collected mask
+# distinguishes unpaid cargo from pieces that still count toward cleanup.
+func _read_pieces(rows: Variant, limit: int, collected: bool, bits: Array[int],
+		seen: Dictionary, result: Array[Vector2i]) -> bool:
+	if not rows is Array or rows.size() > limit:
 		return false
-	if typeof(state.get("levels")) != TYPE_ARRAY or typeof(state.get("left")) != TYPE_ARRAY:
-		return false
-	var purchases: Array = state["levels"]
-	var piles: Array = state["left"]
-	var legacy: bool = importing
-	if importing:
-		if piles.size() != LEGACY_ROOMS.size() * PILES:
+	for row: Variant in rows:
+		if not row is Array or row.size() != 2 or not _within(row[0], bits.size() - 1):
 			return false
-		piles = _expand_legacy(piles)
-	else:
-		if typeof(state.get("legacy", false)) != TYPE_BOOL:
+		var pile := int(row[0])
+		var units := int(rooms[floori(pile / float(PILES))]["units"])
+		if not _within(row[1], units - 1):
 			return false
-		legacy = bool(state.get("legacy", false))
-	if piles.size() != rooms.size() * PILES:
-		return false
-	if typeof(state.get("old_levels", [])) != TYPE_ARRAY:
-		return false
-	var old_ranks: Array = purchases if expected < VERSION else state.get("old_levels", [])
-	if old_ranks.size() != OLD_COSTS.size() and (expected < VERSION or not old_ranks.is_empty()):
-		return false
-	var previous: Array[int] = []
-	for i in range(old_ranks.size()):
-		var highest: int = 4 if legacy and expected == 1 else OLD_COSTS[i].size()
-		if not _within(old_ranks[i], highest):
+		var id := Vector2i(pile, int(row[1]))
+		if seen.has(id) or ((bits[pile] & (1 << id.y)) != 0) != collected:
 			return false
-		previous.append(int(old_ranks[i]))
-	var new_levels: Array[int] = _starting_ranks(previous)
-	var new_station: int = 0
-	if expected == VERSION:
-		if purchases.size() != tools.size():
-			return false
-		for i in range(tools.size()):
-			var costs: Array = tools[i]["cost"]
-			if not _within(purchases[i], costs.size()) or int(purchases[i]) < new_levels[i]:
-				return false
-			new_levels[i] = int(purchases[i])
-		if new_levels[0] > 0 and new_levels[1] < 2:
-			return false
-		if new_levels[2] > 0 and new_levels[0] < 1:
-			return false
-		if new_levels[3] > 0 and new_levels[0] < 2:
-			return false
-		if not _within(state.get("station", 0), rooms.size() - 1):
-			return false
-		new_station = int(state.get("station", 0))
-		if new_station != 0 and new_levels[3] < 2:
-			return false
+		seen[id] = true
+		result.append(id)
+	return true
 
+
+func _read_doors(state: Dictionary, keys: Array[bool], doors: Array[bool]) -> bool:
+	var held: Variant = state.get("keys_held")
+	var open: Variant = state.get("opened")
+	if not held is Array or not open is Array or held.size() != Plan.ORDER.size() or open.size() != held.size():
+		return false
+	var missing := false
+	for door: int in Plan.ORDER:
+		if not held[door] is bool or not open[door] is bool:
+			return false
+		if not held[door]:
+			missing = true
+		if missing and (held[door] or open[door]):
+			return false
+	keys.assign(held)
+	doors.assign(open)
+	return true
+
+
+func _restore(state: Dictionary) -> bool:
+	if not _within(state.get("version"), VERSION) or int(state["version"]) != VERSION:
+		return false
+	var purchases: Variant = state.get("levels")
+	if not purchases is Array or purchases.size() != tools.size():
+		return false
+	var new_levels: Array[int] = []
+	for i in range(tools.size()):
+		if not _within(purchases[i], tools[i]["cost"].size()):
+			return false
+		new_levels.append(int(purchases[i]))
+	if new_levels[0] > 0 and new_levels[1] < 2:
+		return false
+	if new_levels[2] > 0 and new_levels[0] < 1:
+		return false
+	if new_levels[3] > 0 and new_levels[0] < 2:
+		return false
+	if not _within(state.get("station"), rooms.size() - 1):
+		return false
+	var new_station := int(state["station"])
+	if new_station != 0 and new_levels[3] < 2:
+		return false
+
+	var new_keys: Array[bool] = []
+	var new_opened: Array[bool] = []
+	if not _read_doors(state, new_keys, new_opened):
+		return false
+	var station_door := Plan.door_for_room(new_station)
+	if station_door >= 0 and not new_keys[station_door]:
+		return false
+
+	var piles: Variant = state.get("left")
+	var bits: Variant = state.get("masks")
+	if not piles is Array or piles.size() != rooms.size() * PILES or not bits is Array or bits.size() != piles.size():
+		return false
 	var new_left: Array[int] = []
 	var new_masks: Array[int] = []
-	var has_masks: bool = state.has("masks") and expected == VERSION
-	if has_masks and (typeof(state["masks"]) != TYPE_ARRAY or state["masks"].size() != piles.size()):
-		return false
-	var collected_trash: int = 0
-	var collected_scrap: int = 0
+	var collected_trash := 0
+	var collected_scrap := 0
 	for room in range(rooms.size()):
-		var units: int = int(rooms[room]["units"])
+		var units := int(rooms[room]["units"])
 		for i in range(room * PILES, (room + 1) * PILES):
-			if not _within(piles[i], units):
+			if not _within(piles[i], units) or not _within(bits[i], (1 << units) - 1):
 				return false
-			var n: int = int(piles[i])
-			# Piles from earlier saves record only counts. Give them a stable
-			# prefix of cleared slots, then track every individual piece.
-			var mask: int = (1 << (units - n)) - 1
-			if has_masks:
-				var raw_mask: Variant = state["masks"][i]
-				if not _within(raw_mask, (1 << units) - 1):
-					return false
-				mask = int(raw_mask)
-				var bits: int = mask
-				var count: int = 0
-				while bits != 0:
-					bits &= bits - 1
-					count += 1
-				if count != units - n:
-					return false
+			var n := int(piles[i])
+			var mask := int(bits[i])
+			var remaining_bits := mask
+			var count := 0
+			while remaining_bits != 0:
+				remaining_bits &= remaining_bits - 1
+				count += 1
+			if count != units - n:
+				return false
 			new_masks.append(mask)
 			new_left.append(n)
 			if _is_scrap(i):
-				collected_scrap += units - n
+				collected_scrap += count
 			else:
-				collected_trash += units - n
+				collected_trash += count
 
-	var new_bell: bool = false
-	var new_lantern: bool = false
-	var new_lantern_lit: bool = false
-	var new_equipped := BROOM if new_levels[0] > 0 else HAND
-	if expected == VERSION:
-		for field in ["bell", "lantern", "lantern_lit"]:
-			if typeof(state.get(field, false)) != TYPE_BOOL:
-				return false
-		new_bell = state.get("bell", false)
-		if new_bell and (collected_trash + collected_scrap) * 2 < total_pieces():
-			return false
-		new_lantern = state.get("lantern", false)
-		new_lantern_lit = state.get("lantern_lit", false)
-		if new_lantern_lit and not new_lantern:
-			return false
-		if not _within(state.get("equipped", new_equipped), SURVEY_BELL):
-			return false
-		new_equipped = int(state.get("equipped", new_equipped))
-		if not _available(new_equipped, new_levels[0] > 0, new_bell):
-			return false
-	var spent: int = _spent(new_levels, previous, new_bell, new_lantern)
-	if not _within(state.get("trash"), collected_trash) or not _within(state.get("scrap"), collected_scrap):
+	var limit := int(tools[1]["values"][new_levels[1]])
+	var seen := {}
+	var new_cargo: Array[Vector2i] = []
+	if not _read_pieces(state.get("cargo"), limit, true, new_masks, seen, new_cargo):
 		return false
-	var held_trash: int = int(state["trash"])
-	var held_scrap: int = int(state["scrap"])
-	var held: int = held_trash + held_scrap
-	var limit: int = int(tools[1]["values"][new_levels[1]])
-	var original_limit: int = 0 if previous.is_empty() else int(OLD_CAPACITY[previous[1]])
-	var imported_load: int = 0
-	if expected < VERSION and held > original_limit:
+	var held_scrap := 0
+	for id in new_cargo:
+		if _is_scrap(id.x):
+			held_scrap += 1
+	var held_trash := new_cargo.size() - held_scrap
+	if not _within(state.get("trash"), held_trash) or int(state["trash"]) != held_trash:
 		return false
-	if held > limit:
-		if held > original_limit:
+	if not _within(state.get("scrap"), held_scrap) or int(state["scrap"]) != held_scrap:
+		return false
+	var containers: Variant = state.get("bins")
+	if not containers is Array or containers.size() != Plan.BINS:
+		return false
+	var new_bins: Array[Array] = []
+	var new_stored: Dictionary[Vector2i, int] = {}
+	for bin in range(Plan.BINS):
+		var contents: Array[Vector2i] = []
+		if not _read_pieces(containers[bin], Plan.CAPACITY, false, new_masks, seen, contents):
 			return false
-		imported_load = held
-	if expected == VERSION:
-		if not _within(state.get("old_load", 0), original_limit) or int(state.get("old_load", 0)) != imported_load:
+		new_bins.append(contents)
+		for id in contents:
+			new_stored[id] = bin
+
+	# Putting a carried item back can lower progress after buying the Bell.
+	# Sold pieces never return and bag capacity only grows.
+	var collected := collected_scrap + collected_trash
+	var most_possible := mini(total_pieces(), collected - new_cargo.size() + limit)
+	if not _within(state.get("most_picked"), most_possible) or int(state["most_picked"]) < collected:
+		return false
+	var peak := int(state["most_picked"])
+	for field in ["bell", "lantern", "lantern_lit"]:
+		if typeof(state.get(field)) != TYPE_BOOL:
 			return false
-	# Earlier releases journaled every find automatically when its pile emptied.
-	var auto_claim := expected < VERSION or not state.has("claimed_find_ids")
+	var new_bell: bool = state["bell"]
+	var new_lantern: bool = state["lantern"]
+	var new_lantern_lit: bool = state["lantern_lit"]
+	if new_bell and peak * 2 < total_pieces():
+		return false
+	if new_lantern_lit and not new_lantern:
+		return false
+	if not _within(state.get("equipped"), SURVEY_BELL):
+		return false
+	var new_equipped := int(state["equipped"])
+	if not _available(new_equipped, new_levels[0] > 0, new_bell):
+		return false
+
 	var new_claimed: Array[bool] = []
 	var new_sold: Array[bool] = []
-	if not _read_find_ids(state.get("claimed_find_ids", []), new_claimed):
+	if not _read_find_ids(state.get("claimed_find_ids"), new_claimed):
 		return false
-	if not _read_find_ids(state.get("sold_find_ids", []), new_sold):
+	if not _read_find_ids(state.get("sold_find_ids"), new_sold):
 		return false
-	var find_gold: int = 0
+	var find_gold := 0
 	for i in range(finds.size()):
-		var cleared := new_left[int(finds[i]["pile"])] == 0
-		if auto_claim:
-			new_claimed[i] = cleared
-		if new_claimed[i] and not cleared:
+		if new_claimed[i] and new_left[int(finds[i]["pile"])] != 0:
 			return false
 		if new_sold[i]:
-			if importing or not new_claimed[i]:
+			if not new_claimed[i]:
 				return false
 			find_gold += int(finds[i]["gold"])
 
-	var sold_trash: int = collected_trash - held_trash
-	var sold_scrap: int = collected_scrap - held_scrap
-	var base_gold: int = sold_trash + sold_scrap * 3 + find_gold - spent
-	var max_bonus: int = (sold_trash + sold_scrap) * int(tools[2]["values"][new_levels[2]])
+	var spent := _spent(new_levels, new_bell, new_lantern)
+	var sold_trash := collected_trash - held_trash
+	var sold_scrap := collected_scrap - held_scrap
+	var base_gold := sold_trash + sold_scrap * 3 + find_gold - spent
+	var max_bonus := (sold_trash + sold_scrap) * int(tools[2]["values"][new_levels[2]])
 	if not _within(state.get("gold"), base_gold + max_bonus) or int(state["gold"]) < base_gold:
 		return false
 
 	# Commit only after validating the entire snapshot.
-	_legacy_progress = legacy
-	_old_levels = previous
-	_old_load = imported_load
+	keys_held = new_keys
+	opened = new_opened
+	bins = new_bins
+	_stored = new_stored
+	cargo = new_cargo
+	_most_picked = peak
 	levels = new_levels
 	station = new_station
 	bell = new_bell
@@ -729,18 +790,10 @@ func _restore(state: Dictionary, expected: int) -> bool:
 	sold = new_sold
 	left = new_left
 	masks = new_masks
-	_restore_poses(state.get("poses") if expected == VERSION else null)
+	_restore_poses(state.get("poses"))
 	gold = int(state["gold"])
 	trash = held_trash
 	scrap = held_scrap
-	hand = Vector2i(-1, -1)
-	var slot = state.get("hand")
-	if levels[1] == 0 and trash + scrap == 1 and slot is Array and slot.size() == 2:
-		if _within(slot[0], masks.size() - 1) and _within(slot[1], 30):
-			var i := int(slot[0])
-			var j := int(slot[1])
-			if masks[i] & (1 << j) and _is_scrap(i) == (scrap == 1):
-				hand = Vector2i(i, j)
 	_refresh()
 	save_ok = true
 	return true

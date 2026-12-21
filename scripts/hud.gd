@@ -44,6 +44,8 @@ var marked_site := -1
 var pointer := Vector2(-1, -1)
 var beacon_visible := false
 var beacon_wait := 0.0
+var cargo_page := 0
+const Plan := preload("res://scripts/storage_plan.gd")
 
 
 const SYMBOLS := preload("res://assets/marks.svg")
@@ -55,7 +57,10 @@ const MARKS := [
 	"gate","quit","restart","save","warning","back","trade","push",
 	"nave","hall","council","archive","vestry","laundry","music","bell",
 	"font","court","graves","altar","drawing","minus","fit","close",
-	"survey","landmark","door","wheel","middle_mouse","kit","lamp_off","nudge"
+	"survey","landmark","door","wheel","middle_mouse","kit","lamp_off","nudge",
+	"storage","key","keyring","unlocked","spill","take","store","clue",
+	"Bottle","PaperCup","FoodCarton","OldBook","Rag","TrashBag","Newspaper","Carton",
+	"SodaCan","TinCan","Pipe","Pan","CopperCoil","Gear","Wrench","Handwheel"
 ]
 const MAIN_ITEMS := [
 	["hand","Hand","Take one piece","Nudge a piece"],
@@ -72,7 +77,7 @@ const GLYPHS := {
 	"mute":"mute","confirm":"check","single":"trade","review":"trade",
 	"cancel":"back","smaller":"minus","larger":"plus","fit":"fit","width":"reach",
 	"actual":"eye","end":"check","pause":"pause","front":"nave",
-	"kit":"kit","guide":"compass","station":"station"
+	"kit":"kit","guide":"compass","station":"station","spill":"spill"
 }
 const VERDIGRIS := Color("9bd2c6")
 
@@ -82,7 +87,7 @@ func _icon(id: String, center: Vector2, diameter: float, tint: Color = GOLD) -> 
 	assert(index >= 0, "Missing symbol " + id)
 	if index < 0:
 		return
-	var cell := SYMBOLS.get_size() / Vector2(8,8)
+	var cell := SYMBOLS.get_size() / Vector2(8,11)
 	var source := Rect2(Vector2(index % 8, floori(index / 8.0)) * cell,cell)
 	var dest := Rect2((center - Vector2.ONE * diameter * .5).round(),Vector2.ONE * diameter)
 	if page == "walk":
@@ -309,6 +314,7 @@ func _draw() -> void:
 	book = game.book
 	if page != game.mode:
 		page = game.mode
+		cargo_page = 0
 		dragging = false
 		review = false
 		if page == "map":
@@ -319,6 +325,9 @@ func _draw() -> void:
 				_focus_area(floori(marked_site/6.0))
 		else:
 			marked_site = -1
+	if page == "storage":
+		_storage()
+		return
 	if page == "walk":
 		_walk()
 		return
@@ -362,7 +371,7 @@ func _walk() -> void:
 	if game.ping_time > 0:
 		_bell_marker()
 	var center := size * .5
-	if game.focus_kind in ["warden","find","door"]:
+	if game.focus_kind in ["warden","find","door","storage"]:
 		_badge(game.focus_kind,center,15,BRIGHT)
 	elif game.target >= 0 and (not full or game.broom_equipped):
 		draw_circle(center, 9, Color("040509a0"))
@@ -525,7 +534,104 @@ func _pause() -> void:
 	_controls(p+Vector2(414,225))
 	_rule(p.x+414,p.y+641,720)
 	_center("Hold either broom button for repeated strokes. The bag works automatically.",p.x+774,p.y+672,710,17,PAPER,serif)
-	_center("The lantern stays on your belt when you change tools.",p.x+774,p.y+699,710,16,GOLD,serif)
+	_center("Search drawers and trunks for keys. The map shows the next clue.",p.x+774,p.y+699,710,16,GOLD,serif)
+
+
+func _piece_slot(box: Rect2, items: Array, index: int, store: bool, enabled: bool) -> void:
+	if index >= items.size():
+		draw_rect(box,Color("0c1013"))
+		draw_rect(box,Color("c2a67e24"),false)
+		_diamond(box.get_center(),2.5,Color("c2a67e44"))
+		return
+	var id: Vector2i = items[index]
+	var glyph: String = game.loose._types[game.loose._offset[id.x]+id.y]
+	var title: String = game.loose.label(id.x,id.y)
+	var hover := enabled and _hit(box,"deposit" if store else "take_stored",index)
+	var ink := BRIGHT if hover else (VERDIGRIS if id.x%6 in [1,4] else GOLD)
+	draw_rect(box,Color("403222") if hover else Color("1c2021"))
+	draw_rect(box,BRIGHT if hover else RULE,false)
+	var c := Vector2(box.position.x,box.get_center().y)
+	_icon(glyph,c+Vector2(22,0),29,ink if enabled else MUTED)
+	_label(title,c.x+43,c.y+5,box.size.x-73,14,IVORY if enabled else MUTED)
+	if enabled:
+		_icon("store" if store else "take",c+Vector2(box.size.x-16,0),18,ink)
+
+
+func _cargo_pages() -> int:
+	return maxi(1,ceili(book.cargo.size()/8.0))
+
+
+func _storage() -> void:
+	var bin_id: int = game.active_bin
+	if bin_id < 0 or bin_id >= book.bins.size():
+		return
+	# Keep the centre of the scene clear so the open drawer stays in view.
+	var panel := Rect2(size.x-508,(size.y-758)*.5,482,758)
+	var p := panel.position
+	var contents: Array = book.bins[bin_id]
+	var area := Plan.room(bin_id)
+	var key: int = game.bin_key()
+	var carried: int = book.cargo.size()
+	var hand: bool = book.capacity() == 1
+	var full: bool = carried >= book.capacity()
+	var packed := contents.size() >= Plan.CAPACITY
+	draw_rect(panel.grow(6),Color("05080b80"))
+	draw_rect(panel,Color("101518fa"))
+	draw_rect(panel,GOLD,false)
+	draw_rect(panel.grow(-7),RULE,false)
+	_corners(panel,GOLD)
+	_badge("storage",p+Vector2(58,60),29,GOLD)
+	_label(book.rooms[area].name.to_upper(),p.x+105,p.y+46,287,14,GOLD)
+	_icon(AREAS[area],p+Vector2(431,41),27,GOLD)
+	_label(game.storage.label(bin_id),p.x+104,p.y+79,339,27,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_rule(p.x+30,p.y+103,422)
+	_label("Contents",p.x+31,p.y+132,253,19,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("%d / %d" % [contents.size(),Plan.CAPACITY],p.x+336,p.y+132,113,16,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in Plan.CAPACITY:
+		var pos := p+Vector2(30+215*(i%2),145+46*floori(i/2.0))
+		_piece_slot(Rect2(pos,Vector2(207,41)),contents,i,false,not full)
+	var tray := Rect2(p+Vector2(30,337),Vector2(422,54))
+	if key >= 0:
+		var hover := _hit(tray,"take_key")
+		draw_rect(tray,Color("493720") if hover else Color("302718"))
+		draw_rect(tray,BRIGHT if hover else GOLD,false)
+		_icon("key",p+Vector2(58,364),36,BRIGHT)
+		_label("%s key" % book.door_name(key),p.x+86,p.y+371,228,20,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
+		_label("Take key",p.x+316,p.y+369,91,15,IVORY,HORIZONTAL_ALIGNMENT_RIGHT)
+		_icon("keyring",p+Vector2(428,364),25,GOLD)
+	else:
+		_icon("take",p+Vector2(49,364),24,GOLD)
+		var note := "Select an item above to take it."
+		if contents.is_empty():
+			note = "Empty"
+		elif full:
+			note = "Your hand is full." if hand else "Your bag is full."
+		_label(note,p.x+76,p.y+370,365,16,PAPER)
+	_rule(p.x+30,p.y+405,422)
+	_icon("hand" if hand else "bag",p+Vector2(46,434),28,GOLD)
+	_label("In hand" if hand else "Bag",p.x+70,p.y+440,92,20,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("%d / %d" % [carried,book.capacity()],p.x+161,p.y+440,108,16,BRIGHT if full else GOLD)
+	var pages := _cargo_pages()
+	cargo_page = clampi(cargo_page,0,pages-1)
+	if pages > 1:
+		_button(Rect2(p.x+288,p.y+418,40,32),"‹","cargo_page",-1,cargo_page > 0)
+		_center("%d / %d" % [cargo_page+1,pages],p.x+370,p.y+439,78,15,PAPER)
+		_button(Rect2(p.x+412,p.y+418,40,32),"›","cargo_page",1,cargo_page+1 < pages)
+	if carried == 0:
+		_badge("hand" if hand else "bag",p+Vector2(241,527),31,MUTED)
+		_center("Free hand" if hand else "Empty bag",p.x+241,p.y+596,400,19,MUTED,serif)
+	elif hand:
+		_piece_slot(Rect2(p.x+30,p.y+496,422,70),book.cargo,0,true,not packed)
+	else:
+		for i in mini(8,book.capacity()-cargo_page*8):
+			var pos := p+Vector2(30+215*(i%2),461+46*floori(i/2.0))
+			_piece_slot(Rect2(pos,Vector2(207,41)),book.cargo,cargo_page*8+i,true,not packed)
+	var detail := "Select a carried piece to store it here." if carried else "Keys have their own ring."
+	if packed:
+		detail = "All eight spaces are occupied."
+	_center(game.sales if game.sales else detail,p.x+241,p.y+668,414,15,BRIGHT if game.sales else PAPER)
+	_button(Rect2(p.x+30,p.y+689,210,43),"Tip onto floor","spill",-1,not contents.is_empty())
+	_button(Rect2(p.x+252,p.y+689,200,43),"Close","back",-1,true,true)
 
 
 func _kit_card(at: Vector2, index: int) -> void:
@@ -623,8 +729,9 @@ func _help_cycle(p: Vector2) -> void:
 func _controls(at: Vector2) -> void:
 	var columns := [
 		[["walk","WASD","Walk"],["speed","Shift","Run"],["mouse","Mouse","Look around"],
-		["wheel","Wheel","Cycle owned items"],["middle_mouse","Middle","Toggle lantern"]],
-		[["warden","E","Sell load or open shop"],["door","E","Open or close a door"],
+		["wheel","Wheel","Cycle owned items"],["middle_mouse","Middle","Toggle lantern"],["map","M","Map and keyring"]],
+		[["warden","E","Sell load or open shop"],["door","E","Unlock or move doors"],
+		["storage","E","Search or close furniture"],
 		["find","E","Inspect or recover a find"],["kit","Tab","Equipment"],["pause","Esc","Pause or go back"]]
 	]
 	for side in 2:
@@ -633,7 +740,7 @@ func _controls(at: Vector2) -> void:
 		_rule(col.x,col.y+14,344)
 		for i in columns[side].size():
 			var row: Array = columns[side][i]
-			var origin := col+Vector2(15,40+i*36)
+			var origin := col+Vector2(15,36+i*32)
 			_icon(row[0],origin,25,GOLD)
 			_key(origin+Vector2(63,0),row[1],65 if row[1].length() > 1 else 27)
 			_label(row[2],origin.x+115,origin.y+5,214,15,IVORY)
@@ -660,7 +767,7 @@ func _controls(at: Vector2) -> void:
 
 func _help() -> void:
 	var p := _window("How to play",1080,762)
-	_center("Every piece you pick up helps reconsecrate the temple. Deliver your last load to finish the vigil.",p.x+540,p.y+119,974,17,PAPER)
+	_center("Search furniture for keys and loose pieces. Follow the map clues, then deliver the final load to the Warden.",p.x+540,p.y+119,974,17,PAPER)
 	_help_cycle(p+Vector2(0,168))
 	_controls(p+Vector2(180,290))
 	_button(Rect2(p.x+400,p.y+690,280,45),"Return to the temple","walk",-1,true,true)
@@ -1006,7 +1113,7 @@ func _confirm_sale() -> void:
 
 
 func _view() -> Rect2:
-	return Rect2(380,98,size.x-416,size.y-155)
+	return Rect2(380,98,size.x-416,size.y-235)
 
 
 func _fit() -> float:
@@ -1037,6 +1144,9 @@ func _focus_area(index: int) -> void:
 	var bounds := Rect2(game.points[index*6], Vector2.ZERO)
 	for i in range(index*6+1, index*6+6):
 		bounds = bounds.expand(game.points[i])
+	var door := Plan.door_for_room(index)
+	if door >= 0:
+		bounds = bounds.expand(game.doors._doors[door].center)
 	var extent := bounds.grow(4.5).size*MAP_SCALE
 	var view_size := _view().size
 	zoom = clampf(minf(view_size.x/extent.x,view_size.y/extent.y),_fit(),1.0)
@@ -1057,7 +1167,63 @@ func _plan_pin(sheet: Rect2, view: Rect2, point: Vector2, glyph: String) -> void
 	_badge(glyph,label,16,BRIGHT)
 
 
+func _lock_glyph(door: int) -> String:
+	if book.opened[door]:
+		return "unlocked"
+	return "key" if book.keys_held[door] else "lock"
+
+
+func _lock_color(door: int) -> Color:
+	if book.opened[door]:
+		return VERDIGRIS
+	return BRIGHT if book.keys_held[door] else MUTED
+
+
+func _keyring(sheet: Rect2, view: Rect2) -> void:
+	var strip := Rect2(36,view.end.y+9,size.x-72,71)
+	draw_rect(strip,Color("111d22"))
+	draw_rect(strip,RULE,false)
+	var y := strip.get_center().y
+	_badge("keyring",Vector2(77,y),23,GOLD)
+	_label("Keyring",116,y-1,96,20,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("%d / %d" % [book.keys_held.count(true),Plan.ORDER.size()],116,y+20,85,14,GOLD)
+	var selected := -1
+	for i in Plan.ORDER.size():
+		var door: int = Plan.ORDER[i]
+		var center := Vector2(233+i*51,y)
+		var at := _map_point(sheet,game.doors._doors[door].center)
+		var inside := view.grow(-12).has_point(at)
+		var hover := _hit(Rect2(center-Vector2(23,26),Vector2(46,52)),"area",Plan.room_for_door(door))
+		var marker_hover := inside and _hit(Rect2(at-Vector2(11,11),Vector2(22,22)),"area",Plan.room_for_door(door))
+		if hover or marker_hover:
+			selected = door
+		var tint := BRIGHT if selected == door else _lock_color(door)
+		var symbol := _lock_glyph(door)
+		_badge(symbol,center,21 if selected == door else 18,tint)
+		if inside:
+			draw_circle(at,11,INK)
+			draw_circle(at,10,tint,false,1.1,true)
+			_icon(symbol,at,16,tint)
+	draw_line(Vector2(636,y-23),Vector2(636,y+23),RULE)
+	_icon("clue" if selected < 0 else "door",Vector2(670,y),28,GOLD)
+	var subtitle := "Next key"
+	var clue: String = game.key_hint()
+	if book.keys_held.count(true) == Plan.ORDER.size():
+		subtitle = "Keyring complete"
+		if clue.is_empty():
+			clue = "All eight keys are in your keeping."
+	if selected >= 0:
+		subtitle = book.door_name(selected)
+		clue = "Key missing"
+		if book.keys_held[selected]:
+			clue = "Key held   ·   Door open" if book.opened[selected] else "Key held   ·   Door closed"
+		clue += "   ·   Select to locate on the plan"
+	_label(subtitle,699,y-4,size.x-763,17,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label(clue,699,y+19,size.x-763,15,PAPER)
+
+
 func _plan_markers(sheet: Rect2, view: Rect2) -> void:
+	_keyring(sheet,view)
 	if marked_site >= 0:
 		_plan_pin(sheet,view,game.points[marked_site],"landmark")
 	if game.ping_time > 0:
@@ -1081,7 +1247,10 @@ func _area_list() -> void:
 			draw_rect(Rect2(row.position,Vector2(2,row_height)),Color("9ddfd6"))
 		_icon(AREAS[i],Vector2(80,center-1),23,GOLD)
 		_center(str(i+1),52,center+4,21,13,MUTED)
-		_label(room.name,104,center+4,209,15,BRIGHT if hover or focused_area == i else IVORY)
+		_label(room.name,104,center+4,181,15,BRIGHT if hover or focused_area == i else IVORY)
+		var door := Plan.door_for_room(i)
+		if door >= 0:
+			_icon(_lock_glyph(door),Vector2(302,center-1),20,_lock_color(door))
 		if i == book.station:
 			_shield(Vector2(337,center-1),.63)
 		_rule(104,row.end.y-2,247)
@@ -1165,6 +1334,11 @@ func _action(action: String, index: int = -1) -> void:
 		"lantern": game.toggle_lantern()
 		"guide": game.toggle_guide()
 		"station": game.order_station()
+		"take_key": game.take_key()
+		"spill": game.spill_bin()
+		"take_stored": game.take_stored(book.bins[game.active_bin][index])
+		"deposit": game.deposit(book.cargo[index])
+		"cargo_page": cargo_page = clampi(cargo_page+index,0,_cargo_pages()-1)
 		"note": note = posmod(note+index,STUDIES.size())
 		"page_note": note = index
 		"select":
@@ -1251,6 +1425,10 @@ func _input(event: InputEvent) -> void:
 					hits.clear()
 					return
 			dragging = page == "map" and _view().has_point(pointer)
+		elif page == "storage" and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			_action("cargo_page",1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+			get_viewport().set_input_as_handled()
+			hits.clear()
 		elif page == "map" and event.pressed and _view().has_point(pointer):
 			if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 				_magnify(1.25 if event.button_index == MOUSE_BUTTON_WHEEL_UP else .8,pointer)
