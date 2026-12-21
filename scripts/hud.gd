@@ -40,9 +40,169 @@ var dragging := false
 var zoom := 1.0
 var pan := Vector2.ZERO
 var focused_area := -1
+var marked_site := -1
 var pointer := Vector2(-1, -1)
 var beacon_visible := false
 var beacon_wait := 0.0
+
+
+const SYMBOLS := preload("res://assets/marks.svg")
+const MARKS := [
+	"hand","bag","broom","sort","warden","gold","trash","scrap",
+	"armory","magnet","reach","station","speed","lock","check","plus",
+	"compass","map","journal","notes","lamp","find","eye","arrow",
+	"walk","mouse","left_mouse","right_mouse","pause","mute","sound","help",
+	"gate","quit","restart","save","warning","back","trade","cross",
+	"nave","hall","council","archive","vestry","laundry","music","bell",
+	"font","court","graves","altar","drawing","minus","fit","close"
+]
+const AREAS := [
+	"nave", "hall", "council", "archive", "vestry", "laundry", "hall", "drawing",
+	"music", "bell", "font", "court", "graves", "graves", "graves", "altar"
+]
+const GLYPHS := {
+	"walk":"gate","quit":"quit","reset":"warning","restart":"restart","help":"help",
+	"finds":"journal","map":"map","tools":"armory","notes":"notes","back":"back",
+	"hide":"eye","mute":"mute","confirm":"check","single":"trade","review":"trade",
+	"cancel":"back","smaller":"minus","larger":"plus","fit":"fit","width":"reach",
+	"actual":"eye","end":"check","pause":"pause","front":"nave"
+}
+const VERDIGRIS := Color("9bd2c6")
+
+
+func _icon(id: String, center: Vector2, diameter: float, tint: Color = GOLD) -> void:
+	var index := MARKS.find(id)
+	assert(index >= 0, "Missing symbol " + id)
+	if index < 0:
+		return
+	var cell := SYMBOLS.get_size() / Vector2(8,7)
+	var source := Rect2(Vector2(index % 8, floori(index / 8.0)) * cell,cell)
+	var dest := Rect2((center - Vector2.ONE * diameter * .5).round(),Vector2.ONE * diameter)
+	if page == "walk":
+		draw_texture_rect_region(SYMBOLS,Rect2(dest.position+Vector2(1,1),dest.size),source,Color("050608d0"))
+	draw_texture_rect_region(SYMBOLS,dest,source,tint)
+
+
+func _key(center: Vector2, text: String, width: float = 26.0, tint: Color = IVORY) -> void:
+	var key := Rect2((center-Vector2(width*.5,11)).round(),Vector2(width,22))
+	draw_rect(Rect2(key.position+Vector2(0,2),key.size),Color("05080bea"))
+	draw_rect(key, Color("11161af8"))
+	draw_rect(key,Color(tint,.57),false,1)
+	_rule(key.position.x+3,key.end.y-3,key.size.x-6,Color(tint,.15))
+	_center(text,center.x,center.y+4,width-4,13,tint)
+
+
+func _badge(symbol: String, point: Vector2, radius: float, ink: Color = GOLD) -> void:
+	draw_circle(point,radius+2,Color("080f14db"))
+	draw_circle(point,radius,ink,false,1.4,true)
+	draw_circle(point,radius-4,Color(ink,.28),false,1.0,true)
+	_icon(symbol,point,radius*1.32,ink)
+
+
+func _corners(box: Rect2, tint: Color) -> void:
+	for sx in [-1,1]:
+		for sy in [-1,1]:
+			var p := box.get_center() + box.size*.5*Vector2(sx,sy)
+			var h := Vector2(-sx,0)
+			var v := Vector2(0,-sy)
+			draw_polyline(PackedVector2Array([p+h*32+v*7,p+h*18+v*7,p+(h+v)*11,p+h*7+v*18,p+h*7+v*32]),tint,1.15,true)
+			_diamond(p+(h+v)*6,2.5,tint)
+
+
+func _shortcut(at: Vector2, symbol: String, key: String, ink: Color = GOLD) -> void:
+	_icon(symbol,at,25,ink)
+	_key(at+Vector2(31,0),key,42 if key.length()>1 else 24)
+
+
+func _progress_rays(at: Vector2, room: int) -> void:
+	# The six little panes correspond to the six actual sites on the plan.
+	var units := float(book.rooms[room].units)
+	for site in 6:
+		var origin := at + Vector2(site*33,0)
+		var amount := 1.0 - float(book.left[room*6+site])/units
+		draw_rect(Rect2(origin,Vector2(29,5)),Color("494641"))
+		if amount > 0.0:
+			draw_rect(Rect2(origin,Vector2(29*amount,5)),VERDIGRIS if amount >= 1.0 else GOLD)
+		draw_rect(Rect2(origin,Vector2(29,5)),RULE,false)
+
+
+func _inventory(at: Vector2, count: int, full: bool, handover: bool) -> void:
+	var capacity: int = book.capacity()
+	var hue := BRIGHT if full else GOLD
+	_badge("hand" if capacity == 1 else "bag",at+Vector2(25,19),25,hue)
+	_label("Hand" if capacity == 1 else "Bag",at.x+66,at.y+12,80,20,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("%d / %d" % [count,capacity],at.x+150,at.y+12,118,18,hue,HORIZONTAL_ALIGNMENT_RIGHT)
+	var segments := mini(capacity,10)
+	var step := 202.0/segments
+	for k in segments:
+		var start := at+Vector2(66+k*step,25)
+		var filled := clampf(float(count)*segments/capacity-k,0.0,1.0)
+		var length := step-3
+		draw_rect(Rect2(start, Vector2(length,6)),Color("494641"))
+		if filled > 0:
+			draw_rect(Rect2(start,Vector2(length*filled,6)),hue)
+		draw_rect(Rect2(start,Vector2(length,6)),RULE,false)
+	_icon("trash",at+Vector2(15,68),29,PAPER)
+	_label(str(book.trash),at.x+36,at.y+74,47,18,IVORY)
+	_icon("scrap",at+Vector2(90,68),29,PAPER)
+	_label(str(book.scrap),at.x+110,at.y+74,41,18,IVORY)
+	_icon("arrow",at+Vector2(160,68),22,MUTED)
+	_icon("gold",at+Vector2(198,68),29,BRIGHT)
+	_label(str(book.price()),at.x+219,at.y+74,72,18,BRIGHT)
+	if count > 0:
+		_icon("trade" if handover else "warden",at+Vector2(14,106),25,hue)
+		_label(_cargo_hint(handover),at.x+36,at.y+112,301,15,IVORY)
+	else:
+		_label("Trash  %d g     ·     Scrap  %d g" % [1+book.bonus(),3+book.bonus()],at.x,at.y+111,270,14,PAPER)
+
+
+func _equipment(at: Vector2) -> void:
+	var upgrades := 0
+	for i in book.tools.size():
+		if not book.locked(i) and book.cost(i) >= 0 and book.cost(i) <= book.gold and not book.completed:
+			upgrades += 1
+	var ink := BRIGHT if upgrades else GOLD
+	_key(at+Vector2(-194,3),"U")
+	_label("Upgrades",at.x-174,at.y+10,107,20,ink,HORIZONTAL_ALIGNMENT_RIGHT,serif)
+	_badge("armory",at+Vector2(-26,15),25,ink)
+	if upgrades:
+		draw_circle(at+Vector2(-7,-4),11,GOLD)
+		_center(str(upgrades),at.x-7,at.y,20,13,INK)
+	if book.completed:
+		_label("Vigil complete",at.x-252,at.y+38,188,15,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
+	elif book.levels[1] < 2 or book.levels[0] == 0:
+		var i := 1 if book.levels[1] < 2 else 0
+		_icon("bag" if i == 1 else "broom",at+Vector2(-195,32),23,GOLD)
+		var step := "%d slots" % int(book.tools[1].values[book.levels[1]+1]) if i == 1 else "Straw"
+		_label(step,at.x-176,at.y+37,64,14,PAPER)
+		_icon("gold",at+Vector2(-108,32),20,GOLD)
+		_label(str(book.cost(i)),at.x-93,at.y+37,38,15,BRIGHT)
+	else:
+		_icon("broom" if game.broom_equipped else "hand",at+Vector2(-193,33),25,GOLD)
+		_label("%.1f m" % (book.reach() if game.broom_equipped else 2.5),at.x-173,at.y+38,64,15,PAPER)
+		_icon("magnet" if book.levels[0] >= 4 else "reach",at+Vector2(-108,33),21,GOLD)
+		_label("×%d" % (book.power() if game.broom_equipped else 1),at.x-92,at.y+38,42,15,PAPER)
+	_shortcut(at+Vector2(-199,81),"compass","X")
+	_shortcut(at+Vector2(-120,81),"notes","N")
+	if book.levels[3] >= 2:
+		_shortcut(at+Vector2(-42,81),"station","R")
+	else:
+		_shortcut(at+Vector2(-42,81),"eye","H")
+
+
+func _field_keys(at: Vector2) -> void:
+	if book.levels[0] == 0:
+		_icon("walk",at+Vector2(-150,0),23,PAPER)
+		_key(at+Vector2(-100,0),"WASD",57)
+		_icon("speed",at+Vector2(-23,0),24,PAPER)
+		_key(at+Vector2(23,0),"Shift",51)
+		_shortcut(at+Vector2(107,0),"lamp","F")
+	else:
+		_shortcut(at+Vector2(-143,0),"hand","E")
+		_icon("right_mouse",at+Vector2(-25,0),24,PAPER)
+		_label("Stow" if game.broom_equipped else "Equip",at.x-5,at.y+5,69,14,IVORY)
+		_icon("left_mouse",at+Vector2(90,0),24,PAPER)
+		_label("Sweep" if game.broom_equipped else "Take",at.x+108,at.y+5,59,14,IVORY)
 
 
 func _ready() -> void:
@@ -106,22 +266,6 @@ func _rule(x: float, y: float, w: float, tint: Color = RULE) -> void:
 func _diamond(p: Vector2, r: float, tint: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([p + Vector2.UP*r, p + Vector2.RIGHT*r,
 		p + Vector2.DOWN*r, p + Vector2.LEFT*r]), tint)
-
-
-func _rose(p: Vector2, r: float) -> void:
-	draw_circle(p, r, GOLD, false, 1.2, true)
-	draw_circle(p, r * .86, RULE, false, 1, true)
-	for k in 8:
-		var axis := Vector2.UP.rotated(k * TAU / 8)
-		draw_circle(p + axis * r * .54, r * .25, GOLD, false, 1, true)
-	_diamond(p, r * .23, BRIGHT)
-
-
-func _meter(x: float, y: float, w: float, fraction: float) -> void:
-	draw_rect(Rect2(x, y, w, 2), Color("ebd4ae4c"))
-	draw_rect(Rect2(x, y, w * clampf(fraction, 0, 1), 2), GOLD)
-	_diamond(Vector2(x,y+1), 2.5, GOLD)
-	_diamond(Vector2(x+w,y+1), 2.5, GOLD)
 
 
 func _shield(at: Vector2, s: float = 1.0) -> void:
@@ -200,7 +344,7 @@ func _compass(to_warden: bool) -> void:
 	draw_circle(point,19,GOLD if to_warden else RULE,false,1.0,true)
 	draw_colored_polygon(PackedVector2Array([point+axis*13,point-axis.rotated(.68)*11,
 			point-axis*3,point-axis.rotated(-.68)*11]),BRIGHT)
-	_label("WARDEN" if to_warden else "SALVAGE",point.x-161,point.y+5,132,14,BRIGHT if to_warden else PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
+	_icon("warden" if to_warden else "trash",point-Vector2(47,0),29,BRIGHT if to_warden else PAPER)
 	_label("%.1f m" % game.guide_distance,point.x+28,point.y+5,122,15,PAPER)
 
 
@@ -217,6 +361,10 @@ func _draw() -> void:
 			zoom = _fit()
 			pan = Vector2.ZERO
 			focused_area = -1
+			if marked_site >= 0:
+				_focus_area(floori(marked_site/6.0))
+		else:
+			marked_site = -1
 	if page == "walk":
 		if not game.hidden_ui:
 			_walk()
@@ -247,18 +395,18 @@ func _walk() -> void:
 	var to_warden: bool = game.guide_warden
 	draw_texture_rect(shade, Rect2(0, 0, size.x, 296), false)
 	draw_texture_rect(base_shade, Rect2(0, bottom-220, size.x, 220), false)
-	_label("A R E A    %s   /   XVI" % ROMAN[game.area], 46, 40, 265, 12, GOLD)
-	_label(room.name, 46, 78, 350, 31, IVORY, HORIZONTAL_ALIGNMENT_LEFT, serif)
-	_meter(46, 94, 247, 1.0 - float(left) / total)
-	_label("%d  /  %d  CLEARED" % [total-left, total] if left else "AREA CLEAR", 46, 118, 250, 12)
+	_badge(AREAS[game.area],Vector2(66,59),30,VERDIGRIS if not left else GOLD)
+	_label(room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_progress_rays(Vector2(114,71),game.area)
+	_label("%d / %d" % [total-left,total] if left else "Clear",323,80,102,15,PAPER)
 	if game.note_time > 0.0:
 		var alpha := minf(1.0, game.note_time * 2.0)
-		_copy(room.note, 47, 149, 327, 17, false, Color(PAPER, alpha))
-	_rose(Vector2(mid - 142, 49), 20)
-	_label("R E C O N S E C R A T I O N", mid - 105, 45, 277, 17, IVORY, HORIZONTAL_ALIGNMENT_LEFT, serif)
-	_label("ACT  I    ·    T H E   F I R S T   V I G I L", mid - 104, 67, 255, 11, GOLD)
-	_label("%d  gold" % book.gold, right - 280, 55, 280, 28, BRIGHT, HORIZONTAL_ALIGNMENT_RIGHT, serif)
-	_label("J   FINDS    ·    P   PLAN    ·    ESC   MENU", right - 345, 85, 345, 13, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
+		_copy(room.note,40,124,353,17,false,Color(PAPER,alpha))
+	_icon("gold",Vector2(right-15,44),36,BRIGHT)
+	_label(str(book.gold),right-268,54,223,32,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
+	_shortcut(Vector2(right-222,90),"journal","J")
+	_shortcut(Vector2(right-143,90),"map","P")
+	_shortcut(Vector2(right-63,90),"pause","Esc")
 	if game.pickup >= 0:
 		_discovery(right, game.pickup)
 	if beacon_visible and (load_count > 0 or to_warden) and not handover:
@@ -275,37 +423,12 @@ func _walk() -> void:
 		draw_circle(center, 1.65, IVORY)
 	if not game.toast.is_empty():
 		_center(game.toast, mid, bottom - 157, 670, 20, BRIGHT, serif)
-	var container := "HAND" if book.levels[1] == 0 and book.capacity() == 1 else "BAG"
-	_label(container + (" FULL" if full else ""), 46, bottom - 103, 148, 13, BRIGHT if full else GOLD)
-	_label("%d / %d" % [load_count, book.capacity()], 166, bottom - 103, 121, 17, IVORY, HORIZONTAL_ALIGNMENT_RIGHT)
-	_meter(46, bottom - 91, 241, float(load_count)/book.capacity())
-	_label("%d trash   ·   %d scrap" % [book.trash, book.scrap], 46, bottom - 65, 244, 15, PAPER)
-	_label(_cargo_hint(handover),46,bottom-30,302,19,BRIGHT if handover else PAPER,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_inventory(Vector2(42,bottom-141),load_count,full,handover)
 	if game.guide_distance > .05 and not handover and (to_warden or game.target < 0):
 		_compass(to_warden)
-	_center(game.prompt(), mid, bottom-54, 680, 23, BRIGHT if game.target >= 0 or handover or full else IVORY, serif)
-	var controls := "W A S D    Move      ·      Shift    Run      ·      F    Lamp"
-	if book.levels[0] > 0:
-		controls = "E    Pick up one    ·    Left click    Sweep    ·    Right click    Stow" if game.broom_equipped else "E    Pick up one    ·    Right click    Equip broom"
-	_center(controls, mid, bottom-25, 625, 14, PAPER)
-	var upgrades := 0
-	for i in book.tools.size():
-		if not book.locked(i) and book.cost(i) >= 0 and book.cost(i) <= book.gold and not book.completed:
-			upgrades += 1
-	_label("U    Upgrades", right-300, bottom-95, 300, 23, GOLD if upgrades else IVORY, HORIZONTAL_ALIGNMENT_RIGHT, serif)
-	var hint := "%d available" % upgrades if upgrades else "%.1f m reach" % book.reach()
-	if book.completed:
-		hint = "Vigil complete"
-	elif book.levels[1] < 2:
-		hint = "%d-slot bag   ·   %d gold" % [int(book.tools[1].values[book.levels[1]+1]), book.cost(1)]
-	elif book.levels[0] == 0:
-		hint = "First broom   ·   %d gold" % book.cost(0)
-	_label(hint, right-300, bottom-66, 300, 15, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
-	var shortcuts := "X   COMPASS    ·    N   NOTES    ·    H   HIDE HUD"
-	if book.levels[3] >= 2:
-		shortcuts = "X   COMPASS    ·    R   STATION WARDEN"
-	_label(shortcuts, right-305, bottom-28, 305, 13, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
-
+	_center(game.prompt(),mid,bottom-60,656,22,BRIGHT if game.target >= 0 or handover or full else IVORY,serif)
+	_field_keys(Vector2(mid,bottom-29))
+	_equipment(Vector2(right,bottom-118))
 
 func _discovery(right: float, index: int) -> void:
 	var item: Dictionary = book.finds[index]
@@ -315,9 +438,12 @@ func _discovery(right: float, index: int) -> void:
 	_rule(rect.position.x, rect.position.y, rect.size.x)
 	_rule(rect.position.x, rect.end.y, rect.size.x)
 	_image("res://assets/finds/%s.png" % item.id, Rect2(right-335, 120, 87, 87))
-	_label("NEW FIND   ·   %d GOLD" % item.gold, right-235, 141, 225, 12, GOLD)
+	_icon("find",Vector2(right-227,136),22,GOLD)
+	_label("NEW FIND",right-209,141,97,13,GOLD)
+	_icon("gold",Vector2(right-90,136),21,BRIGHT)
+	_label(str(item.gold),right-74,141,60,14,BRIGHT)
 	_label(item.name, right-235, 171, 225, 20, IVORY, HORIZONTAL_ALIGNMENT_LEFT, serif)
-	_label("J    Open Finds", right-235, 197, 225, 14, PAPER)
+	_shortcut(Vector2(right-223,195),"journal","J")
 
 
 func _hit(rect: Rect2, action: String, index: int = -1) -> bool:
@@ -329,8 +455,24 @@ func _button(rect: Rect2, text: String, action: String, index: int = -1, enabled
 	var hover := enabled and _hit(rect, action, index)
 	draw_rect(rect, Color("4a3926") if hover else Color("292722") if accent else Color("15181b"))
 	draw_rect(rect, BRIGHT if hover else GOLD if accent and enabled else RULE, false)
-	_center(text, rect.get_center().x, rect.get_center().y + 6, rect.size.x-16, 16, BRIGHT if hover or accent and enabled else IVORY if enabled else Color("83817e"))
-
+	var ink := BRIGHT if hover or accent and enabled else IVORY if enabled else Color("83817e")
+	var symbol: String = GLYPHS.get(action,"")
+	if action == "note":
+		symbol = "back" if index < 0 else "arrow"
+	elif action == "back" and text.begins_with("Close"):
+		symbol = "close"
+	var pt := rect.get_center()
+	var alone := text in ["+","−"]
+	if symbol.is_empty():
+		_center(text,pt.x,pt.y+6,rect.size.x-16,16,ink)
+		return
+	var display := "" if alone else text
+	var w := minf(rect.size.x-50,plain.get_string_size(display,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
+	if display:
+		_icon(symbol,pt-Vector2(w*.5+6,0),23,GOLD if enabled else MUTED)
+		_center(display,pt.x+15,pt.y+6,rect.size.x-45,16,ink)
+	else:
+		_icon(symbol,pt,25,GOLD if enabled else MUTED)
 
 func _window(title: String, w: float, h: float, close: bool = true) -> Vector2:
 	var rect := Rect2((size - Vector2(w,h))*.5, Vector2(w,h))
@@ -342,7 +484,8 @@ func _window(title: String, w: float, h: float, close: bool = true) -> Vector2:
 	var mid := rect.get_center().x
 	_rule(mid-145, p.y+34, 110)
 	_rule(mid+35, p.y+34, 110)
-	_rose(Vector2(mid, p.y+34), 16)
+	_corners(rect,Color("c5aa70ac"))
+	_icon(GLYPHS.get(page,"nave"),Vector2(mid,p.y+34),36,GOLD)
 	_center(title, mid, p.y+90, w-130, 32, IVORY, serif)
 	if close:
 		var button := Rect2(rect.end.x-60, p.y+14, 43, 43)
@@ -358,9 +501,15 @@ func _row(rect: Rect2, title: String, shortcut: String, action: String) -> void:
 		draw_rect(rect, Color("d2b78410"))
 	_rule(rect.position.x, rect.position.y, rect.size.x)
 	var y := rect.get_center().y+6
-	_label(title, rect.position.x+7, y, rect.size.x-125, 17, BRIGHT if hover else IVORY)
-	_label(shortcut, rect.end.x-122, y, 115, 13, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-
+	var symbol: String = GLYPHS.get(action,"gate")
+	if action == "mute" and game.muted:
+		symbol = "sound"
+	_icon(symbol,Vector2(rect.position.x+20,y-6),27,BRIGHT if hover else GOLD)
+	_label(title, rect.position.x+49, y, rect.size.x-148, 17, BRIGHT if hover else IVORY)
+	if shortcut.length() <= 3:
+		_key(Vector2(rect.end.x-26,y-5),shortcut,42 if shortcut.length()>1 else 26,PAPER)
+	else:
+		_icon("arrow", Vector2(rect.end.x-26,y-6),23,GOLD)
 
 func _front() -> void:
 	var cx := size.x * .5
@@ -369,16 +518,23 @@ func _front() -> void:
 	draw_rect(rect, Color("080f13e6"))
 	draw_rect(rect, RULE, false)
 	draw_rect(rect.grow(-7), Color("d7b77933"), false)
+	_corners(rect,GOLD)
 	_image("res://assets/rose.svg", Rect2(cx-41,cy-227,82,82))
 	_center("T H E    F I R S T    V I G I L", cx, cy-101, 570, 14, GOLD)
 	_center("Reconsecration", cx, cy-26, 616, 68, IVORY, serif)
-	_rule(cx-177,cy+8,354)
-	_center("Start anywhere. Bring salvage to the Warden for gold.", cx, cy+53, 598, 20, PAPER, serif)
-	_button(Rect2(cx-174,cy+91,348,54), "Continue the vigil" if book.total_left() < 1632 else "Enter the temple", "walk", -1, true, true)
-	_button(Rect2(cx-174,cy+155,165,40), "How to play", "help")
-	_button(Rect2(cx+9,cy+155,165,40), "Quit", "quit")
-	_center("ENTER    Begin           ·           M    Sound",cx,cy+230,560,13,MUTED)
-
+	for i in 4:
+		var pt := Vector2(cx-154.5+103*i,cy+35)
+		if i:
+			_rule(pt.x-75,pt.y,47,RULE)
+			_icon("arrow",pt-Vector2(51.5,0),21,GOLD)
+		_badge(["hand","warden","gold","broom"][i],pt,25)
+		_center(["Gather","Deliver","Earn","Upgrade"][i],pt.x,cy+84,101,15,PAPER)
+	_button(Rect2(cx-174,cy+107,348,51), "Continue the vigil" if book.total_left() < 1632 else "Enter the temple", "walk", -1, true, true)
+	_button(Rect2(cx-174,cy+170,165,40), "How to play", "help")
+	_button(Rect2(cx+9,cy+170,165,40), "Quit", "quit")
+	_icon("gate",Vector2(cx-88,cy+236),21,PAPER)
+	_key(Vector2(cx-43,cy+236),"Enter",57)
+	_shortcut(Vector2(cx+43,cy+236),"sound" if not game.muted else "mute","M")
 
 func _pause() -> void:
 	var p := _window("Reconsecration", 548, 725)
@@ -399,35 +555,94 @@ func _pause() -> void:
 		var entry: Array = entries[i]
 		_row(Rect2(p.x+43, p.y+177+i*45, 462, 45), entry[0], entry[1], entry[2])
 	var status := "Progress saves automatically." if book.save_ok else "Save unavailable. Keep this session open."
-	_center(status, size.x*.5, p.y+611, 460, 14, MUTED if book.save_ok else BRIGHT)
+	_icon("save" if book.save_ok else "warning",p+Vector2(155 if book.save_ok else 116,606),20,VERDIGRIS if book.save_ok else BRIGHT)
+	_center(status,size.x*.5+12,p.y+611,409,14,MUTED if book.save_ok else BRIGHT)
 	_button(Rect2(p.x+43, p.y+639, 220, 47), "Restart vigil", "restart")
 	_button(Rect2(p.x+285, p.y+639, 220, 47), "Quit game", "quit")
 
 
-func _help() -> void:
-	var p := _window("How to play", 820, 752)
-	_copy("The Warden buys salvage for his faction. He waits in the nave until you buy a station permit and move him. Clear the sixteen areas in any order and deliver your last load.", p.x+50, p.y+126, 720, 17)
-	var controls := [
-		["W A S D  ·  Shift", "Walk or run. Move the mouse to look around."],
-		["E  ·  Left click", "Pick up one piece. At Warden, hand over your load."],
-		["Q  at  Warden", "Deliver within %.1f m. Trash starts at 1 gold, scrap at 3." % book.warden_radius()],
-		["U   /   1–4", "Buy a 5-slot bag, then a 10-slot bag to unlock the broom."],
-		["Broom", "Right click to equip or stow. Hold left click to sweep. E takes one."],
-		["Broom IV", "The magnetic edge pulls in metal through a wider arc."],
-		["X", "Switch the compass between nearby salvage and Warden."],
-		["R  ·  Warden II", "Station the Warden in this area. He stays until ordered away."],
-		["J", "Inspect and sell finds separately. They take up no bag space."],
-		["P", "Choose any area on the plan. The gold shield marks Warden."],
-		["N  ·  F", "Read field notes or toggle your lamp."],
-		["H  ·  M", "Hide the controls or mute the sound."],
-		["Esc", "Pause or go back."]
+func _help_cycle(p: Vector2) -> void:
+	var steps := [
+		["hand", "Pick up", "One piece at a time"],
+		["bag", "Carry", "1 by hand   ·   5+ in a bag"],
+		["warden", "Deliver", "E or Q within %.1f m" % book.warden_radius()],
+		["gold", "Earn gold", "Trash  %d   ·   Scrap  %d" % [1+book.bonus(),3+book.bonus()]],
+		["broom", "Upgrade", "Bag II unlocks the broom"]
 	]
-	for i in controls.size():
-		var y := p.y+219+i*35
-		_rule(p.x+47, y-23, 726)
-		_label(controls[i][0], p.x+50, y, 143, 15, GOLD)
-		_label(controls[i][1], p.x+201, y, 566, 16)
-	_button(Rect2(p.x+270, p.y+668, 280, 47), "Return to the temple", "walk")
+	# The thin line returns from the broom to the first pickup.
+	var edge := PackedVector2Array()
+	for point: Vector2 in [Vector2(972,0),Vector2(1026,0),Vector2(1036,10),
+			Vector2(1036,78),Vector2(1026,88),Vector2(54,88),Vector2(44,78),
+			Vector2(44,10),Vector2(54,0),Vector2(108,0)]:
+		edge.append(p + point)
+	draw_polyline(edge, RULE, 1.0, true)
+	_diamond(p + Vector2(540,88), 3.5, GOLD)
+	for i in steps.size():
+		var entry: Array = steps[i]
+		var c := p + Vector2(144 + 198*i,0)
+		if i:
+			_rule(c.x-161,c.y,125)
+		var tip := c - Vector2(43,0)
+		draw_polyline(PackedVector2Array([tip+Vector2(-8,-4),tip,tip+Vector2(-8,4)]), GOLD, 1.5, true)
+		draw_circle(c, 34, Color("342b20") if i == 2 else Color("1b1e1e"))
+		draw_circle(c, 34, GOLD if i == 2 else RULE, false, 1.3, true)
+		draw_circle(c, 30, RULE, false, 1.0, true)
+		_icon(entry[0], c, 46 if i == 2 else 41, BRIGHT if i == 2 else GOLD)
+		_center(entry[1], c.x, c.y+56, 180, 20, IVORY, serif)
+		_center(entry[2], c.x, c.y+76, 178, 14, PAPER)
+
+
+func _help_keys(p: Vector2, title: String, rows: Array) -> void:
+	_center(title, p.x+155, p.y, 300, 20, BRIGHT, serif)
+	_rule(p.x,p.y+13,310)
+	for i in rows.size():
+		var row: Array = rows[i]
+		var c := p + Vector2(0,39 + 40*i)
+		_icon(row[0], c+Vector2(14,0), 25, GOLD)
+		var key_text: String = row[1]
+		var key_width := clampf(16 + 8*key_text.length(),28,86)
+		_key(c+Vector2(77,0),key_text,key_width)
+		_label(row[2],c.x+128,c.y+5,182,15,IVORY)
+
+
+func _help() -> void:
+	var p := _window("How to play", 1080, 745)
+	_center("Clear all sixteen areas in any order. Deliver your last load to finish the vigil.", p.x+540, p.y+119, 974, 17, PAPER)
+	_help_cycle(p + Vector2(0,172))
+	for x in [369,711]:
+		draw_line(p+Vector2(x,288),p+Vector2(x,551),RULE)
+	_help_keys(p+Vector2(43,299), "Movement & cleanup", [
+		["walk", "WASD", "Walk"],
+		["speed", "Shift", "Run"],
+		["mouse", "Mouse", "Look around"],
+		["hand", "E / Space", "Take one piece"],
+		["left_mouse", "Left click", "Take or hold to sweep"],
+		["right_mouse", "Right click", "Equip or stow broom"]
+	])
+	_help_keys(p+Vector2(385,299), "Trade & equipment", [
+		["warden", "E / Q", "Hand over your load"],
+		["station", "R", "Assign post · Warden II"],
+		["compass", "X", "Track salvage or Warden"],
+		["armory", "U / Tab", "Open upgrades"],
+		["gold", "1–4", "Buy a rank"],
+		["journal", "J", "Inspect or sell finds"]
+	])
+	_help_keys(p+Vector2(727,299), "Exploration & display", [
+		["map", "P", "Inspect the plan"],
+		["notes", "N", "Read field notes"],
+		["lamp", "F", "Toggle the lamp"],
+		["eye", "H", "Hide or show controls"],
+		["mute", "M", "Mute or restore sound"],
+		["pause", "Esc", "Pause or go back"]
+	])
+	_rule(p.x+43,p.y+571,994)
+	_icon("station",p+Vector2(63,612),36,GOLD)
+	_label("The Warden stays in the nave until you assign a post.",p.x+97,p.y+607,425,16,IVORY, HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("Trade in clear sight after arrival. See his shield on the plan.",p.x+97,p.y+629,425,14,PAPER)
+	_icon("magnet",p+Vector2(570,612),36,GOLD)
+	_label("Broom IV draws metal in a wider arc.",p.x+604,p.y+607,433,16,IVORY, HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("Rare finds go straight to your journal and leave bag slots free.",p.x+604,p.y+629,433,14,PAPER)
+	_button(Rect2(p.x+400,p.y+663,280,47), "Return to the temple", "walk", -1, true, true)
 
 
 func _tool_stats(index: int, level: int) -> String:
@@ -435,10 +650,7 @@ func _tool_stats(index: int, level: int) -> String:
 	var value: float = tool.values[level]
 	match index:
 		0:
-			if level == 0:
-				return "By hand"
-			var pieces := "1 item" if value == 1 else "%d items" % int(value)
-			return "%s  ·  %.1f m" % [pieces,tool.reach[level]]
+			return "%d × %.1f m" % [int(value),tool.reach[level]]
 		1:
 			return "1 slot" if value == 1 else "%d slots" % int(value)
 		2:
@@ -453,118 +665,168 @@ func _tool_detail(index: int, level: int) -> String:
 	match index:
 		0:
 			if level == 0:
-				return "Hold left click to sweep. Right click to equip or stow."
+				return "Hold left click to sweep. Right click to stow."
 			if level == 1:
-				return "Broom II unlocks Warden range."
-			if level < 4:
-				return "Broom IV widens the sweep for metal with a magnetic edge."
-			return "Magnetic edge active   ·   Wider sweep for metal."
+				return "Broom II opens the Warden branch."
+			return "Pieces per sweep   ×   reach in metres"
 		1:
 			if level < 2:
-				return "Recommended   ·   A 10-slot bag unlocks the broom."
-			return "Carry more between trips to Warden."
+				return "Bag II holds ten pieces and opens the broom branch."
+			return "More salvage per trip to the Warden."
 		2:
-			return "Warden pays this bonus for each piece of trash or scrap."
+			return "Extra gold for every piece of trash and scrap."
 		_:
 			if level < 2:
-				return "Rank II grants a station permit. Press R to assign a post."
+				return "Warden II grants a permit to assign a post with R."
 			return "R   Station the Warden here. Trade in person with E or Q."
 
 
-func _tool_glyph(index: int, at: Vector2) -> void:
-	match index:
-		0:
-			draw_line(at+Vector2(12,-19),at+Vector2(-4,5),GOLD,2.4,true)
-			draw_polyline(PackedVector2Array([at+Vector2(-4,-1),at+Vector2(2,3),
-					at+Vector2(-3,18),at+Vector2(-18,8),at+Vector2(-4,-1)]),GOLD,1.6,true)
-			for j in 3:
-				draw_line(at+Vector2(-3+j*2,4+j),at+Vector2(-13+j*4,11+j*3),GOLD,1.1,true)
-		1:
-			draw_polyline(PackedVector2Array([at+Vector2(-8,-17),at+Vector2(8,-17),
-					at+Vector2(5,-9),at+Vector2(13,4),at+Vector2(10,15),at+Vector2(-10,15),
-					at+Vector2(-13,4),at+Vector2(-5,-9),at+Vector2(-8,-17)]),GOLD,1.8,true)
-			draw_line(at+Vector2(-8,-9),at+Vector2(8,-9),GOLD,2,true)
-			_diamond(at+Vector2.DOWN*5,4,GOLD)
-		2:
-			for i in 3:
-				var x := at.x - 12 + i*12
-				draw_line(Vector2(x,at.y+13),Vector2(x,at.y+3-i*8),GOLD,2,true)
-				_diamond(Vector2(x,at.y-1-i*8),3.8,GOLD)
-		3:
-			_shield(at,1.25)
+func _tree_seal(at: Vector2, symbol: String, tint: Color) -> void:
+	draw_circle(at,39,INK)
+	draw_circle(at,39,tint,false,1.4,true)
+	draw_circle(at,35,RULE,false,1.0,true)
+	for direction in [Vector2.LEFT,Vector2.RIGHT]:
+		_diamond(at+direction*39,4.3,tint)
+	_icon(symbol,at,57,tint)
+
+
+func _tree_gate(at: Vector2, caption: String, open_gate: bool) -> void:
+	var tint := GOLD if open_gate else MUTED
+	draw_circle(at,15,INK)
+	draw_circle(at,15,tint,false,1.0,true)
+	_icon("check" if open_gate else "lock",at,18,tint)
+	_center(caption,at.x,at.y+34,77,13,tint)
+
+
+func _tree_links(p: Vector2) -> void:
+	# Each small seal sits on its prerequisite edge.
+	_rule(p.x+133,p.y+365,56,GOLD)
+	_rule(p.x+429,p.y+365,74,GOLD if not book.locked(0) else RULE)
+	_tree_gate(p+Vector2(466,365),"Bag II",not book.locked(0))
+	_rule(p.x+743,p.y+365,23,GOLD if not book.locked(2) else RULE)
+	for i in [2,3]:
+		var tint := GOLD if not book.locked(i) else RULE
+		var sign_y := -1 if i == 2 else 1
+		var bend := p+Vector2(766,365+sign_y*130)
+		draw_polyline(PackedVector2Array([p+Vector2(766,365),
+			bend-Vector2(0,sign_y*13),bend+Vector2(13,0),bend+Vector2(109,0)]),tint,1.3,true)
+		_tree_gate(bend+Vector2(58,0),"Broom I" if i == 2 else "Broom II",not book.locked(i))
+	_diamond(p+Vector2(766,365),4.5,GOLD if not book.locked(2) else MUTED)
+	_tree_seal(p+Vector2(94,365),"hand",GOLD)
+	_center("By hand",p.x+94,p.y+433,145,20,IVORY,serif)
+
+
+func _tree_node(i: int, at: Vector2, clear: bool) -> bool:
+	var tool: Dictionary = book.tools[i]
+	var tier: int = book.levels[i]
+	var cost: int = book.cost(i)
+	var done := cost < 0 or clear
+	var locked: bool = book.locked(i) and not clear
+	var affordable: bool = not done and not locked and book.gold >= cost
+	var box := Rect2(at-Vector2(120,115),Vector2(240,230))
+	var hover := box.has_point(pointer)
+	if not done and not locked:
+		_hit(box,"buy",i)
+	var ink := Color("817e73") if locked else BRIGHT if hover or affordable else GOLD
+	var edge := Color("514e46") if locked else GOLD if hover or affordable else Color("8a734e")
+	var fill := Color("15191b") if locked else Color("30281c") if hover else Color("1e2020")
+	# Cut corners and a raised centre form a small engraved frame.
+	var frame := PackedVector2Array()
+	for point in [Vector2(-120,-75),Vector2(-101,-94),Vector2(-44,-94),
+			Vector2(0,-119),Vector2(44,-94),Vector2(101,-94),Vector2(120,-75),
+			Vector2(120,100),Vector2(105,115),Vector2(-105,115),
+			Vector2(-120,100),Vector2(-120,-75)]:
+		frame.append(at+point)
+	draw_colored_polygon(frame,fill)
+	draw_polyline(frame,edge,1.4,true)
+	for side in [-1,1]:
+		var x: float = at.x+side*112
+		draw_line(Vector2(x,at.y-72),Vector2(x,at.y+95),RULE)
+		_diamond(Vector2(x,at.y-72),3,edge)
+		_diamond(Vector2(x,at.y+95),3,edge)
+	_tree_seal(at+Vector2(0,-62),["broom","bag","sort","warden"][i],ink)
+	var next := tier if done else tier+1
+	var title: String = tool.name
+	if i == 0:
+		title = BROOMS[next]
+	if next > 0:
+		title += "   " + ROMAN[next-1]
+	_center(title,at.x,at.y+3,212,21,MUTED if locked else IVORY,serif)
+	if done:
+		_center(_tool_stats(i,tier),at.x,at.y+30,200,16,PAPER)
+	else:
+		_center(_tool_stats(i,tier),at.x-54,at.y+30,94,15,MUTED)
+		_icon("arrow",at+Vector2(0,24),18,ink)
+		_center(_tool_stats(i,next),at.x+54,at.y+30,94,15,ink)
+	var count: int = tool.cost.size()
+	var first := at.x - (count-1)*10
+	_rule(first,at.y+51,(count-1)*20,RULE)
+	for k in count:
+		var pip := Vector2(first+k*20,at.y+51)
+		_diamond(pip,5.5,GOLD if k < tier else Color("655f52"))
+		if k == tier and not locked and not done:
+			_diamond(pip,4.3,INK)
+			_diamond(pip,2.4,BRIGHT)
+	var price := at+Vector2(0,86)
+	_rule(at.x-96,at.y+67,192,RULE)
+	if done:
+		_icon("check",price-Vector2(44,0),20,GOLD)
+		_center("Max" if cost < 0 else "Equipped",price.x+10,price.y+6,85,16,IVORY)
+	else:
+		if locked:
+			_icon("lock",price-Vector2(76,0),20,ink)
+		else:
+			_key(price-Vector2(76,0),str(i+1),28,ink)
+		_icon("gold",price-Vector2(14,0),24,ink)
+		_label(str(cost),price.x+5,price.y+7,52,21,ink,HORIZONTAL_ALIGNMENT_LEFT,serif)
+		if affordable:
+			_icon("plus",price+Vector2(79,0),22,BRIGHT)
+	return hover
+
+
+func _tree_award(pos: Vector2, symbol: String, title: String, text: String, active: bool) -> void:
+	var tint := BRIGHT if active else MUTED
+	draw_circle(pos,29,INK)
+	draw_circle(pos,29,GOLD if active else RULE,false,1.2,true)
+	_icon(symbol,pos,43,tint)
+	_label(title,pos.x+45,pos.y-2,232,19,tint,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label(text,pos.x+45,pos.y+20,232,14,PAPER if active else MUTED)
 
 
 func _tools() -> void:
-	var p := _window("Upgrades", 864, 754)
-	var mid := size.x*.5
-	_center("%d gold" % book.gold, mid, p.y+132, 560, 22, GOLD, serif)
+	var p := _window("Upgrades",1160,746)
 	var clear: bool = book.total_left() == 0
+	var ranks := 0
+	var limit := 0
 	for i in book.tools.size():
-		var tool: Dictionary = book.tools[i]
-		var tier: int = book.levels[i]
-		var cost: int = book.cost(i)
-		var maxed := cost < 0
-		var locked: bool = book.locked(i) and not clear
-		var enabled: bool = not locked and not clear and not maxed and book.gold >= cost
-		var rect := Rect2(p.x+40, p.y+154+i*105, 784, 105)
-		var hover := not locked and not clear and not maxed and _hit(rect, "buy", i)
-		var recommended: bool = not clear and i == 1 and tier < 2
-		if hover or recommended:
-			draw_rect(rect, Color("dec58c19") if hover else Color("dec58c0b"))
-			draw_rect(Rect2(rect.position,Vector2(2,rect.size.y)),GOLD)
-		_rule(rect.position.x, rect.position.y, rect.size.x)
-		var y := rect.get_center().y
-		var x := p.x+167
-		_center(str(i+1), p.x+64, y+6, 39, 18, GOLD)
-		_tool_glyph(i,Vector2(p.x+118,y))
-		var name_label: String = tool.name
-		if i == 0:
-			var titles: Array = tool.get("titles",BROOMS)
-			var title_index := tier if maxed or clear else tier+1
-			if title_index < titles.size():
-				name_label = titles[title_index]
-		var rank: String = "   " + ROMAN[tier] if not maxed and not clear else ""
-		_label(name_label + rank, x, y-17, 336, 21, BRIGHT if hover or recommended else IVORY, HORIZONTAL_ALIGNMENT_LEFT, serif)
-		var effect := _tool_stats(i,tier)
-		if not maxed and not clear:
-			effect += "    →    " + _tool_stats(i,tier+1)
-		_label(effect,x,y+9,454,16,PAPER)
-		var detail := "Vigil complete" if clear else _tool_detail(i,tier)
-		_label(detail,x,y+34,540,14,GOLD if recommended or locked else MUTED)
-		var price := "Max" if maxed else "Equipped" if clear else "%d gold" % cost
-		_label(price,p.x+655,y+6,151,19,BRIGHT if enabled else PAPER,HORIZONTAL_ALIGNMENT_RIGHT,serif)
-		if locked:
-			_lock(Vector2(p.x+781,y-26),.61)
-		elif not maxed and not clear and not enabled:
-			_label("%d more" % (cost-book.gold),p.x+690,y+32,116,13,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
-		var first: float = p.x+624-(tool.cost.size()-1)*15
-		_rule(first,y-24,(tool.cost.size()-1)*15)
-		for k in tool.cost.size():
-			var pos := Vector2(first+k*15,y-24)
-			_diamond(pos,4.9,GOLD if k < tier else RULE)
-			if k == tier and not locked and not clear:
-				_diamond(pos,3.2,INK)
-				_diamond(pos,1.7,BRIGHT)
-	_rule(p.x+40, p.y+574, 784)
-	var milestones := [
-		[0,4,"Broom IV   Wider metal sweep"],
-		[3,2,"Warden II   Station permit"],
-		[3,4,"IV   5 m range"],
-		[3,6,"VI   6.5 m range"]
-	]
-	var columns := [44,283,482,676,839]
-	for k in milestones.size():
-		var step: Array = milestones[k]
-		var active: bool = book.levels[step[0]] >= step[1]
-		var start: float = p.x+columns[k]
-		_diamond(Vector2(start,p.y+598),4.5,GOLD if active else RULE)
-		_label(step[2],start+11,p.y+603,columns[k+1]-29,14,BRIGHT if active else MUTED)
-	var hint := "Bag II    →    Broom I    →    Sorting        ·        Broom II    →    Warden range"
+		ranks += int(book.levels[i])
+		limit += book.tools[i].cost.size()
+	_icon("armory",p+Vector2(67,66),46,GOLD)
+	_label("%d / %d" % [ranks,limit],p.x+103,p.y+74,155,24,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_icon("gold",p+Vector2(1042,66),38,GOLD)
+	_label(str(book.gold),p.x+876,p.y+75,135,28,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
+	_tree_links(p)
+	var sites := [Vector2(623,365),Vector2(309,365),Vector2(995,235),Vector2(995,495)]
+	var focus := -1
+	for i in sites.size():
+		if _tree_node(i,p+sites[i],clear):
+			focus = i
+	var hint := "Select a seal or press its number to buy a rank." if ranks < limit else "All ranks purchased."
+	if clear:
+		hint = "Vigil complete"
+	elif focus >= 0:
+		hint = _tool_detail(focus,book.levels[focus])
+		if not book.locked(focus) and book.cost(focus) > book.gold:
+			hint += "   ·   %d more gold" % (book.cost(focus)-book.gold)
 	if not game.sales.is_empty():
 		hint = game.sales
-	_center(hint, mid, p.y+646, 780, 15, GOLD if game.sales else PAPER)
-	_button(Rect2(mid-133, p.y+673, 266, 47), "Return to the temple", "walk")
-
+	_center(hint,p.x+410,p.y+557,734,17,BRIGHT if game.sales else PAPER,serif)
+	_rule(p.x+43,p.y+631,1074)
+	_tree_award(p+Vector2(85,682),"magnet","Magnetic edge   ·   Broom IV",
+			"Wider sweep for metal",book.levels[0] >= 4)
+	_tree_award(p+Vector2(832,682),"station","Station permit   ·   Warden II",
+			"R   Assign a trading post",book.levels[3] >= 2)
+	_button(Rect2(p.x+448,p.y+659,264,48),"Return to the temple","walk")
 
 func _end() -> void:
 	var p := _window("Vigil complete", 608, 479)
@@ -573,7 +835,11 @@ func _end() -> void:
 	for room in book.rooms:
 		total += int(room.units)*6
 	_copy(book.ending, p.x+67, p.y+143, 474, 20)
-	_center("%d items cleared    ·    %d gold earned" % [total, earned], size.x*.5, p.y+230, 510, 17, GOLD)
+	for i in 3:
+		var pos := p+Vector2(99+i*159,219)
+		_icon(["nave","broom","gold"][i],pos,37,GOLD)
+		_label(str([book.rooms.size(),total,earned][i]),pos.x+27,pos.y+6,109,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+		_label(["Areas","Pieces","Gold earned"][i],pos.x+27,pos.y+25,109,13,PAPER)
 	_row(Rect2(p.x+53,p.y+265,502,48), "Finds   ·   %d / %d" % [book.found_count(), book.finds.size()], "J", "finds")
 	_button(Rect2(p.x+53,p.y+328,502,48), "Revisit the temple", "walk")
 	_button(Rect2(p.x+53,p.y+393,502,43), "Start again", "restart")
@@ -592,7 +858,12 @@ func _notes() -> void:
 	_image("res://assets/stills/%s" % entry[0], Rect2(p.x+40,p.y+112,768,432))
 	_copy(entry[2],p.x+63,p.y+582,722,18)
 	_button(Rect2(p.x+40,p.y+652,190,48), "Previous note", "note", -1)
-	_center("%d  /  %d" % [note+1,STUDIES.size()], size.x*.5,p.y+683,200,17,GOLD)
+	for i in STUDIES.size():
+		var mark := p+Vector2(343+54*i,676)
+		var hover := _hit(Rect2(mark-Vector2(22,22),Vector2(44,44)),"page_note",i)
+		if i == note or hover:
+			draw_circle(mark,21,GOLD if i == note else RULE,false,1.4,true)
+		_icon(["warden","journal","eye","altar"][i],mark,29,BRIGHT if i == note or hover else MUTED)
 	_button(Rect2(p.x+618,p.y+652,190,48), "Next note", "note", 1)
 
 
@@ -600,8 +871,12 @@ func _finds() -> void:
 	var p := _window("Finds", 990, 721)
 	var value: int = book.finds_value()
 	_rule(p.x+42,p.y+112,906)
-	_label("%d / %d found" % [book.found_count(),book.finds.size()], p.x+42,p.y+157,201,21,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_label("%d gold    ·    %d from finds" % [book.gold,book.sale_total()], p.x+250,p.y+156,405,15,GOLD)
+	_icon("find",p+Vector2(61,150),33,GOLD)
+	_label("%d / %d found" % [book.found_count(),book.finds.size()],p.x+89,p.y+157,173,21,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_icon("gold",p+Vector2(293,150),29,BRIGHT)
+	_label(str(book.gold),p.x+316,p.y+157,116,19,IVORY)
+	_icon("trade",p+Vector2(443,150),29,GOLD)
+	_label("%d from finds" % book.sale_total(),p.x+470,p.y+156,210,15,PAPER)
 	_button(Rect2(p.x+716,p.y+127,232,46), "Sell all  ·  %d gold" % value if value > 0 else "Sell all", "review", -1, value > 0)
 	_rule(p.x+42,p.y+189,906)
 	draw_line(p+Vector2(503,214),p+Vector2(503,663),RULE)
@@ -620,18 +895,14 @@ func _finds() -> void:
 				draw_circle(at,9,INK)
 				draw_polyline(PackedVector2Array([at+Vector2(-5,0),at+Vector2(-1,4),at+Vector2(6,-4)]),Color("b1d2c5"),1.7,true)
 		else:
-			_lock(cell.get_center(), .78)
-	_center("Sold finds stay in the journal.",p.x+260,p.y+680,433,14,MUTED)
+			var location: int = floori(book.finds[i].pile/6.0)
+			_icon(AREAS[location],cell.get_center(),35,Color("a69270") if chosen or hover else Color("7a705d"))
+			_icon("lock",cell.end-Vector2(15,15),14,MUTED)
+	_center("Room symbols mark where to search.",p.x+260,p.y+680,433,14,MUTED)
 	_entry(p,game.selected)
 	if review:
 		_confirm_sale()
 
-
-func _lock(at: Vector2, factor: float) -> void:
-	var color := Color("9b875c")
-	draw_arc(at+Vector2.UP*4*factor, 7*factor, PI, TAU, 20, color, 1.7, true)
-	draw_rect(Rect2(at+Vector2(-10,-4)*factor,Vector2(20,15)*factor),color,false,1.5)
-	_diamond(at+Vector2.DOWN*3*factor,2.2*factor,color)
 
 
 func _entry(p: Vector2, i: int) -> void:
@@ -647,13 +918,18 @@ func _entry(p: Vector2, i: int) -> void:
 	if found:
 		_image("res://assets/finds/%s.png" % item.id,Rect2(mid-122,p.y+204,244,244))
 	else:
-		_lock(at,2.0)
+		_icon(AREAS[floori(item.pile/6.0)],at,121,GOLD)
+		_badge("lock",at+Vector2(64,67),24)
 	_center(place.to_upper(),mid,p.y+463,390,14,GOLD)
 	_center(item.name if found else "Undiscovered",mid,p.y+503,401,27,IVORY,serif)
-	var detail: String = item.note if found else "Search the %s here. Clear the pile down to the last piece." % mat
+	var detail: String = item.note if found else "Clear the marked %s pile to uncover this find." % mat
 	_copy(detail,mid-196,p.y+540,392,16)
 	if not found:
-		_center("Pile %d of 6  ·  %s" % [item.pile%6+1,mat],mid,p.y+633,384,15,GOLD)
+		var box := Rect2(mid-125,p.y+598,250,54)
+		if _hit(box,"locate",int(item.pile)):
+			draw_rect(box,Color("e2be8111"))
+		_icon("map",Vector2(mid-74,p.y+624),30,GOLD)
+		_center("Show on plan",mid+16,p.y+630,166,17,BRIGHT)
 	elif book.sold[i]:
 		_center("Sold  ·  %d gold" % item.gold,mid,p.y+633,384,15,GOLD)
 	else:
@@ -713,6 +989,41 @@ func _focus_area(index: int) -> void:
 	_limit_pan()
 
 
+func _sites_on_plan(sheet: Rect2, view: Rect2) -> void:
+	if focused_area < 0:
+		return
+	var capacity := float(book.rooms[focused_area].units)
+	var first := focused_area*6
+	var tip := ""
+	for i in range(first,first+6):
+		var at := _map_point(sheet,game.points[i])
+		if not view.grow(-20).has_point(at):
+			continue
+		var completed: bool = book.left[i] == 0
+		var focus := i == marked_site
+		var kind := "scrap" if i%6 in [1,4] else "trash"
+		var hover := pointer.distance_to(at) < 16
+		var color := VERDIGRIS if completed else BRIGHT if focus or hover else GOLD
+		var r := 15.0 if focus or hover else 12.0
+		if focus:
+			draw_circle(at,r+5,INK,false,4,true)
+			draw_circle(at,r+5,BRIGHT,false,1.8,true)
+			_diamond(at+Vector2(0,-r-5),4.5,BRIGHT)
+		draw_circle(at,r+1,INK)
+		draw_circle(at,r,color if focus or completed else RULE,false,1.5,true)
+		var fraction := 1.0 - float(book.left[i])/capacity
+		if fraction > 0 and not completed:
+			draw_arc(at,r,-PI*.5,-PI*.5+TAU*fraction,28,VERDIGRIS,2.2,true)
+		_icon("check" if completed else kind,at,r*1.5,color)
+		if hover or (focus and tip.is_empty()):
+			tip = "Site %d    ·    %s" % [i%6+1, "Clear" if completed else "%d %s left" % [book.left[i],kind]]
+	if not tip.is_empty():
+		var label := Rect2(view.position+Vector2(14,14),Vector2(225,36))
+		draw_rect(label,INK)
+		draw_rect(label,RULE,false)
+		_center(tip,label.get_center().x,label.position.y+23,204,15,IVORY)
+
+
 func _area_list() -> void:
 	var view := _view()
 	draw_rect(Rect2(36,view.position.y,332,view.size.y),Color("101c22"))
@@ -730,7 +1041,8 @@ func _area_list() -> void:
 			draw_rect(row,Color("dfb66a22") if hover else Color("dfb66a13"))
 		if i == game.area:
 			draw_rect(Rect2(row.position,Vector2(2,row_height)),Color("9ddfd6"))
-		_center(str(i+1),63,center+4,33,14,GOLD)
+		_icon(AREAS[i],Vector2(68,center-1),23,VERDIGRIS if remaining==0 else GOLD)
+		_center(str(i+1),49,center+4,21,12,MUTED)
 		_label(room.name,86,center+4,167,15,BRIGHT if hover or focused_area == i else IVORY)
 		if i == book.station:
 			_shield(Vector2(265,center-1),.63)
@@ -748,7 +1060,8 @@ func _map() -> void:
 	_limit_pan()
 	draw_rect(Rect2(20,15,size.x-40,size.y-30),Color("0a1419fd"))
 	draw_rect(Rect2(20,15,size.x-40,size.y-30),RULE,false)
-	_label("Floor plan",43,57,272,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_icon("map",Vector2(61,50),32,GOLD)
+	_label("Floor plan",88,57,240,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_label("%s   ·   %s" % [ROMAN[game.area],book.rooms[game.area].name],43,82,386,15,GOLD)
 	_area_list()
 	var x := size.x - 743
@@ -767,6 +1080,7 @@ func _map() -> void:
 		var crop := sheet.intersection(view)
 		var source := Rect2((crop.position-sheet.position)/zoom,crop.size/zoom)
 		draw_texture_rect_region(tex,crop,source)
+	_sites_on_plan(sheet,view)
 	var pos := _map_point(sheet, game.plan())
 	var drone := _map_point(sheet, game.warden_plan())
 	if view.grow(-14).has_point(drone):
@@ -789,7 +1103,10 @@ func _map() -> void:
 	_label("You",80,size.y-30,81,15,PAPER)
 	_shield(Vector2(167,size.y-36),.8)
 	_label(_station_label(),187,size.y-30,296,15,GOLD)
-	_center("Drag to pan     ·     Scroll to zoom",size.x*.5,size.y-30,460,14,PAPER)
+	_icon("left_mouse",Vector2(size.x*.5-143,size.y-36),23,GOLD)
+	_label("Pan",size.x*.5-123,size.y-30,77,14,PAPER)
+	_icon("mouse",Vector2(size.x*.5-26,size.y-36),23,GOLD)
+	_label("Scroll to zoom",size.x*.5-6,size.y-30,150,14,PAPER)
 	_label("Handover within %.1f m" % book.warden_radius(),size.x-357,size.y-30,310,15,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 
 
@@ -802,6 +1119,7 @@ func _action(action: String, index: int = -1) -> void:
 		"reset": game.restart()
 		"buy": game.buy(index)
 		"note": note = posmod(note+index,STUDIES.size())
+		"page_note": note = index
 		"select":
 			game.selected = index
 			game.sales = ""
@@ -811,14 +1129,21 @@ func _action(action: String, index: int = -1) -> void:
 		"confirm":
 			review = false
 			game.trade(true)
-		"area": _focus_area(index)
+		"area":
+			marked_site = -1
+			_focus_area(index)
+		"locate":
+			marked_site = index
+			game.open("map")
 		"smaller": _magnify(1.0/1.5,_view().get_center())
 		"larger": _magnify(1.5,_view().get_center())
 		"fit":
+			marked_site = -1
 			focused_area = -1
 			zoom = _fit()
 			pan = Vector2.ZERO
 		"width":
+			marked_site = -1
 			focused_area = -1
 			zoom = _view().size.x/MAP_SIZE.x
 			pan = Vector2(0,(MAP_SIZE.y*zoom-_view().size.y)*.5)

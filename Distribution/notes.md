@@ -1,11 +1,13 @@
-## The Open Grounds
+## Signs of the Vigil
 
-Choose any room, hallway, courtyard or stretch of the graveyard for your first pickup. Leave a room half cleared and come back whenever you like. Press **P** to see all 16 areas and their progress.
+The new Godot interface uses 56 brass and ivory symbols. The six bars below the area name track individual cleanup sites. The inventory shows how much fits, what you carry and what the Warden will pay.
 
-The Warden buys for his faction. He waits in the nave. Press **Q** in person to sell. Warden II gives you a station permit. Press **R** in a different area to send him to its fixed post. He stays there until you issue another order. Press **X** to find his post or nearby salvage, and **N** to read his orders.
+- **U** opens a branching upgrade tree. Follow the lines to see prerequisites and click a seal to buy a rank.
+- **P** opens the plan. Select an area for six site markers and hover to check remaining work.
+- **J** opens the journal. Choose an undiscovered find, then **Show on plan**.
+- **N** opens the illustrated field notes. Click the row of symbols to switch pages.
+- **Esc** opens the menu. **How to play** illustrates the trade loop and controls.
 
-The existing Godot save carries over. Your work, gold, journal and upgrade ranks persist. Previous recall and automatic pickup ranks now provide range, with station assignment from rank II. All sales are manual.
+All 16 areas remain open. The Warden waits at his assigned post. Trading is manual. Existing saves carry over.
 
-**Reconsecration-Windows.zip** includes the unsigned Windows x64 application. Extract the folder, run Reconsecration.exe, and press Enter.
-
-**Reconsecration-Project.zip** also includes the editable Godot and Blender projects, guides and the original browser archive. Tests run in Godot 4.8 on Linux. Windows launch is unverified.
+**Reconsecration-Windows.zip** is the unsigned Windows x64 game. Extract the ZIP and run Reconsecration.exe. **Reconsecration-Project.zip** also includes the Godot project, editable Blender models, guides and original browser archive. Tested with Godot 4.8 on Linux. Native Windows launch remains unverified.

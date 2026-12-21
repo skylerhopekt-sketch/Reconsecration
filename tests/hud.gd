@@ -64,6 +64,10 @@ func buy(index: int) -> void:
 	broom_equipped = book.levels[0] > 0
 
 
+func open(page: String) -> void:
+	mode = page
+
+
 func back() -> void:
 	mode = "walk"
 
@@ -179,6 +183,14 @@ func _practice() -> void:
 func _run() -> void:
 	await process_frame
 	assert(hud.serif != ThemeDB.fallback_font)
+	assert(hud.SYMBOLS.get_size() == Vector2(1024,896))
+	var seen := {}
+	for symbol in hud.MARKS:
+		assert(not seen.has(symbol), "Duplicate symbol " + symbol)
+		seen[symbol] = true
+	assert(seen.size() == 56)
+	for symbol in hud.AREAS + hud.GLYPHS.values():
+		assert(seen.has(symbol), "Missing mark " + str(symbol))
 	await _show_page("front")
 	await _practice()
 	for i in book.rooms.size():
@@ -201,6 +213,14 @@ func _run() -> void:
 	for action in ["larger","smaller","width","fit","actual","back"]:
 		await _click(action)
 	assert(mode == "walk")
+	for i in book.finds.size():
+		selected = i
+		await _show_page("finds")
+		await _click("locate",int(book.finds[i].pile))
+		assert(mode == "map" and hud.marked_site == int(book.finds[i].pile))
+		assert(hud.focused_area == floori(hud.marked_site/6.0))
+		await _click("fit")
+		assert(hud.marked_site == -1)
 	book.left.fill(0)
 	book.gold = 260
 	book.completed = true
@@ -219,8 +239,11 @@ func _run() -> void:
 	await _show_page("notes")
 	await _click("note")
 	await _click("note")
-	assert(hud.images.size() == 30)
+	for i in hud.STUDIES.size():
+		await _click("page_note",i)
+		assert(hud.note == i)
+	assert(hud.images.size() == 31)
 	for path in hud.images:
 		assert(hud.images[path] != null, "Missing art " + path)
-	print("HUD checks passed for Warden stations, all upgrade tiers, 16 selectable areas, 96 sites, 25 finds, bulk sales, map and field notes.")
+	print("HUD checks passed for 56 symbols, Warden stations, all upgrade tiers, 16 selectable areas, 96 sites, 25 finds, bulk sales, map and field notes.")
 	quit()

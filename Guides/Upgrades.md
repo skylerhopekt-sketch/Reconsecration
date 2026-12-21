@@ -2,6 +2,10 @@
 
 The Warden is the faction’s buyer. His first post is in the nave. The amber visor marks the place to turn in your first load. Start by the left pews for ordinary refuse, or pick up scrap on the right. Two pieces of scrap, delivered separately, pay for a bag with a gold piece to spare.
 
+![The upgrade branches partway through a vigil](Upgrade-Tree.png)
+
+The connecting lines show which ranks open the next branch. A lock marks a prerequisite. The diamonds record purchased ranks. A plus beside the price means you have enough gold. Click the upgrade or press its number to buy.
+
 ## First purchases
 
 | Purchase | Price | Change in play |

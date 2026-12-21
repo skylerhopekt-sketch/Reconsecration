@@ -22,6 +22,10 @@ godot --headless --export-release "Windows Desktop" ../build/Reconsecration.exe
 
 The field test begins in the cemetery and exercises controls, dispatch and all 16 fixed stations. Smoke plays through the areas in mixed order, aims at individual objects and checks transactions, saves, journal, ending and restart. Explore uses simulated movement keys and the real collision capsule to walk to all 96 clusters. The economy and finds tests cover save migrations, prices and completion. The Windows executable embeds its game data. Include Licenses with redistributions.
 
+## Interface symbols
+
+The 56 vector marks in [marks.svg](../assets/marks.svg) use an eight-column grid. Each symbol occupies a 32-unit square and imports at 128 pixels. Keep the group IDs in the same order as the MARKS list in [hud.gd](../scripts/hud.gd). Area symbols appear in the HUD, journal and plan. The help diagram and the upgrade branches use the same marks as the interactive controls.
+
 ## Release builds
 
 Pushing a new Distribution/version.txt on main runs the Windows export and both archive builds from that commit. The Linux runner checks the editor and export templates against Distribution/godot.sha512 and runs the seven test suites before exporting. With a local Windows export ready, run `python3 Distribution/assemble.py ../build/Reconsecration.exe` in a clean checkout with Python 3.11 or newer. The two ZIPs and their SHA-256 checksums go in release/.

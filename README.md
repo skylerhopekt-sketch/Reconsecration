@@ -2,11 +2,17 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-**[Download the Windows game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.3.0/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.3.0/Reconsecration-Project.zip)**
+**[Download the Windows game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.4.0/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.4.0/Reconsecration-Project.zip)**
 
 Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The first vigil is quiet. There are no spirits in this build.
 
 ![The nave and the armored Warden in Godot](Guides/The-Nave.jpg)
+
+## Reading the symbols
+
+The six bars under the room name track the six cleanup sites. A blue-green bar means the site is clear. At the lower left, the hand or bag shows available space. The tied sack counts trash, the metal nut counts scrap, and the coin shows the value of the load.
+
+**[Illustrated controls](Guides/Controls.png)** · **[Upgrade tree](Guides/Upgrade-Tree.png)** · **[Floor plan](Guides/Open-Grounds.png)**
 
 ## Your first delivery
 
@@ -14,7 +20,7 @@ Start wherever you like. Look down at a single loose object and press **E**. Fol
 
 Press **U** and spend 5 gold on a bag. Its second rank costs 14 gold, doubles capacity to ten and unlocks the first broom for 20 gold. Hold the left mouse button to sweep. Each stroke takes individual objects. Every piece has its own saved position in the cleanup record.
 
-![A brass-bound broom beside the abandoned pews](Guides/Broom.jpg)
+![A brass-bound broom and salvage meters beside the abandoned pews](Guides/Broom.jpg)
 
 ## Controls
 
@@ -33,7 +39,7 @@ Press **U** and spend 5 gold on a bag. Its second rank costs 14 gold, doubles ca
 
 ## The open grounds
 
-Start in the graveyard, take a single bottle from the Sanctuary, or spend the entire night in the galleries. Every one of the 16 areas is open from the first pickup. Leave a room halfway through and the remaining objects stay in place. Press **P** and select an area to zoom in. The shield marks the Warden’s post.
+Start in the graveyard, take a single bottle from the Sanctuary, or spend the entire night in the galleries. Every one of the 16 areas is open from the first pickup. Leave a room halfway through and the remaining objects stay in place. Press **P** and select an area to zoom in. The shield marks the Warden’s post. Selecting an area shows its six cleanup sites. Hover over each mark to see how many pieces remain. In the finds journal, select a room symbol and choose [**Show on plan**](Guides/Find-on-Plan.png) to locate a hidden find.
 
 ![Floor plan showing all sixteen areas and the Warden’s post](Guides/Open-Grounds.png)
 

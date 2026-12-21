@@ -3,6 +3,9 @@ RECONSECRATION    /    The First Vigil    /    @VERSION@
 Extract this folder and run Reconsecration.exe. Press Enter to begin.
 Use the mouse to look, WASD to move and Shift to run. F switches the lamp.
 
+The six bars under the area name track its six cleanup sites.
+A tied sack means trash, a hex nut means scrap and a coin shows load value.
+
 Look down at the loose pieces between the pews. Press E to take one.
 Walk back to the armored drone. Press Q nearby to sell the load for gold.
 A bottle brings 1 gold. A tin or a length of pipe brings 3.
@@ -16,7 +19,8 @@ X switches your compass between salvage and the Warden.
 The Warden stays at his post. After buying Warden II, press R in a different
 area to assign him to its post. He will wait there. Press Q nearby to sell.
 
-J opens the finds journal. Press N to read the Warden’s orders.
+J opens the finds journal. Select a room symbol and choose Show on plan.
+Press N to read the Warden’s orders. Click the symbols to change notes.
 Esc pauses or closes a page. M toggles sound and H hides the display.
 
 Your progress saves automatically after each transaction and pickup in

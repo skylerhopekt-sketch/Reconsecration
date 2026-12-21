@@ -35,4 +35,4 @@ jobs:
         run: |
           set -eu
           version=$(cat Distribution/version.txt)
-          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · The Open Grounds" --notes-file Distribution/notes.md release/*
+          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · Signs of the Vigil" --notes-file Distribution/notes.md release/*

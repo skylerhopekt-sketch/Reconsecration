@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="896" viewBox="0 0 256 224" fill="none" stroke="#fff" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round">
+  <!-- The First Vigil. Eight columns of symbols, each in its own 32 unit square. -->
+  <g id="hand"><path d="M12 27C11 23 6 21 4 16Q3 12 7 14L11 18V7Q13 3 15 7V14V4Q17 1 19 4V14V6Q21 3 23 6V15V10Q25 7 27 10V18Q27 22 24 26V29H12Z" fill="#fff" fill-opacity=".15"/><path d="M12 25H24M11 18Q17 18 17 22"/></g>
+  <g id="bag" transform="translate(32)"><path d="M6 11Q8 6 13 6H19Q24 6 26 11L28 26Q24 29 16 29T4 26Z" fill="#fff" fill-opacity=".14"/><path d="M12 6Q16 -1 20 6M6 11L9 16H23L26 11M10 17V20H13V17M19 17V20H22V17M10 24H22"/></g>
+  <g id="broom" transform="translate(64)"><path d="M13 15L23.5 3Q27 1 27 5L17 17M10 16L16 21M4 20Q10 19 12 14L18 19L17 29Q8 29 3 20Z" fill="#fff" fill-opacity=".18"/><path d="M7 24L11 21M12 27L14 23M22 25H27M23 21H25"/></g>
+  <g id="sort" transform="translate(96)"><path d="M4 8H28M16 4V25M10 28H22L16 24Z"/><path d="M8 8L2.5 19H13.5ZM24 8L18.5 19H29.5Z"/><path d="M2.5 19Q8 27 13.5 19M18.5 19Q24 27 29.5 19" fill="#fff" fill-opacity=".45"/><circle cx="16" cy="7.5" r="2" fill="#fff"/></g>
+  <g id="warden" transform="translate(128)"><path d="M5 10L8 5L16 3L24 5L27 10L26 25L16 29L6 25Z" fill="#fff" fill-opacity=".16"/><path d="M5 11L16 13L27 11M5 14L16 16L27 14M16 4V28M12 8H20M9 18V21M12 19V23M20 19V23M23 18V21"/></g>
+  <g id="gold" transform="translate(160)"><circle cx="16" cy="16" r="13" fill="#fff" fill-opacity=".19"/><circle cx="16" cy="16" r="10" stroke-width="1.2"/><path d="M16 8L18 14L23 16L18 18L16 24L14 18L9 16L14 14Z" fill="#fff" stroke-width="1"/></g>
+  <g id="trash" transform="translate(192)"><path d="M12 9L9 4L13 5L17 3L22 4L19 9L24 13L28 24Q26 29 16 28Q3 29 4 23L8 14Z" fill="#fff" fill-opacity=".16"/><path d="M10 10H22M14 11L11 16M18 11L22 18M8 23L10 20M19 25L24 24"/></g>
+  <g id="scrap" transform="translate(224)"><path d="M12 4L24 2L30 10L25 20L14 22L7 14Z" fill="#fff" fill-opacity=".12"/><path d="M25 20L21 27L10 29L3 21L7 14M10 29L14 22"/><circle cx="18.5" cy="12" r="5"/><path d="M14 13Q18 10 22 13"/></g>
+
+  <g id="armory" transform="translate(0 32)"><path d="M5 4Q13 5 17 10L13 14L8 10L4 11L2 8ZM12 14L25 29L29 25L16 12M7 20L3 24V28H7L13 21M19 12L27 4M24 5L27 8M10 18L15 23"/><path d="M8 20L12 24" stroke-width="3"/></g>
+  <g id="magnet" transform="translate(32 32)"><path d="M5 5H12V18Q12 23 16 23Q20 23 20 18V5H27V18A11 11 0 0 1 5 18Z" fill="#fff" fill-opacity=".17"/><path d="M5 11H12M20 11H27M17 3L15 7H17L15 12" stroke-width="1.5"/></g>
+  <g id="reach" transform="translate(64 32)"><path d="M5 25L25 5M16 5H26V15M6 15V26H16M10 4L4 10M28 22L22 28"/><path d="M12 11L21 20" stroke-opacity=".65" stroke-dasharray="2 4"/></g>
+  <g id="station" transform="translate(96 32)"><path d="M16 28Q6 16 6 12A10 10 0 1 1 26 12Q26 16 16 28Z" fill="#fff" fill-opacity=".13"/><path d="M13 11H19M16 8V16M8 23Q-4 28 16 30Q36 28 24 23"/></g>
+  <g id="speed" transform="translate(128 32)"><path d="M5 25Q1 20 4 13A13 13 0 0 1 28 13Q31 20 27 25ZM16 6V10M6 11L9 14M3 20H7M25 20H29M16 20L24 10"/><circle cx="16" cy="20" r="2" fill="#fff"/></g>
+  <g id="lock" transform="translate(160 32)"><path d="M9 14V10A7 7 0 0 1 23 10V14"/><path d="M6 14H26V27L16 29L6 27Z" fill="#fff" fill-opacity=".17"/><circle cx="16" cy="20" r="1.6" fill="#fff"/><path d="M16 20V24"/></g>
+  <g id="check" transform="translate(192 32)"><path d="M4 16L12 24L28 7" stroke-width="3.5"/></g>
+  <g id="plus" transform="translate(224 32)"><path d="M16 5V27M5 16H27" stroke-width="2.7"/></g>
+
+  <g id="compass" transform="translate(0 64)"><circle cx="16" cy="16" r="11.5"/><path d="M16 2V7M16 25V30M2 16H7M25 16H30M10 22L14 14L22 10L18 18Z"/><path d="M14 14L22 10L18 18Z" fill="#fff"/></g>
+  <g id="map" transform="translate(32 64)"><path d="M3 7L12 4L20 7L29 4V25L20 28L12 25L3 28ZM12 4V25M20 7V28" fill="#fff" fill-opacity=".12"/><path d="M6 18Q10 12 15 17T25 12" stroke-dasharray="2 3" stroke-width="1.6"/><circle cx="25" cy="11" r="1" fill="#fff"/></g>
+  <g id="journal" transform="translate(64 64)"><path d="M3 6Q10 4 16 8Q22 4 29 6V25Q23 23 16 27Q10 23 3 25ZM16 8V27" fill="#fff" fill-opacity=".1"/><path d="M7 11L12 12M7 15L12 16M7 19L11 20M20 12L25 11M20 16L25 15M20 20L24 19" stroke-width="1.4"/></g>
+  <g id="notes" transform="translate(96 64)"><path d="M15 5H5V28H24V20M9 23H16M10 19L23 6M13 16Q10 6 29 2Q25 19 13 16Z" fill="#fff" fill-opacity=".13"/><path d="M18 14L24 14M20 9V6" stroke-width="1.2"/></g>
+  <g id="lamp" transform="translate(128 64)"><path d="M6 11L12 7H20L26 11ZM8 12L10 24H22L24 12M10 24L7 28H25L22 24M13 7V5Q16 1 19 5V7"/><path d="M16 14Q10 22 16 22Q22 22 16 14Z" fill="#fff" stroke-width="1.2"/></g>
+  <g id="find" transform="translate(160 64)"><path d="M5 4H27V28H5ZM8 7H24V25H8Z" stroke-width="1.7"/><path d="M16 9L18 14L22 16L18 18L16 23L14 18L10 16L14 14Z" fill="#fff" fill-opacity=".45" stroke-width="1.4"/></g>
+  <g id="eye" transform="translate(192 64)"><path d="M2 16Q16 -2 30 16Q16 34 2 16Z"/><circle cx="16" cy="16" r="6.6"/><circle cx="16" cy="16" r="2.3" fill="#fff"/><path d="M16 3V6M7 5L9 8M25 5L23 8"/></g>
+  <g id="arrow" transform="translate(224 64)"><path d="M3 16H28M19 8L28 16L19 24" stroke-width="2.4"/></g>
+
+  <g id="walk" transform="translate(0 96)"><path d="M4 17C1 9 6 1 11 5Q14 8 12 13L11 17ZM5 21H11V24Q7 29 5 24ZM20 21Q16 13 20 10C27 5 31 17 27 21ZM20 25H26Q25 32 20 29Z" fill="#fff" fill-opacity=".21"/></g>
+  <g id="mouse" transform="translate(32 96)"><rect x="7" y="3" width="18" height="26" rx="9"/><path d="M7 14H25M16 3V14M16 8V10" stroke-width="2.5"/></g>
+  <g id="left_mouse" transform="translate(64 96)"><rect x="7" y="3" width="18" height="26" rx="9"/><path d="M7 14V12A9 9 0 0 1 16 3V14Z" fill="#fff"/><path d="M16 14H25"/></g>
+  <g id="right_mouse" transform="translate(96 96)"><rect x="7" y="3" width="18" height="26" rx="9"/><path d="M25 14V12A9 9 0 0 0 16 3V14Z" fill="#fff"/><path d="M7 14H16"/></g>
+  <g id="pause" transform="translate(128 96)"><path d="M8 5H13V27H8ZM19 5H24V27H19Z" fill="#fff" fill-opacity=".5"/></g>
+  <g id="mute" transform="translate(160 96)"><path d="M3 12H9L16 5V27L9 20H3ZM21 12L29 20M29 12L21 20" fill="#fff" fill-opacity=".12"/></g>
+  <g id="sound" transform="translate(192 96)"><path d="M3 12H9L16 5V27L9 20H3Z" fill="#fff" fill-opacity=".16"/><path d="M21 11Q27 16 21 21M24 7Q34 16 24 25"/></g>
+  <g id="help" transform="translate(224 96)"><circle cx="16" cy="16" r="12.5"/><path d="M11 12A5 5 0 1 1 19 16L16 18V19M16 24V23" stroke-width="2.8"/></g>
+
+  <g id="gate" transform="translate(0 128)"><path d="M3 28H29M6 28V15Q6 7 16 2Q26 7 26 15V28M10 28V16Q10 11 16 7Q22 11 22 16V28M16 14V27M13 21H19" fill="#fff" fill-opacity=".11"/></g>
+  <g id="quit" transform="translate(32 128)"><path d="M17 6V4H5V28H17V26M14 16H29M22 10L29 16L22 22M5 4L13 8V24L5 28" fill="#fff" fill-opacity=".11"/></g>
+  <g id="restart" transform="translate(64 128)"><path d="M4 7V15H12M4 14A12 12 0 1 1 6 23M16 9V16L20 20"/></g>
+  <g id="save" transform="translate(96 128)"><path d="M5 4H22L27 9V28H5ZM10 4V12H21V4M10 28V18H22V28" fill="#fff" fill-opacity=".14"/><path d="M17 7V9M13 22H19"/></g>
+  <g id="warning" transform="translate(128 128)"><path d="M16 3L30 27H2Z" fill="#fff" fill-opacity=".14"/><path d="M16 12V18M16 23V22" stroke-width="2.9"/></g>
+  <g id="back" transform="translate(160 128)"><path d="M28 16H4M13 8L4 16L13 24" stroke-width="2.4"/></g>
+  <g id="trade" transform="translate(192 128)"><path d="M3 10H28L22 4M29 22H4L10 28M16 14L18 16L16 18L14 16Z" fill="#fff" stroke-width="2.3"/></g>
+  <g id="cross" transform="translate(224 128)"><path d="M14 3H18V10H25V14H18V28H14V14H7V10H14Z" fill="#fff" fill-opacity=".25"/></g>
+
+  <g id="nave" transform="translate(0 160)"><path d="M3 28V11L6 6L9 11V14L16 8L23 14V11L26 6L29 11V28ZM16 2V8M13 5H19M12 28V22Q16 15 20 22V28M7 19V22M25 19V22" fill="#fff" fill-opacity=".13"/></g>
+  <g id="hall" transform="translate(32 160)"><path d="M2 27H30M3 6H29V27H4V6M7 27V15Q7 11 11 10Q15 11 15 15V27M17 27V15Q17 11 21 10Q25 11 25 15V27M3 3H29"/></g>
+  <g id="council" transform="translate(64 160)"><path d="M7 21V7Q16 1 25 7V21M5 17H27V23H5ZM8 23V29M24 23V29M16 7V14M13 10H19"/></g>
+  <g id="archive" transform="translate(96 160)"><path d="M3 27H29M4 6H10V26H4ZM11 4H17V26H11ZM18 9L23 7L29 24L24 26ZM5 11H9M12 20H16M22 20L27 18"/></g>
+  <g id="vestry" transform="translate(128 160)"><path d="M11 4Q16 8 21 4L29 13L24 17L22 14L24 28H8L10 14L8 17L3 13ZM11 4L16 12L21 4M16 12V26M12 17H20" fill="#fff" fill-opacity=".14"/></g>
+  <g id="laundry" transform="translate(160 160)"><path d="M3 15H29L25 27H7ZM9 15V11Q9 6 14 6Q18 6 18 11M18 8Q24 4 25 11V14M5 20Q8 17 12 20T20 20T27 20"/></g>
+  <g id="music" transform="translate(192 160)"><path d="M12 23V8L26 4V20M12 12L26 8"/><ellipse cx="8" cy="24" rx="4" ry="3" fill="#fff"/><ellipse cx="22" cy="21" rx="4" ry="3" fill="#fff"/></g>
+  <g id="bell" transform="translate(224 160)"><path d="M4 24Q8 20 8 14A8 8 0 0 1 24 14Q24 20 28 24ZM6 21H26M16 3V6M13 26Q16 32 19 26" fill="#fff" fill-opacity=".14"/></g>
+
+  <g id="font" transform="translate(0 192)"><path d="M5 15H27Q25 22 18 22V25L22 28H10L14 25V22Q7 22 5 15ZM16 2Q8 12 16 12Q24 12 16 2Z" fill="#fff" fill-opacity=".14"/></g>
+  <g id="court" transform="translate(32 192)"><path d="M3 27V10M29 27V10M3 13L16 8L29 13M3 22H29M9 11V27M16 8V27M23 11V27M13 5L16 2L19 5"/></g>
+  <g id="graves" transform="translate(64 192)"><path d="M7 25V12A9 9 0 1 1 25 12V25M4 25H28V29H4ZM16 8V20M12 12H20" fill="#fff" fill-opacity=".13"/></g>
+  <g id="altar" transform="translate(96 192)"><path d="M4 17H28V21H4ZM7 21V28H25V21M16 3V16M12 7H20M6 11V16M26 11V16M6 7V6M26 7V6"/></g>
+  <g id="drawing" transform="translate(128 192)"><path d="M5 15V11Q5 6 11 6H21Q27 6 27 11V15M7 19V17A2.5 2.5 0 0 0 2 17V24H30V17A2.5 2.5 0 0 0 25 17V19H7ZM6 24V27M26 24V27M16 7V18"/></g>
+  <g id="minus" transform="translate(160 192)"><path d="M5 16H27" stroke-width="2.7"/></g>
+  <g id="fit" transform="translate(192 192)"><path d="M5 12V5H12M20 5H27V12M5 20V27H12M20 27H27V20M12 16H20M16 12V20"/></g>
+  <g id="close" transform="translate(224 192)"><path d="M7 7L25 25M25 7L7 25" stroke-width="2.6"/></g>
+</svg>
