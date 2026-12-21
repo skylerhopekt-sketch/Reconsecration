@@ -1,22 +1,43 @@
-# Reconsecration
-## The First Vigil
+# Reconsecration · The First Vigil
 
-The painter signed the canvas in 1886. Under a waning moon, the temple stands in ruins exactly as you found it.
+A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-An incremental horror game about reclaiming an abandoned temple. Clear 96 piles through 16 areas, from the nave to the fenced courtyard and the graveyard. Sell trash and scrap for gold, upgrade your tools and decide which of the 25 unusual finds to keep.
+**[Download the Windows game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.2.0/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.2.0/Reconsecration-Project.zip)**
 
-### Play offline
+Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The first vigil is quiet. There are no spirits in this build.
 
-Open [Reconsecration.html](Browser/Reconsecration.html) on GitHub, choose **Download raw file**, then open the downloaded file in a desktop browser. The game contains its own art and sound effects. Keep the file at the same location to help your browser retain your progress.
+![The nave and the armored Warden in Godot](Guides/The-Nave.jpg)
 
-| Key | Action |
+## Your first delivery
+
+Walk up the nave. Look down at a single loose object and press **E**. Follow the gold arrow back to the Warden, the armored salvage drone. Press **Q** within 2.5 metres and a clear line of sight to sell. Trash brings 1 gold and scrap brings 3. The 25 unusual finds have their own journal and prices. You choose which to keep.
+
+Press **U** and spend 5 gold on a bag. Its second rank costs 14 gold, doubles capacity to ten and unlocks the first broom for 20 gold. Hold the left mouse button to sweep. Each stroke takes individual objects. Every piece has its own saved position in the cleanup record.
+
+![A brass-bound broom beside the abandoned pews](Guides/Broom.jpg)
+
+## Controls
+
+| Input | Action |
 | --- | --- |
-| Hold E or Space | Clear debris |
-| Q | Sell the trash and scrap in your sack |
-| U | Upgrade tools, capacity and sorting |
-| J | Open the illustrated Finds journal |
-| P | Inspect the temple plan |
-| M | Toggle sound |
-| Esc | Open the menu or close a panel |
+| Mouse, WASD, Shift | Look around, walk and run |
+| E | Take one piece or hand over a load by the drone |
+| Q | Hand over all carried trash and scrap at the drone |
+| Left click, right click | Take a piece or sweep with a broom, equip or stow the broom |
+| U or Tab, then 1–4 | Open upgrades, buy a rank |
+| X | Call the drone after Warden II |
+| F, M, H | Toggle flashlight, sound and HUD |
+| P, J, N | Plan, finds journal and field notes |
+| Esc | Pause or return |
 
-Clearing the last piece of a hiding place adds its find to the journal. Each item can be sold once per save. Selling the full collection earns 2,500 gold. Sold finds keep their journal pages.
+Explore freely. Cleanup advances through 16 areas, from the nave through galleries, chambers, the fenced courtyard and cemetery. The compass leads to work in the active area. Clear the Sanctuary and deliver the last load to finish. The journal remains available at the end.
+
+[Upgrade tree and playstyles](Guides/Upgrades.md) · [Temple plan](Guides/Temple-Plan.png) · [Finds catalogue](Guides/The-25-Finds.png) · [Find locations with spoilers](Guides/Find-Locations-Spoilers.png)
+
+Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v3.json`. The game imports earlier Godot v1 and v2 campaigns. The separate browser edition keeps its own local progress.
+
+## Editing
+
+Open **project.godot** with Godot 4.8 and allow the first import to finish, then press F5. Open **Blender/Temple.blend**, **Blender/Warden/Warden.blend** or **Blender/Items/Items.blend** in Blender 4.3 for the models. The GLBs in **assets** are ready for the engine. [Build and test notes](Guides/Development.md) cover the original generators, Windows export and the game checks.
+
+The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.1.0-web/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.

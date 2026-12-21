@@ -1,0 +1,141 @@
+extends SceneTree
+## Continuous first-person walk from spawn through the entire map, with all
+## piles still intact. Walk to each pile using real W input and the game's own
+## CharacterBody3D controller. The test never writes a player position or velocity.
+
+const Temple = preload("res://scripts/temple.gd")
+const Scene = preload("res://temple.tscn")
+const ACCELERATION := 12
+var game: Temple
+var walking := false
+var distance := 0.0
+var frames := 0
+var contacts := 0
+var waypoints := 0
+var stationary := 0
+var entered := {}
+var visits := 0
+var error := ""
+var prev := Vector2.ZERO
+var last_zone := -1
+var transitions: Array[String] = []
+
+
+func _initialize() -> void:
+	# Accelerate the test clock. Preserve the original 1/60 simulation step.
+	Engine.physics_ticks_per_second = 60 * ACCELERATION
+	Engine.time_scale = float(ACCELERATION)
+	Engine.max_physics_steps_per_frame = 32
+	run.call_deferred()
+
+
+func forward(pressed: bool) -> void:
+	if walking == pressed:
+		return
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.keycode = KEY_W
+	key.pressed = pressed
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	walking = pressed
+	if Input.is_physical_key_pressed(KEY_W) != pressed:
+		error = "W input did not register"
+
+
+func steer(direction: Vector2) -> void:
+	var yaw := atan2(-direction.x, direction.y)
+	var turn := angle_difference(game.player.rotation.y, yaw)
+	var mouse := InputEventMouseMotion.new()
+	mouse.relative = Vector2(-turn / .00225, 0)
+	game._input(mouse)
+	# Some headless display drivers do not enable mouse capture.
+	if absf(angle_difference(game.player.rotation.y, yaw)) > .001:
+		game.player.rotate_y(angle_difference(game.player.rotation.y, yaw))
+
+
+func observe() -> void:
+	frames += 1
+	var here := game.plan()
+	var ds := prev.distance_to(here)
+	distance += ds
+	if ds > .085 or absf(game.player.position.y) > .15:
+		error = "Discontinuity or fall near %s, displacement %.4f, height %.4f" % [prev,ds,game.player.position.y]
+	if not game.player.is_on_floor():
+		error = "Lost floor contact near %s" % here
+	if game.mode != "walk":
+		error = "Player left walking mode"
+	stationary = stationary + 1 if ds < .002 and walking else 0
+	if stationary > 42:
+		error = "Capsule stuck at %s" % here
+	if game.player.is_on_wall():
+		contacts += 1
+	if game.area != last_zone:
+		last_zone = game.area
+		transitions.append(str(game.book.rooms[last_zone]["name"]))
+		entered[last_zone] = true
+	prev = here
+
+
+func walk_to(index: int) -> void:
+	var source := game._nearest_cell(game.plan())
+	var destination := game.goal_cells[index]
+	var route := game.grid.get_point_path(source, destination)
+	if route.is_empty():
+		error = "No path from %s to %s" % [source, destination]
+		return
+	for target in route:
+		var steps := 0
+		waypoints += 1
+		while game.plan().distance_to(target) > .117:
+			if steps > 45:
+				error = "Failed to follow waypoint %s from %s" % [target, game.plan()]
+				return
+			steer(target - game.plan())
+			forward(true)
+			await physics_frame
+			observe()
+			steps += 1
+			if not error.is_empty():
+				return
+	forward(false)
+	for n in range(9):
+		await physics_frame
+		observe()
+	if game.plan().distance_to(game.points[index]) > .64 or game.area != floori(index / 6.0):
+		error = "Missed pile %d, position %s, area %d" % [index, game.plan(), game.area]
+		return
+	visits += 1
+
+
+func run() -> void:
+	game = Scene.instantiate() as Temple
+	game.save_path = "user://explore-%d.json" % Time.get_ticks_usec()
+	root.add_child(game)
+	if game.mode == "front":
+		game.hud._action("walk")
+	# The capsule starts three centimetres above the stone.
+	for settle_frame in range(14):
+		await physics_frame
+	prev = game.plan()
+	if prev.distance_to(Vector2(0, 2)) > .01:
+		error = "Unexpected spawn %s" % prev
+	observe()
+	print("START | ", prev, " | capsule ", game.player.get_node("Body").shape.radius, " m radius | delta ", game.get_physics_process_delta_time())
+	for i in range(game.points.size()):
+		if not error.is_empty():
+			break
+		await walk_to(i)
+		if not error.is_empty():
+			push_error("Pile %d (%s) | %s" % [i, game.book.rooms[floori(i/6.0)]["name"], error])
+			break
+		if i % 6 == 5:
+			print("VISITED | %s | 6 piles | %.2f m from spawn along route" % [game.book.rooms[game.area]["name"], distance])
+	forward(false)
+	var valid := error.is_empty() and visits == 96 and entered.size() == 16 and game.book.total_left() == 1632
+	print("ITINERARY | ", " > ".join(transitions))
+	print("%s | %d rooms | %d piles | %.2f m | %d physics frames | %d wall contacts | %d waypoints | %s" %
+		["PASS" if valid else "FAIL",entered.size(), visits, distance, frames, contacts, waypoints, error])
+	game.queue_free()
+	await process_frame
+	quit(0 if valid else 1)

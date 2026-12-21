@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Reconsecration · The First Vigil</title>
+<!-- %%LICENSE%% -->
+<style>
+@font-face{font-family:Vigil;src:url('%%FONT%%') format('truetype');font-display:swap}
+%%THEME%%
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+  <path id="petal" d="M0 -21Q-9 -12 0 -4Q9 -12 0 -21Z"/>
+  <symbol id="rose" viewBox="-27 -27 54 54">
+    <circle r="23"/><circle r="19"/><circle r="4.5"/>
+    <use href="#petal"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/>
+    <use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/>
+    <path d="M0 -27V-12M-27 0H-12M0 27V12M27 0H12M-18 18L-8 8M-18 -18L-8 -8M18 18L8 8M18 -18L8 -8"/>
+  </symbol>
+  <symbol id="coin" viewBox="0 0 28 28">
+    <circle cx="14" cy="14" r="12.3"/><circle cx="14" cy="14" r="9.9" stroke-width=".8"/>
+    <path d="M14 5.8L16.3 12L21 14L16.3 16.2L14 22.2L11.7 16.2L7 14L11.7 12Z" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="satchel" viewBox="0 0 32 32">
+    <path d="M12 10L9 4Q12 5 14 3L19 4L23 3L20 10M12 11C7 14 3 21 5 26Q7 30 16 29Q29 30 27 22Q26 15 20 11ZM10 9L22 9M20 11Q25 10 25 13Q25 16 23 18M13 11L11 16M17 11L19 16M8 21Q7 25 10 26"/>
+  </symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M1 12Q12 -3 23 12Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.9"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3ZM17 9L23 15M23 9L17 15"/></symbol>
+  <symbol id="journalicon" viewBox="0 0 24 24">
+    <path d="M4 3A2 2 0 0 1 6 1.8H20V19H6Q3 19 4 22V3ZM4 21Q4 22 6 22H20M7 2V19"/>
+    <path d="M13.6 5L14.8 8.8L17.9 10L14.8 11.2L13.6 15L12.4 11.2L9.3 10L12.4 8.8Z" stroke-width="1"/>
+  </symbol>
+  <symbol id="mapicon" viewBox="0 0 24 24">
+    <path d="M2 5L8 2L16 5L22 2V19L16 22L8 19L2 22ZM8 2V19M16 5V22"/>
+  </symbol>
+  <symbol id="menuicon" viewBox="0 0 24 24"><path d="M2 6H22M2 12H17M2 18H22"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="M8 3L17 12L8 21"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24"><path d="M4 4L20 20M20 4L4 20"/></symbol>
+  <symbol id="broom" viewBox="0 0 32 32">
+    <path d="M17 14L27 3Q29 1 30 4L19 16M14 12L21 19L18 22L11 15ZM11 15Q7 20 2 20Q7 29 16 30L18 22M12 20L7 24M15 22L12 27"/>
+  </symbol>
+  <symbol id="tools" viewBox="0 0 32 32">
+    <path d="M6 5L10 9L9 12L6 13L2 9Q1 18 10 17L23 30L27 26L14 13Q16 5 6 5ZM17 14L22 9L23 5L28 2L30 4L27 10L24 11L19 16M11 19L3 27L6 30L14 22"/>
+  </symbol>
+  <symbol id="sort" viewBox="0 0 32 32">
+    <path d="M2 6H30L18 19V26L13 29V19ZM8 10H24M11 14H20"/>
+  </symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15V17"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="M3 12L9.5 18.5L21 5"/></symbol>
+</defs>
+</svg>
+<main id="temple">
+  <div id="wash"></div>
+  <section id="scene" aria-label="Temple and grounds">
+    <img id="room" alt="">
+    <img id="loose" alt="" draggable="false">
+    <div id="piles"></div>
+    <div id="curios" aria-hidden="true"></div>
+    <div id="gleam"></div>
+  </section>
+  <canvas id="dust" aria-hidden="true"></canvas>
+  <div class="hud shade"></div>
+  <header class="hud">
+    <div id="identity">
+      <svg><use href="#rose"/></svg>
+      <div><h1>Reconsecration</h1><span class="caps">Act I &nbsp;·&nbsp; The First Vigil</span></div>
+    </div>
+    <nav aria-label="Temple and grounds">
+      <button id="previous" class="small" aria-label="Previous area" title="Previous area (←)"><svg><use href="#chevron"/></svg></button>
+      <div id="heading">
+        <div id="number" class="caps"></div>
+        <h2 id="place"></h2>
+        <div class="progress"><i id="progress"></i></div>
+        <div id="cleared" class="caps"></div>
+      </div>
+      <button id="next" class="small" aria-label="Next area" title="Next area (→)"><svg><use href="#chevron"/></svg></button>
+    </nav>
+    <div id="options">
+      <div id="purse"><svg><use href="#coin"/></svg><b id="coins">0</b><span class="caps">Gold</span></div>
+      <button class="small" id="finds" title="Finds (J)" aria-label="Finds" aria-keyshortcuts="J"><svg><use href="#journalicon"/></svg><span class="caps">Finds</span></button>
+      <button class="small" id="plan" title="Floor plan (P)" aria-label="View floor plan"><svg><use href="#mapicon"/></svg></button>
+      <button class="small" id="volume" title="Sound (M)" aria-label="Sound" aria-pressed="true"><svg><use href="#sound"/></svg></button>
+      <button class="small" id="hide" title="Hide controls (H)" aria-label="Hide controls"><svg><use href="#eye"/></svg></button>
+      <button class="small" id="menu" title="Menu (Esc)" aria-label="Menu"><svg><use href="#menuicon"/></svg></button>
+    </div>
+  </header>
+  <div id="note" class="hud"></div>
+  <footer class="hud">
+    <div id="bag">
+      <svg class="bag-icon"><use href="#satchel"/></svg>
+      <div class="inventory">
+        <div id="capacity"><span class="caps" id="bag-name">Sack</span><span id="count"></span></div>
+        <div class="progress"><i id="amount"></i></div>
+        <span id="contents"></span>
+      </div>
+      <button id="sell" class="outlined" title="Sell everything in the sack (Q)">
+        <span class="caps">Sell<kbd aria-hidden="true">Q</kbd></span><span class="quote"><svg><use href="#coin"/></svg><span id="sale"></span></span>
+      </button>
+    </div>
+    <div class="primary">
+      <button id="clean">
+        <svg><use href="#broom"/></svg>
+        <span id="action"></span>
+      </button>
+      <div id="hint" class="caps"></div>
+    </div>
+    <button id="shop" title="Upgrades (U)">
+      <svg class="tool-icon"><use href="#tools"/></svg>
+      <span><span class="shop-name">Upgrades<kbd aria-hidden="true">U</kbd></span><span id="shop-hint" class="caps"></span></span>
+      <svg class="arrow"><use href="#chevron"/></svg>
+    </button>
+  </footer>
+  <button id="discovery" class="hud" hidden aria-live="polite" aria-atomic="true">
+    <img id="discovery-art" alt="">
+    <span><span class="caps" id="discovery-value"></span><strong id="discovery-name"></strong>
+    <span class="open-journal">Open Finds <kbd>J</kbd></span></span>
+    <svg><use href="#chevron"/></svg>
+  </button>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <button class="small" id="show" title="Show controls (H)" aria-label="Show controls" hidden><svg><use href="#eye"/></svg></button>
+</main>
+<dialog id="panel" aria-labelledby="dialog-title">
+  <div class="frame">
+    <button class="small" id="dismiss" aria-label="Close dialog"><svg><use href="#cross"/></svg></button>
+    <div class="filigree"><svg><use href="#rose"/></svg></div>
+    <div class="caps" id="chapter">Act I · The First Vigil</div>
+    <h2 id="dialog-title"></h2>
+    <div id="page"></div>
+    <section id="journal" aria-label="Finds journal" hidden>
+      <div class="journal-bar">
+        <div><span id="journal-count"></span><span class="caps" id="journal-takings"></span></div>
+        <button id="sell-finds" class="outlined" aria-label="Sell all recovered finds"></button>
+      </div>
+      <div class="journal-spread">
+        <div class="journal-index">
+          <div id="find-grid" role="group" aria-label="Finds by discovery location"></div>
+          <span class="journal-help">Sold finds stay in the journal.</span>
+        </div>
+        <article id="entry" aria-live="polite">
+          <div class="entry-plate">
+            <span id="entry-number" class="caps"></span>
+            <svg id="entry-symbol"><use href="#lock"/></svg>
+            <img id="entry-art" alt="" draggable="false">
+          </div>
+          <div id="entry-location" class="caps"></div>
+          <h3 id="entry-name"></h3>
+          <p id="entry-note"></p>
+          <button id="sell-find" class="outlined"></button>
+          <span id="entry-status" class="caps"></span>
+        </article>
+      </div>
+      <div id="journal-message" role="status"></div>
+    </section>
+    <section id="atlas" aria-label="Temple and grounds plan" hidden>
+      <div class="plan-toolbar">
+        <span class="caps" id="plan-location"></span>
+        <div class="zoom-controls">
+          <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+          <output id="zoom-value" aria-live="polite">100%</output>
+          <button id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+          <button id="zoom-fit" class="caps" aria-label="Fit full plan" title="Fit plan to window (0)">Fit</button>
+          <button id="zoom-width" class="caps" aria-label="Fit width" title="Fit width (W)">Width</button>
+          <button id="zoom-actual" class="caps" aria-label="Actual size" title="Actual size (1)">1:1</button>
+        </div>
+      </div>
+      <div tabindex="0" id="plan-window" role="region" aria-label="Temple and grounds. Use plus and minus to zoom, 0 to fit, W for width or 1 for actual size. Scroll or drag to explore.">
+        <div id="plan-sheet">
+          <img id="plan-print" alt="Plan of the temple and grounds showing the nave, both wings, fenced courtyard and graveyard" draggable="false">
+          <span hidden id="plan-missing">The floor plan is still being drawn.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</dialog>
+<dialog id="sale-review" aria-labelledby="sale-title" aria-describedby="sale-info">
+  <div class="frame">
+    <div class="caps">Finds journal</div>
+    <h2 id="sale-title"></h2>
+    <p id="sale-info">The sale is permanent. Every page stays in the journal.</p>
+    <div class="sale-options">
+      <button class="outlined" id="cancel-sale" autofocus>Keep finds</button>
+      <button class="outlined" id="accept-sale">Confirm sale</button>
+    </div>
+  </div>
+</dialog>
+<script>
+const CONFIG=%%CONFIG%%;
+const SOUNDS=%%SOUND%%;
+%%ENGINE%%
+%%UI%%
+</script>
+</body>
+</html>

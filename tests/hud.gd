@@ -1,0 +1,197 @@
+extends SceneTree
+## Run from the imported Godot project with godot --headless --script res://tests/hud.gd.
+## The test uses the real ledger and prevents writes to player saves.
+
+class TestLedger:
+	extends "res://scripts/ledger.gd"
+
+	func save_game() -> bool:
+		return true
+
+var hud
+var book := TestLedger.new()
+var mode := "walk"
+var area := 0
+var pickup := 0
+var guide_distance := 4.2
+var guide_angle := 1.1
+var guide_warden := false
+var broom_equipped := false
+var drone := Vector2(0, 7.5)
+var target := -1
+var note_time := 4.0
+var toast := "The last pile"
+var selected := 0
+var muted := false
+var hidden_ui := false
+var sales := ""
+var player := CharacterBody3D.new()
+var eyes := Camera3D.new()
+
+
+func _initialize() -> void:
+	hud = preload("res://scripts/hud.gd").new()
+	hud.size = Vector2(1440,810)
+	hud.game = self
+	root.add_child(hud)
+	root.add_child(player)
+	player.position = Vector3(0,0,-2)
+	player.add_child(eyes)
+	eyes.position.y = 1.61
+	_run()
+
+
+func plan() -> Vector2:
+	return Vector2(player.position.x,-player.position.z)
+
+
+func warden_plan() -> Vector2:
+	return drone
+
+
+func near_warden() -> bool:
+	return plan().distance_to(warden_plan()) <= book.warden_radius()
+
+
+func buy(index: int) -> void:
+	var success := book.upgrade(index)
+	assert(success)
+	broom_equipped = book.levels[0] > 0
+
+
+func back() -> void:
+	mode = "walk"
+
+
+func trade(all: bool) -> void:
+	assert(all)
+	var gain := book.sell_finds()
+	assert(gain == 2500)
+
+
+func prompt() -> String:
+	if book.price() > 0:
+		return "Q   Hand over" if near_warden() else "Follow the arrow to Warden"
+	return "Continue in The Archive"
+
+
+func _show_page(key: String) -> void:
+	mode = key
+	hud.queue_redraw()
+	await process_frame
+	await process_frame
+	assert(hud.page == mode)
+
+
+func _click(action: String, index: int = -1) -> void:
+	for hit in hud.hits:
+		if hit.action == action and (index == -1 or hit.index == index):
+			var event := InputEventMouseButton.new()
+			event.button_index = MOUSE_BUTTON_LEFT
+			event.pressed = true
+			event.position = hit.box.get_center()
+			hud._input(event)
+			await _show_page(mode)
+			return
+	assert(false, "Missing control " + action)
+
+
+func _shop_choices() -> Array[int]:
+	var options: Array[int] = []
+	for hit in hud.hits:
+		if hit.action == "buy":
+			options.append(hit.index)
+	return options
+
+
+func _practice() -> void:
+	assert(book.capacity() == 1)
+	var picked := book.clean(0,0)
+	assert(picked == 1)
+	guide_warden = true
+	target = 0
+	guide_distance = plan().distance_to(drone)
+	await physics_frame
+	await physics_frame
+	await _show_page("walk")
+	assert(not near_warden() and hud.beacon_visible)
+	assert(hud._cargo_hint(false).contains("Warden"))
+	assert(not hud._cargo_hint(false).contains("Q"))
+	await _show_page("map")
+	var sheet := Rect2(Vector2.ZERO, hud.MAP_SIZE* hud.zoom)
+	var north: Vector2 = hud._map_point(sheet,drone)-hud._map_point(sheet,plan())
+	assert(is_equal_approx(north.y,-guide_distance*30.0*hud.zoom))
+	drone = plan()+Vector2(.25,0)
+	await _show_page("map")
+	await _show_page("walk")
+	assert(near_warden() and hud._cargo_hint(true).contains("Q"))
+	var receipt := book.sell()
+	assert(receipt == 1)
+	target = -1
+	guide_warden = false
+	book.gold = 10000
+	await _show_page("tools")
+	assert(_shop_choices() == [1])
+	await _click("buy",1)
+	assert(book.capacity() == 5 and _shop_choices() == [1])
+	await _click("buy",1)
+	assert(book.capacity() == 10 and _shop_choices() == [0,1])
+	await _click("buy",0)
+	assert(_shop_choices() == [0,1,2])
+	await _click("buy",0)
+	assert(_shop_choices() == [0,1,2,3])
+	await _click("buy",2)
+	await _click("buy",3)
+	await _click("buy",3)
+	await _show_page("walk")
+	broom_equipped = false
+	await _show_page("walk")
+	await _show_page("tools")
+	for i in book.tools.size():
+		while book.cost(i) >= 0:
+			await _click("buy",i)
+	assert(_shop_choices().is_empty())
+	assert(book.total_earned() == 10000)
+	book.reset()
+	broom_equipped = false
+
+
+func _run() -> void:
+	await process_frame
+	assert(hud.serif != ThemeDB.fallback_font)
+	await _show_page("front")
+	await _practice()
+	for i in book.rooms.size():
+		area = i
+		pickup = i
+		await _show_page("walk")
+	for screen in ["pause","map","tools","notes","help","end","restart","finds"]:
+		await _show_page(screen)
+		assert(not hud.hits.is_empty())
+	await _show_page("map")
+	for action in ["larger","smaller","width","fit","actual","back"]:
+		await _click(action)
+	assert(mode == "walk")
+	book.left.fill(0)
+	book.gold = 260
+	book.completed = true
+	for i in book.finds.size():
+		selected = i
+		await _show_page("finds")
+	await _click("review")
+	await _click("cancel")
+	assert(book.gold == 260)
+	await _click("review")
+	await _click("confirm")
+	assert(book.gold == 2760)
+	await _show_page("end")
+	await _show_page("tools")
+	await _show_page("pause")
+	await _show_page("notes")
+	await _click("note")
+	await _click("note")
+	assert(hud.images.size() == 30)
+	for path in hud.images:
+		assert(hud.images[path] != null, "Missing art " + path)
+	print("HUD checks passed for Warden, bag and broom progression, all upgrade tiers, 16 areas, 25 finds, bulk sales, map and field notes.")
+	quit()

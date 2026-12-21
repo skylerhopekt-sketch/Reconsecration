@@ -1,0 +1,82 @@
+[
+  {
+    "node": "Bottle",
+    "name": "Old bottle",
+    "kind": "trash"
+  },
+  {
+    "node": "PaperCup",
+    "name": "Paper cup",
+    "kind": "trash"
+  },
+  {
+    "node": "FoodCarton",
+    "name": "Takeout box",
+    "kind": "trash"
+  },
+  {
+    "node": "OldBook",
+    "name": "Waterlogged book",
+    "kind": "trash"
+  },
+  {
+    "node": "Rag",
+    "name": "Oily rag",
+    "kind": "trash"
+  },
+  {
+    "node": "TrashBag",
+    "name": "Rubbish sack",
+    "kind": "trash"
+  },
+  {
+    "node": "Newspaper",
+    "name": "Old newspapers",
+    "kind": "trash"
+  },
+  {
+    "node": "Carton",
+    "name": "Milk carton",
+    "kind": "trash"
+  },
+  {
+    "node": "SodaCan",
+    "name": "Drink can",
+    "kind": "scrap"
+  },
+  {
+    "node": "TinCan",
+    "name": "Food tin",
+    "kind": "scrap"
+  },
+  {
+    "node": "Pipe",
+    "name": "Rusted pipe",
+    "kind": "scrap"
+  },
+  {
+    "node": "Pan",
+    "name": "Dented pan",
+    "kind": "scrap"
+  },
+  {
+    "node": "CopperCoil",
+    "name": "Copper wire",
+    "kind": "scrap"
+  },
+  {
+    "node": "Gear",
+    "name": "Rusted gear",
+    "kind": "scrap"
+  },
+  {
+    "node": "Wrench",
+    "name": "Old wrench",
+    "kind": "scrap"
+  },
+  {
+    "node": "Handwheel",
+    "name": "Valve wheel",
+    "kind": "scrap"
+  }
+]

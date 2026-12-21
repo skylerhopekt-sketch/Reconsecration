@@ -1,0 +1,177 @@
+[
+  {
+    "id": "portrait",
+    "name": "Haunted Painting",
+    "pile": 0,
+    "gold": 45,
+    "note": "The painter signed it in 1886. Under a waning moon, the temple stands in ruins exactly as you found it."
+  },
+  {
+    "id": "dice",
+    "name": "Loaded Dice",
+    "pile": 4,
+    "gold": 15,
+    "note": "Lead plugs weight the ivory. Someone kept score in pencil on the back of a pew."
+  },
+  {
+    "id": "lantern",
+    "name": "Red Vigil Lantern",
+    "pile": 8,
+    "gold": 35,
+    "note": "A shutter cuts the light to a narrow slit. Red glass matches the grit in the gallery carpet."
+  },
+  {
+    "id": "ballot",
+    "name": "Blackball Box",
+    "pile": 13,
+    "gold": 55,
+    "note": "Thirteen names run down the lid. Every white marble bears the same shallow bite mark."
+  },
+  {
+    "id": "gavel",
+    "name": "Split Gavel",
+    "pile": 17,
+    "gold": 30,
+    "note": "A brass band holds the head together. Its broken face fits a dent in the locked alms chest."
+  },
+  {
+    "id": "ledger",
+    "name": "The Second Register",
+    "pile": 19,
+    "gold": 80,
+    "note": "Each entry pairs a burial date with a price. The ink on the last page has soaked through the leather."
+  },
+  {
+    "id": "seal",
+    "name": "Counterfeit Seal",
+    "pile": 22,
+    "gold": 65,
+    "note": "A reversed lily gives the forgery away. Its impression appears on thirteen permits to open graves."
+  },
+  {
+    "id": "mask",
+    "name": "Mask of the Host",
+    "pile": 27,
+    "gold": 90,
+    "note": "Fine gold leaf flakes from the horns. A tailor sewed the caretaker’s initials into the ribbon."
+  },
+  {
+    "id": "braid",
+    "name": "Mourning Braid",
+    "pile": 30,
+    "gold": 35,
+    "note": "The silk ties enclose a lock of hair. A laundry slip gives the owner’s age as eighty-six."
+  },
+  {
+    "id": "lye",
+    "name": "Undertaker’s Bottle",
+    "pile": 34,
+    "gold": 50,
+    "note": "A skull marks the bottle. The chemist’s label has slipped, exposing a second price in the register’s hand."
+  },
+  {
+    "id": "mirror",
+    "name": "Haunted Miniature",
+    "pile": 39,
+    "gold": 105,
+    "note": "The woman in mourning turns toward the painter. In the silver backing, her painted reflection faces the door."
+  },
+  {
+    "id": "camera",
+    "name": "Grave Plate Camera",
+    "pile": 43,
+    "gold": 125,
+    "note": "One glass plate survives. It shows six men lifting a coffin through the iron gate at dawn."
+  },
+  {
+    "id": "watch",
+    "name": "The Thirteenth Hour",
+    "pile": 46,
+    "gold": 95,
+    "note": "Both hinges are packed with soil. The watch stopped at three, the hour the gatekeeper went missing."
+  },
+  {
+    "id": "musicbox",
+    "name": "Widow’s Music Box",
+    "pile": 48,
+    "gold": 115,
+    "note": "A file has taken every fourth pin from the cylinder. The missing notes spell out a name in the hymnal."
+  },
+  {
+    "id": "whistle",
+    "name": "Bone Whistle",
+    "pile": 52,
+    "gold": 65,
+    "note": "A strip of red silk binds the bone. Tooth marks cluster around both ends."
+  },
+  {
+    "id": "clapper",
+    "name": "Silenced Clapper",
+    "pile": 56,
+    "gold": 85,
+    "note": "Someone cut it free and wound the neck in hemp. The rope is still greasy with bell oil."
+  },
+  {
+    "id": "chalice",
+    "name": "Waxbound Chalice",
+    "pile": 64,
+    "gold": 160,
+    "note": "A guttered wick lies across the rim. Beneath the wax, someone has scratched out the donor’s name."
+  },
+  {
+    "id": "key",
+    "name": "Grave Robber’s Key",
+    "pile": 66,
+    "gold": 75,
+    "note": "The brass tag reads XVIII. Fresh file marks shine along the teeth of the duplicate."
+  },
+  {
+    "id": "trap",
+    "name": "Gatekeeper’s Trap",
+    "pile": 70,
+    "gold": 45,
+    "note": "Black wool catches in the teeth. The last link of the chain has been twisted open."
+  },
+  {
+    "id": "wreath",
+    "name": "Thorn Wreath",
+    "pile": 74,
+    "gold": 85,
+    "note": "The roses have dried to the colour of old wine. Copper wire holds their stems in a tight circle."
+  },
+  {
+    "id": "coffin",
+    "name": "Votive Coffin",
+    "pile": 80,
+    "gold": 135,
+    "note": "A tiny coffin lined in velvet. Thirteen pinholes pierce a paper effigy beneath the lid."
+  },
+  {
+    "id": "urn",
+    "name": "The Chained Urn",
+    "pile": 85,
+    "gold": 170,
+    "note": "A fine chain binds the lid. Something heavy rolls inside when you tilt the porcelain."
+  },
+  {
+    "id": "ring",
+    "name": "Bloodstone Signet",
+    "pile": 88,
+    "gold": 200,
+    "note": "A red stone sits above a lily carved backwards. Dried sealing wax still fills the petals."
+  },
+  {
+    "id": "dagger",
+    "name": "Ceremonial Dagger",
+    "pile": 92,
+    "gold": 240,
+    "note": "Thirteen cuts score the guard. A curl of gilt canvas clings to the blade, the same gold as the haunted frame."
+  },
+  {
+    "id": "idol",
+    "name": "Idol of the Ram",
+    "pile": 95,
+    "gold": 300,
+    "note": "The gilt horns unscrew. Inside one is the caretaker’s receipt for thirteen coffins, paid in full."
+  }
+]

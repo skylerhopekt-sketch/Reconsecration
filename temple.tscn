@@ -1,0 +1,56 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/temple.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://assets/temple.glb" id="2_arch"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="3_ui"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_player"]
+radius = 0.31
+height = 1.78
+
+[node name="Reconsecration" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Architecture" parent="." instance=ExtResource("2_arch")]
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.03, -2)
+floor_snap_length = 0.12
+
+[node name="Body" type="CollisionShape3D" parent="Player"]
+position = Vector3(0, 0.89, 0)
+shape = SubResource("Capsule_player")
+
+[node name="Eyes" type="Camera3D" parent="Player"]
+position = Vector3(0, 1.61, 0)
+current = true
+near = 0.055
+far = 85.0
+fov = 73.0
+
+[node name="Lamp" type="SpotLight3D" parent="Player/Eyes"]
+position = Vector3(0.15, -0.14, 0)
+light_color = Color(1, 0.893, 0.708, 1)
+light_energy = 4.6
+spot_range = 12.0
+spot_attenuation = 1.7
+spot_angle = 36.0
+spot_angle_attenuation = 2.3
+shadow_enabled = true
+shadow_bias = 0.055
+shadow_normal_bias = 0.8
+
+[node name="Ambience" type="AudioStreamPlayer" parent="."]
+stream_paused = false
+volume_db = -2.0
+
+[node name="Canvas" type="CanvasLayer" parent="."]
+[node name="HUD" type="Control" parent="Canvas"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_ui")

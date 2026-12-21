@@ -1,0 +1,306 @@
+extends SceneTree
+## Run from game/ with godot --headless --script res://tests/economy.gd
+## This test uses an isolated save and never touches the player's progress.
+
+const Ledger := preload("res://scripts/ledger.gd")
+var failures: int = 0
+
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("Economy check failed — %s" % label)
+
+
+func _initialize() -> void:
+	var path: String = "user://ledger-test-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
+	run_checks(path)
+	check_upgrades(path, false)
+	check_upgrades(path, true)
+	check_v2(path + ".new", path + ".previous", path + ".old")
+	for stage in [3, 4, 5]:
+		check_migration(path + ".new", path + ".old", int(stage))
+	for suffix in ["", ".tmp", ".new", ".new.tmp", ".old", ".previous"]:
+		var target: String = path + str(suffix)
+		if FileAccess.file_exists(target):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
+	if failures == 0:
+		print("Economy checks passed.")
+	quit(0 if failures == 0 else 1)
+
+
+func run_checks(path: String) -> void:
+	var game: Ledger = Ledger.new(path)
+	check(not game.load_game(), "fresh save")
+	check(game.rooms.size() == 16 and game.tools.size() == 4, "configuration")
+	check(game.left.size() == 96 and game.total_left() == 1632, "initial stock")
+	check(game.remaining(0) == 36 and game.remaining(15) == 126, "per-room stock")
+	check(game.rooms[6]["id"] == "passage" and game.remaining(6) == 96, "East Passage stock")
+	for area in range(11, 15):
+		var expected_id: String = str(["court", "graves", "westgraves", "eastgraves"][area - 11])
+		check(game.rooms[area]["id"] == expected_id, "outdoor area order")
+		check(game.remaining(area) == (area + 10) * 6, "outdoor cleanup stock")
+	check(game.capacity() == 1 and game.power() == 1 and game.bonus() == 0, "starting equipment")
+	check(game.reach() == 2.5 and game.warden_radius() == 2.5, "starting range")
+	check(game.masks.size() == 96 and game.masks.count(0) == 96, "all pieces present")
+	check(game.clean(-1) == 0 and game.clean(6) == 0 and game.clean(96) == 0, "access bounds")
+	check(game.clean(0, -2) == 0 and game.clean(0, 6) == 0, "slot bounds")
+	check(game.sell() == 0 and not game.upgrade(0) and not game.upgrade(-1), "empty wallet")
+	check(game.locked(0) and game.locked(2) and game.locked(3), "initial prerequisites")
+	check(not game.locked(1) and game.cost(1) == 5 and game.cost(0) == 20, "early prices")
+	check(game.clean(1, 5) == 1 and game.masks[1] == 32, "select the exact scrap piece")
+	check(game.gold == 0 and game.price() == 3 and game.scrap == 1, "pickup holds one unpaid piece")
+	check(game.clean(0) == 0 and game.clean(1) == 0, "one combined hand slot")
+	check(game.sell() == 3 and game.clean(1, 5) == 0, "sold piece never respawns")
+	check(game.clean(1, 1) == 1 and game.masks[1] == 34 and game.sell() == 3, "second handover")
+	check(game.load_game() and game.masks[1] == 34 and game.left[1] == 4, "arbitrary selection restored")
+	check(game.upgrade(1) and game.capacity() == 5 and game.gold == 1, "first bag")
+	check(game.cost(1) == 14 and game.locked(0), "second bag unlocks broom")
+	check(game.clean(1) == 1 and game.masks[1] == 35, "implicit pickup uses lowest untouched slot")
+	for _unit in range(3):
+		check(game.clean(1) == 1, "scrap pickup")
+	check(game.masks[1] == 63 and game.clean(1) == 0, "empty pile")
+	check(game.clean(0, 5) == 1 and game.clean(0, 2) == 0, "five mixed items fill the bag")
+	check(game.price() == 13 and game.sell() == 13, "mixed appraisal")
+	check(game.upgrade(1) and game.capacity() == 10 and not game.locked(0), "broom prerequisite")
+	for _unit in range(6):
+		check(game.clean(4) == 1, "one scrap per hand action")
+	for _unit in range(4):
+		check(game.clean(0) == 1, "one trash per hand action")
+	check(game.clean(0) == 0 and game.left[0] == 1, "ten-slot limit")
+	check(game.sell() == 22 and game.upgrade(0) and game.gold == 2, "buy first broom")
+	check(game.reach() == 3.2 and game.power() == 1, "first broom extends reach")
+	check(not game.locked(2) and game.locked(3), "unlock sorting before Warden")
+	for pile in [0, 2, 3, 5]:
+		while game.left[pile] > 0:
+			if game.scrap + game.trash == game.capacity():
+				game.sell()
+			if game.clean(int(pile)) != 1:
+				check(false, "first broom route stalled")
+				return
+	check(game.unlocked == 1 and game.sell() == 9 and game.gold == 21, "room transition")
+	check(game.clean(7) == 1 and game.clean(7) == 1 and game.sell() == 6, "second area")
+	check(game.upgrade(2) and game.gold == 2, "sorting purchase")
+	check(game.clean(7, 8) == 1 and game.clean(6, 5) == 1 and game.price() == 6, "bonus on both items")
+	check(game.save_ok, "autosave")
+	var resumed: Ledger = Ledger.new(path)
+	check(resumed.load_game(), "resume")
+	check(resumed.levels == game.levels and resumed.left == game.left, "stock and upgrades persist")
+	check(resumed.gold == 2 and resumed.price() == 6 and resumed.unlocked == 1, "inventory persists")
+	check(resumed.masks == game.masks and resumed.clean(7, 8) == 0, "duplicate slot refused on reload")
+
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(raw) != TYPE_DICTIONARY:
+		check(false, "valid save file")
+		return
+	var state: Dictionary = raw
+	for problem in range(12):
+		var bad: Dictionary = state.duplicate(true)
+		match problem:
+			0: bad["left"][12] = 0
+			1: bad["gold"] = -1
+			2: bad["levels"][0] = 0.5
+			3: bad["left"] = []
+			4: bad["trash"] = 9999
+			5: bad["gold"] = 9999
+			6: bad["masks"][7] = 0
+			7: bad["masks"][7] = 515
+			8: bad["masks"][7] = 2.5
+			9: bad["masks"] = []
+			10: bad["masks"] = false
+			11: bad["levels"] = [0, 2, 1, 0]
+		var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+		if file == null:
+			check(false, "test save is writable")
+			return
+		file.store_string(JSON.stringify(bad))
+		file.close()
+		check(not resumed.load_game(), "reject invalid snapshot %d" % problem)
+		check(resumed.left == game.left and resumed.gold == game.gold, "failed load is atomic")
+	check(resumed.save_game(), "replace bad snapshot")
+	var earlier: Dictionary = state.duplicate(true)
+	earlier.erase("masks")
+	check(write_fixture(path, earlier) and resumed.load_game(), "old counts-only save")
+	check(resumed.masks[7] == 7 and resumed.masks[6] == 1, "legacy counts become a cleared prefix")
+
+	# Finish with one partial bag, then sell the last load.
+	for pile in range(6, 96):
+		if pile == 36:
+			check(resumed.unlocked == 6 and resumed.clean(42) == 0, "East Passage before Drawing Room")
+		if pile == 42:
+			check(resumed.unlocked == 7 and resumed.remaining(6) == 0, "East Passage cleared")
+		if pile >= 66 and pile % 6 == 0:
+			check(resumed.unlocked * 6 == pile, "outdoor route back to the Sanctuary")
+			if pile < 90:
+				check(resumed.clean(90) == 0, "Sanctuary waits for the grounds")
+		while resumed.left[pile] > 0:
+			if resumed.trash + resumed.scrap == resumed.capacity():
+				resumed.sell()
+			if resumed.clean(pile) <= 0:
+				check(false, "all piles accessible in order")
+				return
+	check(resumed.total_left() == 0 and resumed.unlocked == 15, "full route")
+	check(not resumed.completed and resumed.price() > 0, "last sale still required")
+	resumed.sell()
+	# 1088 trash, 544 scrap, 1594 sorted units, 64 gold spent.
+	check(resumed.gold == 4250 and resumed.completed, "final accounting")
+	check(game.load_game() and game.completed and game.gold == 4250, "completion persists")
+	for _i in range(6):
+		check(game.upgrade(2), "sorting tier")
+	check(game.cost(2) == -1 and not game.upgrade(2) and game.bonus() == 7, "max tier")
+	game.reset()
+	check(resumed.load_game() and resumed.total_left() == 1632, "reset saved")
+	check(resumed.gold == 0 and resumed.unlocked == 0 and not resumed.completed, "reset progress")
+	check(resumed.masks.count(0) == 96 and resumed.capacity() == 1, "reset hand and cleared slots")
+
+
+func check_upgrades(path: String, with_finds: bool) -> void:
+	# Sell at capacity and every area boundary. Buy one available rank per line,
+	# prioritizing sorting. All ranks must be affordable before the last area.
+	var game: Ledger = Ledger.new(path)
+	var purchases: int = 0
+	var trips: int = 0
+	var first_max: int = -1
+	var pieces: int = 0
+	for pile in range(game.left.size()):
+		while game.left[pile] > 0:
+			var slot: int = game.left[pile] - 1
+			if game.clean(pile, slot) != 1:
+				check(false, "upgrade route stalled")
+				return
+			pieces += 1
+			check(game.clean(pile, slot) == 0, "duplicate at every equipment rank")
+			if slot == 23:
+				check(game.masks[pile] == 8388608 and game.load_game(), "highest slot preserved")
+			var full: bool = game.trash + game.scrap == game.capacity()
+			if full or (pile % 6 == 5 and game.left[pile] == 0):
+				trips += 1
+				game.sell()
+				if with_finds:
+					game.sell_finds()
+				if game.total_left() == 0:
+					continue
+				for tool in [2, 1, 0, 3]:
+					var i: int = int(tool)
+					if game.locked(i):
+						check(not game.upgrade(i) and not game.requirement(i).is_empty(), "enforce prerequisite")
+					elif game.upgrade(i):
+						purchases += 1
+				if purchases == 31 and first_max < 0:
+					first_max = floori(pile / 6.0)
+	check(pieces == 1632 and game.completed, "single piece per target at every rank")
+	check(first_max >= 0 and first_max < 15, "all upgrades affordable before Sanctuary")
+	check(game.power() == 16 and game.capacity() == 140 and game.bonus() == 7, "maximum tiers")
+	check(game.reach() == 6.5 and game.warden_radius() == 6.5, "maximum ranges")
+	check(game.load_game() and game.levels == [9, 9, 7, 6], "all upgrades restored")
+	check(game.total_earned() == game.gold + 9254, "full upgrade receipts")
+	check(game.sale_total() == (2500 if with_finds else 0), "optional finds")
+	for i in range(4):
+		check(game.cost(i) == -1 and not game.upgrade(i), "maximum tier")
+	print("Route | finds sold %s | %d handovers | all ranks in area %d | %d gold left" % [with_finds, trips, first_max + 1, game.gold])
+
+
+func write_fixture(path: String, state: Dictionary) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		check(false, "old save fixture is writable")
+		return false
+	file.store_string(JSON.stringify(state))
+	file.close()
+	return true
+
+
+func check_migration(path: String, old_path: String, stage: int) -> void:
+	# Fixtures represent partial Drawing Room, partial Sanctuary and finished saves.
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var old_units: Array[int] = [6, 9, 12, 16, 21]
+	var old_piles: Array[int] = []
+	for room in range(5):
+		for _slot in range(6):
+			old_piles.append(0 if room < stage else old_units[room])
+	var partial: bool = stage < 5
+	if partial:
+		old_piles[stage * 6] -= 3
+		old_piles[stage * 6 + 1] -= 2
+	var coins: int = int([359, 615, 951][stage - 3])
+	var state: Dictionary = {
+		"version": 1, "gold": coins, "levels": [1, 1, 1], "left": old_piles,
+		"trash": 3 if partial else 0, "scrap": 2 if partial else 0
+	}
+	var game: Ledger = Ledger.new(path, old_path)
+	if stage == 3:
+		var invalid: Dictionary = state.duplicate(true)
+		invalid["left"][24] = 20
+		if not write_fixture(old_path, invalid):
+			return
+		check(not game.load_game() and not FileAccess.file_exists(path), "old order validated")
+	if not write_fixture(old_path, state):
+		return
+	var original: String = FileAccess.get_file_as_string(old_path)
+	if not game.load_game():
+		check(false, "migrate stage %d" % stage)
+		return
+	check(game.gold == coins and game.levels == [1, 2, 1, 0], "preserve gold, grant required bag")
+	check(game.trash == int(state["trash"]) and game.scrap == int(state["scrap"]), "preserve sack")
+	check(game.unlocked == 3 and game.remaining(3) == 84, "start in the Archive")
+	check(game.clean(42) == 0 and game.clean(90) == 0, "defer old areas")
+	for old_room in range(5):
+		var new_room: int = int([0, 1, 2, 7, 15][old_room])
+		for slot in range(6):
+			check(game.left[new_room * 6 + slot] == old_piles[old_room * 6 + slot], "remap each pile")
+	var resumed: Ledger = Ledger.new(path, old_path)
+	check(resumed.load_game() and resumed.left == game.left and resumed.save_ok, "expanded save reload")
+	if stage == 5:
+		check(resumed.total_left() == 1248 and not resumed.completed, "new work after old ending")
+		while resumed.total_left() > 0:
+			if resumed.trash + resumed.scrap == resumed.capacity():
+				resumed.sell()
+			var pile: int = resumed.unlocked * 6
+			while pile < resumed.left.size() and resumed.left[pile] == 0:
+				pile += 1
+			if resumed.clean(pile) == 0:
+				check(false, "migration route stalled")
+				return
+		resumed.sell()
+		check(resumed.completed and resumed.gold == 4279, "finish expansion without duplicate rewards")
+	resumed.reset()
+	check(game.load_game() and game.total_left() == 1632 and game.gold == 0, "reset overrides migration")
+	check(FileAccess.get_file_as_string(old_path) == original, "old save preserved byte for byte")
+
+
+func check_v2(path: String, previous_path: String, old_path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# A v2 player bought only sorting and kept a full ten-piece load.
+	var game: Ledger = Ledger.new(path, old_path, previous_path)
+	var original: Array[int] = game.left.duplicate()
+	for i in range(6):
+		original[i] = 0
+	original[6] = 0
+	original[7] = 8
+	var previous: Dictionary = {
+		"version": 2, "legacy": false, "left": original, "levels": [0, 0, 1],
+		"trash": 9, "scrap": 1, "gold": 80, "sold_find_ids": ["portrait"]
+	}
+	check(write_fixture(old_path, {}) and write_fixture(previous_path, previous), "old campaign fixtures")
+	check(game.load_game() and game.gold == 80 and game.total_earned() == 105, "v2 precedes v1")
+	check(game.levels == [1, 2, 1, 0] and game.masks[7] == 1, "retroactive prerequisites and slots")
+	check(game.sale_total() == 45 and game.sell_find(0) == 0, "old treasure receipt")
+	check(game.load_game() and game.trash == 9 and game.scrap == 1, "carried goods remain unpaid")
+	check(game.sell() == 22 and game.gold == 102, "migrated load correctly paid")
+	check(game.upgrade(0) and not game.locked(3) and game.upgrade(3), "new drone equipment")
+	check(game.load_game() and game.gold == 8 and game.total_earned() == 127, "both price lists preserved")
+	check(FileAccess.get_file_as_string(previous_path) == JSON.stringify(previous), "v2 remains untouched")
+
+	# Import an old sack too large for its new tier. Hand over the load once.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	previous["levels"] = [0, 0, 0]
+	previous["gold"] = 105
+	check(write_fixture(previous_path, previous) and game.load_game(), "import full sack")
+	check(game.capacity() == 10 and game.clean(7) == 0, "no room in grandfathered load")
+	check(game.load_game() and game.sell() == 12 and game.capacity() == 1, "return to one hand")
+	check(game.load_game() and game.gold == 117 and game.sell() == 0, "payment persists")
+	check(game.locked(0) and not game.upgrade(0) and not game.upgrade(2) and not game.upgrade(3), "prerequisites despite gold")
+	game.reset()
+	check(game.load_game() and game.total_left() == 1632 and game.gold == 0, "v3 reset takes precedence")

@@ -1,0 +1,444 @@
+extends Node3D
+## Camera-mounted field equipment. Geometry is rebuilt only when the player
+## changes a tool's rank. The broom, bag and cargo each use one draw call.
+
+const SHAFT := Vector3(.39, .076, 1.0)
+const TEXTURES := ["oak", "upholstery", "brass"]
+const TOOL_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, shadows_disabled, fog_disabled;
+uniform sampler2D oak : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D upholstery : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D brass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float bend = 0.0;
+uniform vec3 has_map;
+void vertex() {
+	if (UV2.x > 3.5) {
+		float tip = smoothstep(.067, .242, -VERTEX.y);
+		VERTEX.x += bend * tip * tip;
+		VERTEX.y += .33 * abs(bend) * tip;
+	}
+	// Keep the view model on the camera side of the nearest wall. Preserve
+	// internal depth ordering and let the room's actual lamps light the mesh.
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.z = mix(POSITION.z, POSITION.w, .92);
+}
+void fragment() {
+	vec3 base = COLOR.rgb;
+	float grade = UV2.x;
+	if (grade > 2.5 && grade < 3.5) {
+		base *= mix(vec3(1.), clamp(texture(brass,UV).rgb / vec3(.38,.19,.057),vec3(.42),vec3(1.7)),has_map.z);
+	} else if (grade > 1.5 && grade < 2.5) {
+		base *= mix(vec3(1.),clamp(texture(upholstery,UV).rgb / vec3(.55,.46,.31),vec3(.44),vec3(1.65)),has_map.y);
+	} else if (grade > .5 && grade < 1.5) {
+		base *= mix(vec3(1.),clamp(texture(oak,UV).rgb / vec3(.24,.117,.041),vec3(.35),vec3(2.0)),has_map.x);
+	}
+	ALBEDO = base;
+	ROUGHNESS = UV2.y;
+	METALLIC = (grade > 2.5 && grade < 3.5) ? .71 : .015;
+	// A soft fill makes the dark side legible against an unlit wall.
+	float fill = .12 + .23 * max(dot(NORMAL,normalize(vec3(-.6,.68,.5))),0.);
+	EMISSION = base * fill;
+}
+"""
+
+var _tool := MeshInstance3D.new()
+var _bag := MeshInstance3D.new()
+var _cargo := MeshInstance3D.new()
+var _material := ShaderMaterial.new()
+var _rng := RandomNumberGenerator.new()
+var _surface: SurfaceTool
+var _broom_rank := -1
+var _bag_rank := -1
+var _load := 0.0
+var _shown_load := 0.0
+var _cycle := 1.0
+var _seconds := .5
+var _pace := 0.0
+var _weight := 0.0
+var _time := 0.0
+
+
+func _ready() -> void:
+	var shader := Shader.new()
+	shader.code = TOOL_SHADER
+	_material.shader = shader
+	var available := Vector3.ZERO
+	for i in range(TEXTURES.size()):
+		var file := "res://assets/gear/%s.jpg" % TEXTURES[i]
+		if ResourceLoader.exists(file):
+			_material.set_shader_parameter(TEXTURES[i], load(file))
+			available[i] = 1.0
+	_material.set_shader_parameter("has_map", available)
+	_tool.name = "Broom"
+	_bag.name = "CanvasBag"
+	_cargo.name = "Salvage"
+	for part in [_tool, _bag, _cargo]:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.ignore_occlusion_culling = true
+		part.material_override = _material
+		part.visible = false
+	add_child(_tool)
+	add_child(_bag)
+	_bag.add_child(_cargo)
+
+
+func equip(broom_level: int, bag_level: int, equipped: bool) -> void:
+	if _broom_rank != broom_level:
+		_broom_rank = broom_level
+		if broom_level > 0:
+			_start_mesh(179 + broom_level)
+			_broom(clampi(broom_level, 1, 9))
+			_tool.mesh = _surface.commit()
+	if _bag_rank != bag_level:
+		_bag_rank = bag_level
+		if bag_level > 0:
+			_start_mesh(1861)
+			_satchel(clampi(bag_level, 1, 9))
+			_bag.mesh = _surface.commit()
+			if not _cargo.mesh:
+				_start_mesh(197)
+				_contents()
+				_cargo.mesh = _surface.commit()
+	_tool.visible = equipped and broom_level > 0
+	_bag.visible = bag_level > 0
+	if not _tool.visible:
+		_cycle = 1.0
+	stride(0, 0)
+
+
+func swing(seconds: float) -> void:
+	if _tool.visible:
+		_seconds = maxf(.14, seconds)
+		_cycle = 0
+
+
+func fill_ratio(value: float) -> void:
+	_load = clampf(value, 0.0, 1.0)
+
+
+func stride(speed: float, delta: float) -> void:
+	_time += delta
+	_weight = move_toward(_weight, clampf(speed / 4.8, 0, 1), delta * 4)
+	_pace += speed * delta * 2.15
+	var sway := sin(_pace) * _weight
+	var bob := (cos(_pace * 2) * _weight + .28 * sin(_time * 1.68))
+	var view := get_viewport().get_visible_rect().size
+	var aspect := clampf(view.x / maxf(view.y, 1), 1.12, 2.36)
+	var field := 1.0
+	if get_parent() is Camera3D:
+		field = tan(deg_to_rad((get_parent() as Camera3D).fov) * .5) / .7673
+	var width := aspect * field / 1.77778
+	_shown_load = move_toward(_shown_load, _load, delta * 3.1)
+	if _bag.visible:
+		_bag.position = Vector3(-.795 * width - .014*sway, -.355*field + .012*bob, -.736)
+		_bag.rotation = Vector3(-.08, .71, .13 + .045*sway)
+		_bag.scale = Vector3.ONE * (.78 + .012*_bag_rank + .033*_shown_load)
+		_cargo.position.y = lerpf(-.141, .006, pow(_shown_load, .57))
+		_cargo.visible = _shown_load > .0005
+	if not _tool.visible:
+		return
+	_cycle = minf(1.0, _cycle + delta / _seconds)
+	var press := smoothstep(.06, .35, _cycle) - smoothstep(.57, .87, _cycle)
+	var sweep := smoothstep(.14, .59, _cycle) - smoothstep(.59, 1.0, _cycle)
+	var draw_back := sin(PI * clampf(_cycle / .25, 0, 1))
+	var return_arc := sin(PI * clampf((_cycle - .59) / .41, 0, 1))
+	var x := width * (.786 - 1.17*sweep + .077*draw_back) + .022*sway
+	var y := field * (-.309 - .214*press + .066*return_arc + .013*bob)
+	var z := -1.113 - .21*press + .074*draw_back
+	_tool.position = Vector3(x, y, z)
+	_tool.rotation = Vector3(.038 - .14*press, atan2(.421*width-x, -.275-z) - .372,
+			-.112 + .141*sweep + .024*sway)
+	_material.set_shader_parameter("bend", .065*press - .036*return_arc)
+
+
+func _start_mesh(seed_value: int) -> void:
+	_rng.seed = seed_value
+	_surface = SurfaceTool.new()
+	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+
+func _finish(tint: Color, kind: int) -> void:
+	_surface.set_color(tint.srgb_to_linear())
+	_surface.set_uv2(Vector2(float(kind), [.81, .49, .92, .34, .87][kind]))
+
+
+func _point(p: Vector3, n: Vector3, uv: Vector2) -> void:
+	_surface.set_normal(n)
+	_surface.set_uv(uv)
+	_surface.add_vertex(p)
+
+
+# Quadrilaterals and tapered tubes use clockwise winding in Godot. The ordered
+# vertices passed in here follow the conventional outward right-hand normal.
+func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var n := (b-a).cross(c-a).normalized()
+	var u := (b-a).normalized()
+	var v := n.cross(u)
+	var x := Vector2((b-a).length(), 0)
+	var y := Vector2((d-a).dot(u), (d-a).dot(v))
+	var uv := Vector2(a.x + a.z, a.y) * 3.3
+	x *= 3.3
+	y *= 3.3
+	_point(a,n,uv)
+	_point(c,n,uv+x+y)
+	_point(b,n,uv+x)
+	_point(a,n,uv)
+	_point(d,n,uv+y)
+	_point(c,n,uv+x+y)
+
+
+func _tube(a: Vector3, b: Vector3, r: float, end_r: float, sides: int = 10, caps: bool = true) -> void:
+	var axis := (b-a).normalized()
+	var u := axis.cross(Vector3.UP if absf(axis.y) < .91 else Vector3.RIGHT).normalized()
+	var v := axis.cross(u)
+	var last := u
+	var h := a.distance_to(b)
+	var v0 := a.dot(axis) * 2.6
+	for i in range(1, sides + 1):
+		var theta := TAU * i / sides
+		var next := u*cos(theta) + v*sin(theta)
+		var a0 := a + r*last
+		var a1 := a + r*next
+		var b0 := b + end_r*last
+		var b1 := b + end_r*next
+		var x0 := float(i-1) / sides
+		var x1 := float(i) / sides
+		_point(a0,last,Vector2(x0,v0))
+		_point(b1,next,Vector2(x1,v0+h*2.6))
+		_point(a1,next,Vector2(x1,v0))
+		_point(a0,last,Vector2(x0,v0))
+		_point(b0,last,Vector2(x0,v0+h*2.6))
+		_point(b1,next,Vector2(x1,v0+h*2.6))
+		if caps:
+			_point(a,-axis,Vector2.ZERO)
+			_point(a0,-axis,Vector2(x0,1))
+			_point(a1,-axis,Vector2(x1,1))
+			_point(b,axis,Vector2.ZERO)
+			_point(b1,axis,Vector2(x1,1))
+			_point(b0,axis,Vector2(x0,1))
+		last = next
+
+
+func _block(at: Vector3, size: Vector3, bevel: float) -> void:
+	var w := size.x*.5
+	var h := size.y*.5
+	var d := size.z*.5
+	var b := minf(bevel, minf(h, minf(w,d))*.875)
+	var prev: Array[Vector3] = []
+	for k in range(4):
+		var y: float = [-h,-h+b,h-b,h][k]
+		var trim := b*.68 if k == 0 or k == 3 else 0.0
+		var row: Array[Vector3] = []
+		for p in [Vector2(w-b,d-trim),Vector2(w-trim,d-b),Vector2(w-trim,-d+b),Vector2(w-b,-d+trim),
+				Vector2(-w+b,-d+trim),Vector2(-w+trim,-d+b),Vector2(-w+trim,d-b),Vector2(-w+b,d-trim)]:
+			row.append(at + Vector3(p.x,y,p.y))
+		for j in range(8):
+			if k > 0:
+				_face(prev[j-1],prev[j],row[j],row[j-1])
+			if k == 0 or k == 3:
+				var top := Vector3.UP if k == 3 else Vector3.DOWN
+				var center := at + Vector3.UP*y
+				for point: Vector3 in [center,row[j],row[j-1]] if k == 3 else [center,row[j-1],row[j]]:
+					_point(point,top,Vector2(point.x,point.z)*3.3)
+		prev = row
+
+
+func _broom(rank: int) -> void:
+	var t := (rank - 1) / 8.0
+	var half := .126 + .143*t
+	var depth := .033 + .017*t
+	var stem := SHAFT.normalized()
+	var socket := Vector3(0, .014, .017)
+	var wood := Color("88542d").lerp(Color("402115"), t)
+	var metal := Color("827466").lerp(Color("dfa85a"), t)
+	var leather := Color("482518") if rank < 5 else Color("213c38")
+	var fiber := Color("caa469").lerp(Color("ae8152"), t)
+	_finish(wood, 1)
+	_block(Vector3.ZERO,Vector3(half*2,.054,depth*2),.009)
+	_tube(socket, socket + stem*1.51, .014 + .003*t, .018 + .0025*t, 16)
+	# A worn ferrule sits between the hardwood back and the shaped ash shaft.
+	_finish(metal, 3)
+	_block(Vector3(0,.019,.015),Vector3(.088+.046*t,.024,depth*1.39),.005)
+	_tube(socket, socket+stem*(.083+.055*t), .032,.0195,16)
+	for d in [.036,.077+.055*t]:
+		var width := .025 if d < .05 else .021
+		_tube(socket+stem*d, socket+stem*(d+.007), width+.002,width+.001,16)
+	_finish(leather, 2)
+	var grip := .22 - .043*t
+	_tube(socket+stem*grip,socket+stem*(grip+.199),.019,.02,16)
+	for i in range(10):
+		var a := grip+.019*i
+		_finish(leather.lightened(.045) if i%2 else leather.darkened(.15), 2)
+		_tube(socket+stem*a,socket+stem*(a+.014),.0203,.0211,16)
+	for d in [grip-.004,grip+.193]:
+		_finish(metal,3)
+		_tube(socket+stem*d,socket+stem*(d+.009),.021,.0215,16)
+	for side in [-1,1]:
+		if rank >= 2:
+			_finish(metal, 3)
+			_block(Vector3(side*(half-.013),0,0),Vector3(.024,.057,depth*2+.003),.004)
+		if rank >= 4:
+			_finish(metal.darkened(.18),3)
+			_tube(Vector3(side*half*.74,.019,.006),socket+stem*(.163+.076*t),.0057,.004,8)
+			_tube(Vector3(side*half*.735,.021,.006), Vector3(side*half*.735,.034,.006),.012,.009,12)
+		_finish(metal,3)
+		for i in range(1 + floori(rank / 3.0)):
+			var at := Vector3(side*(half-.019-.025*i),0,depth)
+			_tube(at,at+Vector3.BACK*.005,.0049,.004,9)
+		if rank >= 6:
+			_block(Vector3(side*half*.52,.011,depth), Vector3(half*.7,.003,.003),.001)
+			_block(Vector3(side*half*.52,-.011,depth), Vector3(half*.7,.003,.003),.001)
+	if rank >= 3:
+		_finish(metal,3)
+		_block(Vector3(0,-.023,0),Vector3(half*2+.002,.006,depth*2+.001),.0015)
+	if rank >= 7:
+		_badge(Vector3(0,.003,depth+.006),.021,metal)
+	# Seeded tapered layers. Each bundle has a shadowed root, coarse straw,
+	# pale split fibres and a handful of worn, deflected tips at the edge.
+	var rows := 6 + floori(rank / 3.0)
+	var tufts := 12 + rank*2
+	for layer in range(rows):
+		var f := float(layer) / (rows-1)
+		var front := lerpf(-depth*.74, depth*.74, f)
+		var exposure := .56 + .38*absf(f*2-1)
+		for j in range(tufts):
+			var across := 2.0*(j+.5)/tufts-1.0
+			var origin := Vector3(across*half*.94,-.018,front)
+			var splay := across*(.056 - .021*t)
+			var end := origin + Vector3(splay,-.189 - t*.025,front*.74 - .017)
+			var ragged := _rng.randf_range(-.012,.011) + .014*pow(absf(across),4)
+			var tint := fiber.darkened(1.0 - exposure*_rng.randf_range(.74,1.03))
+			_finish(tint.darkened(.24),4)
+			_tube(origin,end+Vector3.UP*(ragged+.014),.0107,.0116,6)
+			if layer > 0 and layer < rows-1 and j > 0 and j < tufts-1:
+				continue
+			for hair in range(10):
+				var root := origin + Vector3(_rng.randf_range(-.009,.009),0,signf(front)*.008)
+				var tip := end + Vector3(_rng.randf_range(-.018,.018),ragged+_rng.randf_range(-.023,.013),
+						signf(front)*_rng.randf_range(.005,.023))
+				var bow := root.lerp(tip,.49) + Vector3(_rng.randf_range(-.006,.006),0,signf(front)*.007)
+				var w := Vector3(_rng.randf_range(.00088,.0026),0,_rng.randf_range(-.00085,.00085))
+				var straw := tint.lerp(Color("ffda8c"),_rng.randf_range(.0,.29))
+				_finish(straw.darkened(.2),4)
+				_face(root-w,bow-w,bow+w,root+w)
+				_finish(straw,4)
+				_face(bow-w,tip-w*.31,tip+w*.31,bow+w)
+	# Rows of tarred cord drawn tight over the root of the straw.
+	for i in range(2 + floori(rank / 4.0)):
+		var yy := -.045 - i*.011
+		var ww := half+.009+i*.004
+		var dd := depth+.014+i*.002
+		_finish(metal if rank >= 5 and i == 1 else leather, 3 if rank >= 5 and i == 1 else 2)
+		for side in [-1,1]:
+			_tube(Vector3(-ww,yy,dd*side),Vector3(ww,yy,dd*side),.0037,.0037,7)
+			_tube(Vector3(ww*side,yy,-dd),Vector3(ww*side,yy,dd),.0037,.0037,7)
+	_finish(Color("ccac73"),2)
+	for i in range(tufts):
+		var x := (2.0*(i+.5)/tufts-1.0)*half
+		_tube(Vector3(x-.003,-.039,depth+.018),Vector3(x+.002,-.063,depth+.021),.0015,.0015,5)
+
+
+func _badge(p: Vector3, r: float, metal: Color) -> void:
+	_finish(metal,3)
+	_tube(p,p+Vector3.BACK*.003,r,r*.92,20)
+	_finish(Color("1c2927"),3)
+	_tube(p+Vector3.BACK*.003,p+Vector3.BACK*.004,r*.81,r*.81,20)
+	_finish(metal.lightened(.16),3)
+	var center := p+Vector3.BACK*.0045
+	for i in range(8):
+		var axis := Vector3(cos(i*PI/4),sin(i*PI/4),0)
+		var tangent := Vector3(-axis.y,axis.x,0)
+		var q := center+axis*r*.43
+		_face(center+axis*r*.1,q-tangent*r*.137,center+axis*r*.79,q+tangent*r*.137)
+	_tube(center,center+Vector3.BACK*.002,r*.145,r*.13,8)
+
+
+func _rim(angle: float, h: float, offset: float = 0.0) -> Vector3:
+	var folds := .004*cos(angle*6.0+.91) + .0038*cos(angle*11.0-h*4.0)
+	var dip := .01*cos(angle*2.0+.21) + .004*sin(5.0*angle)
+	var taper := 1.0 + h*.48
+	return Vector3((.158+folds+offset)*taper*cos(angle), h+dip,
+			(.099+folds+offset)*taper*sin(angle))
+
+
+func _satchel(rank: int) -> void:
+	var cloth := Color("967b53").lerp(Color("41564b"), minf(1,rank*.117))
+	var rim := Color("51301e") if rank < 6 else Color("452320")
+	var metal := Color("927354").lerp(Color("d4a05b"), rank*.11)
+	var linen := Color("dabc8d")
+	for i in range(64):
+		var a := TAU*i/64
+		var b := TAU*(i+1)/64
+		for row in range(8):
+			var high := -.026*row
+			var low := high-.026
+			_finish(cloth.darkened(.036*row),2)
+			_face(_rim(a,high),_rim(b,high),_rim(b,low),_rim(a,low))
+			_finish(Color("261d17").darkened(.065*row),2)
+			_face(_rim(a,high,-.006),_rim(a,low,-.006),_rim(b,low,-.006),_rim(b,high,-.006))
+		_finish(rim,2)
+		_face(_rim(a,.001,.002),_rim(b,.001,.002),_rim(b,-.028,.002),_rim(a,-.028,.002))
+		_tube(_rim(a,.002),_rim(b,.002),.0049,.0049,8,false)
+		_finish(linen,2)
+		for stitch_y in [-.006,-.022]:
+			_tube(_rim(a,stitch_y,.003),_rim(lerpf(a,b,.61),stitch_y,.003),.00095,.00095,5)
+	_finish(Color("160f0a"),2)
+	_tube(Vector3(0,-.215,0),Vector3(0,-.199,0),.084,.082,32)
+	# Two harness straps pass through brass keepers. A small rose appears
+	# once the player has earned a reinforced bag.
+	for sign_x in [-1,1]:
+		var at := Vector3(.093*sign_x,-.072,.081)
+		_finish(rim,2)
+		_block(at,Vector3(.033,.157,.012),.003)
+		_finish(metal,3)
+		for side in [-1,1]:
+			_block(at+Vector3(.019*side,.03,.010),Vector3(.004,.041,.007),.0016)
+			_block(at+Vector3(0,.03+.0185*side,.010),Vector3(.041,.004,.007),.0015)
+		_tube(at+Vector3(0,.01,.011),at+Vector3(0,.048,.013),.0017,.0019,7)
+		_tube(at+Vector3.BACK*.005,at+Vector3.BACK*.01,.0048,.004,10)
+		_finish(linen,2)
+		for k in range(10):
+			for side in [-1,1]:
+				var thread := at + Vector3(.013*side,-.07+.008*k,.0066)
+				_tube(thread,thread + Vector3.UP*.004,.0008,.0008,4)
+		var prev := at + Vector3(0,.067,0)
+		for i in range(1,19):
+			var a := i*PI/18
+			var point := Vector3(.093*sign_x + .03*sign_x*sin(a),-.005+.068*sin(a),.081*cos(a))
+			var axis := Vector3.RIGHT*.012
+			_finish(rim,2)
+			_face(prev-axis,prev+axis,point+axis,point-axis)
+			_finish(linen.darkened(.22),2)
+			_tube(prev-axis,point-axis,.001,.001,4,false)
+			_tube(prev+axis,point+axis,.001,.001,4,false)
+			prev = point
+	if rank >= 3:
+		_badge(Vector3(0,-.057,.103),.022,metal)
+
+
+func _contents() -> void:
+	# Folded paper, a brass socket and an old book rise together in the sack.
+	_finish(Color("755d40"),2)
+	_block(Vector3(.009,-.033,-.005),Vector3(.206,.066,.105),.021)
+	for j in range(5):
+		_finish(Color("cfbb92").darkened(_rng.randf_range(.0,.31)),2)
+		var x := -.094 + .031*j
+		var start := Vector3(x,-.019,-.05)
+		var end := Vector3(x+.032,-.021,-.05)
+		var crest := Vector3(x+.006,_rng.randf_range(.023,.072),-.013)
+		var edge := Vector3(x+.042,crest.y-.009,-.012)
+		_face(start,end,edge,crest)
+		_face(crest,edge,end+Vector3.BACK*.093,start+Vector3.BACK*.093)
+	_finish(Color("a4794a"),3)
+	var a := Vector3(.076,-.014,-.015)
+	var b := Vector3(.064,.071,.002)
+	var axis := (b-a).normalized()
+	_tube(a,b,.024,.024,14)
+	_tube(b,b+axis*.009,.028,.028,14)
+	_finish(Color("241b16"),0)
+	_tube(b+axis*.009,b+axis*.0098,.019,.018,14)
+	_finish(Color("642e24"),2)
+	_block(Vector3(-.027,.012,.041),Vector3(.107,.042,.024),.004)
+	_finish(Color("c6ad7f"),0)
+	_block(Vector3(-.027,.032,.041),Vector3(.098,.004,.017),.001)

@@ -1,0 +1,577 @@
+extends RefCounted
+## The entire cleanup economy. Room indexes are zero-based, with six piles each.
+## Room access is derived on load. Both previous campaigns remain intact on disk.
+## Imported cleanup in the Drawing Room and Sanctuary can precede the new rooms.
+
+const CONFIG_PATH := "res://assets/vigil.json"
+const FINDS_PATH := "res://assets/finds.json"
+const DEFAULT_SAVE := "user://reconsecration-v3.json"
+const PREVIOUS_SAVE := "user://reconsecration-v2.json"
+const LEGACY_SAVE := "user://reconsecration-v1.json"
+const LEGACY_ROOMS := [0, 1, 2, 7, 15]
+const PILES := 6
+const VERSION := 3
+# Historical purchases keep their actual price, even after the shop changes.
+const OLD_COSTS := [
+	[16, 65, 175, 385, 515, 685, 860],
+	[12, 49, 130, 270, 330, 440, 640],
+	[25, 90, 240, 440, 500, 625, 810]
+]
+const OLD_CAPACITY := [10, 20, 35, 60, 100, 150, 220, 300]
+
+var rooms: Array = []
+var tools: Array = []
+var finds: Array[Dictionary] = []
+var sold: Array[bool] = []
+var ending: String = ""
+var gold: int = 0
+var hand := Vector2i(-1, -1)
+var trash: int = 0
+var scrap: int = 0
+var levels: Array[int] = [0, 0, 0, 0]
+var left: Array[int] = []
+var masks: Array[int] = []
+var unlocked: int = 0
+var completed: bool = false
+var save_ok: bool = true
+var _path: String
+var _legacy_path: String
+var _previous_path: String
+var _old_levels: Array[int] = []
+var _old_load: int = 0
+var _legacy_progress: bool = false
+var _find_by_pile: Dictionary = {}
+var _find_by_id: Dictionary = {}
+
+
+func _init(save_path: String = DEFAULT_SAVE, legacy_path: String = "", previous_path: String = "") -> void:
+	_path = save_path
+	_legacy_path = legacy_path
+	_previous_path = previous_path
+	if save_path == DEFAULT_SAVE and legacy_path.is_empty() and previous_path.is_empty():
+		_previous_path = PREVIOUS_SAVE
+		_legacy_path = LEGACY_SAVE
+	var config: Variant = JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
+	if typeof(config) != TYPE_DICTIONARY:
+		push_error("Cannot read %s" % CONFIG_PATH)
+		return
+	rooms = config["rooms"]
+	tools = config["tools"]
+	ending = str(config["ending"])
+	if not _read_finds():
+		push_error("Invalid finds catalogue at %s" % FINDS_PATH)
+	_start()
+
+
+func _read_finds() -> bool:
+	var items: Variant = JSON.parse_string(FileAccess.get_file_as_string(FINDS_PATH))
+	if typeof(items) != TYPE_ARRAY:
+		return false
+	var catalogue: Array[Dictionary] = []
+	var by_pile: Dictionary = {}
+	var by_id: Dictionary = {}
+	for item: Variant in items:
+		if typeof(item) != TYPE_DICTIONARY:
+			return false
+		for field in ["id", "name", "note"]:
+			if typeof(item.get(field)) != TYPE_STRING or str(item[field]).strip_edges().is_empty():
+				return false
+		if not _within(item.get("pile"), rooms.size() * PILES - 1):
+			return false
+		if not _within(item.get("gold"), 1000000) or int(item["gold"]) == 0:
+			return false
+		var key: String = str(item["id"])
+		var pile: int = int(item["pile"])
+		if by_pile.has(pile) or by_id.has(key):
+			return false
+		by_pile[pile] = catalogue.size()
+		by_id[key] = catalogue.size()
+		item["gold"] = int(item["gold"])
+		item["pile"] = pile
+		catalogue.append(item)
+	finds = catalogue
+	_find_by_pile = by_pile
+	_find_by_id = by_id
+	return true
+
+
+func _start() -> void:
+	_legacy_progress = false
+	_old_levels.clear()
+	_old_load = 0
+	gold = 0
+	trash = 0
+	scrap = 0
+	hand = Vector2i(-1, -1)
+	levels.fill(0)
+	sold.resize(finds.size())
+	sold.fill(false)
+	left.clear()
+	masks.clear()
+	for room: Dictionary in rooms:
+		for _pile in range(PILES):
+			left.append(int(room["units"]))
+			masks.append(0)
+	unlocked = 0
+	completed = false
+
+
+func _refresh() -> void:
+	unlocked = 0
+	while unlocked + 1 < rooms.size() and remaining(unlocked) == 0:
+		unlocked += 1
+	completed = total_left() == 0 and trash + scrap == 0
+
+
+func reset() -> void:
+	_start()
+	save_game()
+
+
+func remaining(room: int) -> int:
+	if room < 0 or room >= rooms.size():
+		return 0
+	var count: int = 0
+	for i in range(room * PILES, (room + 1) * PILES):
+		count += left[i]
+	return count
+
+
+func total_left() -> int:
+	var count: int = 0
+	for n: int in left:
+		count += n
+	return count
+
+
+func power() -> int:
+	return int(tools[0]["values"][levels[0]])
+
+
+func reach() -> float:
+	return float(tools[0]["reach"][levels[0]])
+
+
+func capacity() -> int:
+	# Carry a larger pre-migration load intact until its first handover.
+	return maxi(_old_load, int(tools[1]["values"][levels[1]]))
+
+
+func warden_radius() -> float:
+	return float(tools[3]["values"][levels[3]])
+
+
+func bonus() -> int:
+	return int(tools[2]["values"][levels[2]])
+
+
+func requirement(index: int) -> String:
+	if index == 0 and levels[1] < 2:
+		return "Requires 10-slot bag"
+	if index == 2 and levels[0] < 1:
+		return "Requires broom I"
+	if index == 3 and levels[0] < 2:
+		return "Requires broom II"
+	return ""
+
+
+func locked(index: int) -> bool:
+	return index < 0 or index >= tools.size() or not requirement(index).is_empty()
+
+
+func cost(index: int) -> int:
+	if index < 0 or index >= tools.size():
+		return -1
+	var costs: Array = tools[index]["cost"]
+	if levels[index] >= costs.size():
+		return -1
+	return int(costs[levels[index]])
+
+
+func upgrade(index: int) -> bool:
+	var amount: int = cost(index)
+	if amount < 0 or locked(index) or gold < amount:
+		return false
+	gold -= amount
+	levels[index] += 1
+	if index == 1 and int(tools[1]["values"][levels[1]]) >= _old_load:
+		_old_load = 0
+	save_game()
+	return true
+
+
+func _is_scrap(index: int) -> bool:
+	return index % PILES == 1 or index % PILES == 4
+
+
+func clean(index: int, slot: int = -1) -> int:
+	if index < 0 or index >= left.size() or index >= (unlocked + 1) * PILES:
+		return 0
+	# Resolve exactly one independently targeted piece, including broom strokes.
+	if left[index] <= 0 or trash + scrap >= capacity():
+		return 0
+	var units: int = int(rooms[floori(index / float(PILES))]["units"])
+	if slot == -1:
+		slot = 0
+		while slot < units and (masks[index] & (1 << slot)) != 0:
+			slot += 1
+	if slot < 0 or slot >= units or (masks[index] & (1 << slot)) != 0:
+		return 0
+	if levels[1] == 0:
+		hand = Vector2i(index, slot)
+	masks[index] |= 1 << slot
+	left[index] -= 1
+	if _is_scrap(index):
+		scrap += 1
+	else:
+		trash += 1
+	_refresh()
+	save_game()
+	return 1
+
+
+func price() -> int:
+	return trash + 3 * scrap + (trash + scrap) * bonus()
+
+
+func sell() -> int:
+	var gain: int = price()
+	if gain > 0:
+		gold += gain
+		hand = Vector2i(-1, -1)
+		trash = 0
+		scrap = 0
+		_old_load = 0
+		_refresh()
+		save_game()
+	return gain
+
+
+# The pile itself records discovery, including work done on an earlier release.
+# A find takes no bag space. Its sale has a fixed price and its own receipt.
+func find_at(pile: int) -> int:
+	return int(_find_by_pile.get(pile, -1))
+
+
+func discovered(index: int) -> bool:
+	return index >= 0 and index < finds.size() and left[int(finds[index]["pile"])] == 0
+
+
+func found_count() -> int:
+	var count: int = 0
+	for i in range(finds.size()):
+		if discovered(i):
+			count += 1
+	return count
+
+
+func finds_value() -> int:
+	var value: int = 0
+	for i in range(finds.size()):
+		if discovered(i) and not sold[i]:
+			value += int(finds[i]["gold"])
+	return value
+
+
+func sale_total() -> int:
+	var value: int = 0
+	for i in range(finds.size()):
+		if sold[i]:
+			value += int(finds[i]["gold"])
+	return value
+
+
+func sell_find(index: int) -> int:
+	if not discovered(index) or sold[index]:
+		return 0
+	var gain: int = int(finds[index]["gold"])
+	sold[index] = true
+	gold += gain
+	save_game()
+	return gain
+
+
+func sell_finds() -> int:
+	var gain: int = 0
+	for i in range(finds.size()):
+		if discovered(i) and not sold[i]:
+			gain += int(finds[i]["gold"])
+			sold[i] = true
+	if gain > 0:
+		gold += gain
+		save_game()
+	return gain
+
+
+func save_game() -> bool:
+	# IDs keep the receipt attached to the item if the catalogue is reordered.
+	var sold_ids: Array[String] = []
+	for i in range(finds.size()):
+		if sold[i]:
+			sold_ids.append(str(finds[i]["id"]))
+	var state: Dictionary = {
+		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap,
+		"levels": levels, "left": left, "masks": masks, "hand": [hand.x, hand.y], "legacy": _legacy_progress,
+		"sold_find_ids": sold_ids, "old_levels": _old_levels, "old_load": _old_load
+	}
+	# Keep the previous save intact if opening or writing the new file fails.
+	var pending: String = _path + ".tmp"
+	save_ok = false
+	if not _path.begins_with("user://"):
+		return false
+	var file: FileAccess = FileAccess.open(pending, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(state))
+	file.flush()
+	var write_error: Error = file.get_error()
+	file.close()
+	if write_error != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(pending))
+		return false
+	var result: Error = DirAccess.rename_absolute(
+		ProjectSettings.globalize_path(pending), ProjectSettings.globalize_path(_path)
+	)
+	save_ok = result == OK
+	return save_ok
+
+
+# JSON numbers may arrive as floats. Reject fractions before converting.
+func _within(value: Variant, limit: int) -> bool:
+	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+		return false
+	var number: float = float(value)
+	return number >= 0.0 and number <= limit and number == floorf(number)
+
+
+func load_game() -> bool:
+	if not _path.begins_with("user://"):
+		return false
+	# A reset writes a v3 file and takes precedence over both untouched originals.
+	var expected: int = VERSION
+	var source: String = _path
+	if not FileAccess.file_exists(source):
+		if _previous_path.begins_with("user://") and FileAccess.file_exists(_previous_path):
+			source = _previous_path
+			expected = 2
+		else:
+			source = _legacy_path
+			expected = 1
+	if not source.begins_with("user://") or not FileAccess.file_exists(source):
+		return false
+	var file: FileAccess = FileAccess.open(source, FileAccess.READ)
+	if file == null:
+		return false
+	var size: int = file.get_length()
+	if size < 2 or size > 16384:
+		file.close()
+		return false
+	var data: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	if not _restore(data, expected):
+		return false
+	if expected < VERSION:
+		save_game()
+	return true
+
+
+func _expand_legacy(old_piles: Array) -> Array:
+	var expanded: Array = []
+	for room: Dictionary in rooms:
+		for _slot in range(PILES):
+			expanded.append(int(room["units"]))
+	for original in range(LEGACY_ROOMS.size()):
+		var start: int = int(LEGACY_ROOMS[original]) * PILES
+		for slot in range(PILES):
+			expanded[start + slot] = old_piles[original * PILES + slot]
+	return expanded
+
+
+func _starting_ranks(previous: Array[int]) -> Array[int]:
+	# Original campaigns allowed buying tools in any order. Grant any missing
+	# prerequisite alongside the purchased rank without charging it again.
+	if previous.is_empty():
+		return [0, 0, 0, 0]
+	var broom: int = maxi(previous[0], 1 if previous[2] > 0 else 0)
+	var bag: int = maxi(previous[1], 2 if broom > 0 else 0)
+	return [broom, bag, previous[2], 0]
+
+
+func _spent(ranks: Array[int], previous: Array[int]) -> int:
+	var total: int = 0
+	var start: Array[int] = _starting_ranks(previous)
+	for i in range(previous.size()):
+		for rank in range(previous[i]):
+			total += int(OLD_COSTS[i][rank])
+	for i in range(ranks.size()):
+		for rank in range(start[i], ranks[i]):
+			total += int(tools[i]["cost"][rank])
+	return total
+
+
+func total_earned() -> int:
+	return gold + _spent(levels, _old_levels)
+
+
+func _restore(state: Dictionary, expected: int) -> bool:
+	var importing: bool = expected == 1
+	if not _within(state.get("version"), VERSION) or int(state["version"]) != expected:
+		return false
+	if typeof(state.get("levels")) != TYPE_ARRAY or typeof(state.get("left")) != TYPE_ARRAY:
+		return false
+	var purchases: Array = state["levels"]
+	var piles: Array = state["left"]
+	var legacy: bool = importing
+	if importing:
+		if piles.size() != LEGACY_ROOMS.size() * PILES:
+			return false
+		piles = _expand_legacy(piles)
+	else:
+		if typeof(state.get("legacy", false)) != TYPE_BOOL:
+			return false
+		legacy = bool(state.get("legacy", false))
+	if piles.size() != rooms.size() * PILES:
+		return false
+	if typeof(state.get("old_levels", [])) != TYPE_ARRAY:
+		return false
+	var old_ranks: Array = purchases if expected < VERSION else state.get("old_levels", [])
+	if old_ranks.size() != OLD_COSTS.size() and (expected < VERSION or not old_ranks.is_empty()):
+		return false
+	var previous: Array[int] = []
+	for i in range(old_ranks.size()):
+		var highest: int = 4 if legacy and expected == 1 else OLD_COSTS[i].size()
+		if not _within(old_ranks[i], highest):
+			return false
+		previous.append(int(old_ranks[i]))
+	var new_levels: Array[int] = _starting_ranks(previous)
+	if expected == VERSION:
+		if purchases.size() != tools.size():
+			return false
+		for i in range(tools.size()):
+			var costs: Array = tools[i]["cost"]
+			if not _within(purchases[i], costs.size()) or int(purchases[i]) < new_levels[i]:
+				return false
+			new_levels[i] = int(purchases[i])
+		if new_levels[0] > 0 and new_levels[1] < 2:
+			return false
+		if new_levels[2] > 0 and new_levels[0] < 1:
+			return false
+		if new_levels[3] > 0 and new_levels[0] < 2:
+			return false
+	var spent: int = _spent(new_levels, previous)
+
+	var new_left: Array[int] = []
+	var new_masks: Array[int] = []
+	var has_masks: bool = state.has("masks") and expected == VERSION
+	if has_masks and (typeof(state["masks"]) != TYPE_ARRAY or state["masks"].size() != piles.size()):
+		return false
+	var collected_trash: int = 0
+	var collected_scrap: int = 0
+	var locked: bool = false
+	var legacy_locked: bool = false
+	for room in range(rooms.size()):
+		# A migrated player may already have reached rooms 7 and 15. Preserve
+		# that work only if all preceding rooms in the old order are clear.
+		var original: bool = LEGACY_ROOMS.has(room)
+		var ahead: bool = legacy and original and not legacy_locked
+		var units: int = int(rooms[room]["units"])
+		var occupied: bool = false
+		for i in range(room * PILES, (room + 1) * PILES):
+			if not _within(piles[i], units):
+				return false
+			var n: int = int(piles[i])
+			if locked and not ahead and n != units:
+				return false
+			# Piles from earlier saves record only counts. Give them a stable
+			# prefix of cleared slots, then track every individual piece.
+			var mask: int = (1 << (units - n)) - 1
+			if has_masks:
+				var raw_mask: Variant = state["masks"][i]
+				if not _within(raw_mask, (1 << units) - 1):
+					return false
+				mask = int(raw_mask)
+				var bits: int = mask
+				var count: int = 0
+				while bits != 0:
+					bits &= bits - 1
+					count += 1
+				if count != units - n:
+					return false
+			new_masks.append(mask)
+			new_left.append(n)
+			occupied = occupied or n > 0
+			if _is_scrap(i):
+				collected_scrap += units - n
+			else:
+				collected_trash += units - n
+		locked = locked or occupied
+		if original and occupied:
+			legacy_locked = true
+
+	if not _within(state.get("trash"), collected_trash) or not _within(state.get("scrap"), collected_scrap):
+		return false
+	var held_trash: int = int(state["trash"])
+	var held_scrap: int = int(state["scrap"])
+	var held: int = held_trash + held_scrap
+	var limit: int = int(tools[1]["values"][new_levels[1]])
+	var original_limit: int = 0 if previous.is_empty() else int(OLD_CAPACITY[previous[1]])
+	var imported_load: int = 0
+	if expected < VERSION and held > original_limit:
+		return false
+	if held > limit:
+		if held > original_limit:
+			return false
+		imported_load = held
+	if expected == VERSION:
+		if not _within(state.get("old_load", 0), original_limit) or int(state.get("old_load", 0)) != imported_load:
+			return false
+	# Older saves have no receipts. Every receipt must refer to one cleared pile.
+	if typeof(state.get("sold_find_ids", [])) != TYPE_ARRAY:
+		return false
+	var sold_ids: Array = state.get("sold_find_ids", [])
+	if sold_ids.size() > finds.size() or (importing and not sold_ids.is_empty()):
+		return false
+	var new_sold: Array[bool] = []
+	new_sold.resize(finds.size())
+	new_sold.fill(false)
+	var find_gold: int = 0
+	for key: Variant in sold_ids:
+		if typeof(key) != TYPE_STRING or not _find_by_id.has(key):
+			return false
+		var index: int = int(_find_by_id[key])
+		if new_sold[index] or new_left[int(finds[index]["pile"])] != 0:
+			return false
+		new_sold[index] = true
+		find_gold += int(finds[index]["gold"])
+
+	var sold_trash: int = collected_trash - held_trash
+	var sold_scrap: int = collected_scrap - held_scrap
+	var base_gold: int = sold_trash + sold_scrap * 3 + find_gold - spent
+	var max_bonus: int = (sold_trash + sold_scrap) * int(tools[2]["values"][new_levels[2]])
+	if not _within(state.get("gold"), base_gold + max_bonus) or int(state["gold"]) < base_gold:
+		return false
+
+	# Commit only after validating the entire snapshot.
+	_legacy_progress = legacy
+	_old_levels = previous
+	_old_load = imported_load
+	levels = new_levels
+	sold = new_sold
+	left = new_left
+	masks = new_masks
+	gold = int(state["gold"])
+	trash = held_trash
+	scrap = held_scrap
+	hand = Vector2i(-1, -1)
+	var slot = state.get("hand")
+	if levels[1] == 0 and trash + scrap == 1 and slot is Array and slot.size() == 2:
+		if _within(slot[0], masks.size() - 1) and _within(slot[1], 30):
+			var i := int(slot[0])
+			var j := int(slot[1])
+			if masks[i] & (1 << j) and _is_scrap(i) == (scrap == 1):
+				hand = Vector2i(i, j)
+	_refresh()
+	save_ok = true
+	return true

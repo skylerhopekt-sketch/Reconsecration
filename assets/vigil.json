@@ -1,0 +1,209 @@
+{
+  "rooms": [
+    {
+      "id": "nave",
+      "name": "The Nave",
+      "note": "A bedroll lies between the pews. A pair of glasses rests on the cover of a book.",
+      "units": 6
+    },
+    {
+      "id": "hall",
+      "name": "West Gallery",
+      "note": "Rain has opened the plaster. Muddy paw prints lead through the west door.",
+      "units": 9
+    },
+    {
+      "id": "west",
+      "name": "The Council Room",
+      "note": "The minutes of the last meeting end halfway down the page.",
+      "units": 12
+    },
+    {
+      "id": "archive",
+      "name": "The Archive",
+      "note": "Damp has fused the parish registers. A ribbon of blue silk still marks a birth.",
+      "units": 14
+    },
+    {
+      "id": "vestry",
+      "name": "The Vestry",
+      "note": "Moths have eaten the wool away. Gold thread holds the shape of a vine.",
+      "units": 15
+    },
+    {
+      "id": "laundry",
+      "name": "The Laundry",
+      "note": "The taps have gone green. A rind of soap clings to the lip of the sink.",
+      "units": 16
+    },
+    {
+      "id": "passage",
+      "name": "East Passage",
+      "note": "A draft lifts the edge of the runner. Beneath it, the floor still shines.",
+      "units": 16
+    },
+    {
+      "id": "east",
+      "name": "The Drawing Room",
+      "note": "The last winter took the windows. Someone boarded them from the inside.",
+      "units": 16
+    },
+    {
+      "id": "music",
+      "name": "The Music Room",
+      "note": "A pencil lies in the fold of a hymnal. Someone has marked where to breathe.",
+      "units": 18
+    },
+    {
+      "id": "bell",
+      "name": "The Bell Chamber",
+      "note": "The rope has worn a groove in the oak. Pale hemp shows through the fray.",
+      "units": 19
+    },
+    {
+      "id": "font",
+      "name": "The Baptistry",
+      "note": "A white ring marks the old waterline. Moth wings drift on the surface.",
+      "units": 20
+    },
+    {
+      "id": "court",
+      "name": "Fenced Courtyard",
+      "note": "Rust has streaked the paving beneath the gate. The latch shines from use.",
+      "units": 21
+    },
+    {
+      "id": "graves",
+      "name": "Central Walk",
+      "note": "Two narrow ruts run the length of the path, the width of a hearse apart.",
+      "units": 22
+    },
+    {
+      "id": "westgraves",
+      "name": "West Graves",
+      "note": "Rain has worn the names away. In the lee of one stone, a carved lily survives.",
+      "units": 23
+    },
+    {
+      "id": "eastgraves",
+      "name": "East Graves",
+      "note": "A strip of black ribbon trembles in the grass. The cut end is still sharp.",
+      "units": 24
+    },
+    {
+      "id": "choir",
+      "name": "The Sanctuary",
+      "note": "Wax seals the chalk into the stone. Five wicks are still warm.",
+      "units": 21
+    }
+  ],
+  "tools": [
+    {
+      "name": "Broom",
+      "cost": [
+        20,
+        40,
+        78,
+        145,
+        245,
+        380,
+        560,
+        765,
+        780
+      ],
+      "values": [
+        1,
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        10,
+        13,
+        16
+      ],
+      "reach": [
+        2.5,
+        3.2,
+        3.6,
+        4.0,
+        4.4,
+        4.8,
+        5.2,
+        5.6,
+        6.0,
+        6.5
+      ]
+    },
+    {
+      "name": "Bag",
+      "cost": [
+        5,
+        14,
+        35,
+        65,
+        128,
+        220,
+        355,
+        535,
+        625
+      ],
+      "values": [
+        1,
+        5,
+        10,
+        16,
+        24,
+        36,
+        50,
+        72,
+        100,
+        140
+      ]
+    },
+    {
+      "name": "Scrap sorting",
+      "cost": [
+        25,
+        90,
+        240,
+        440,
+        500,
+        625,
+        715
+      ],
+      "values": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "name": "Warden range",
+      "cost": [
+        54,
+        110,
+        195,
+        310,
+        445,
+        510
+      ],
+      "values": [
+        2.5,
+        3.0,
+        3.5,
+        4.2,
+        5.0,
+        5.8,
+        6.5
+      ]
+    }
+  ],
+  "ending": "For the first time in years, a single footfall carries the length of the nave."
+}
