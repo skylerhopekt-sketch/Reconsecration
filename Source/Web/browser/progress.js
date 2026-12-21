@@ -1,7 +1,7 @@
 // The original game used a five-room sequence. New areas start with full piles.
 const originalRooms = ['nave','hall','west','east','choir'];
 
-class Vigil {
+class TempleProgress {
   constructor(config, stored) {
     this.config = config;
     this.finds = config.finds || [];

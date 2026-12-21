@@ -3,6 +3,7 @@ extends SceneTree
 ## This test uses an isolated save and never touches the player's progress.
 
 const Ledger := preload("res://scripts/ledger.gd")
+const Restoration := preload("res://tests/finish_restoration.gd")
 enum LanternPlan { SKIP, EARLY, AFTER_SORTING }
 var failures: int = 0
 
@@ -19,6 +20,8 @@ func _initialize() -> void:
 	check_open_map(path)
 	check_floor_poses(path)
 	check_equipment(path)
+	check_restoration(path)
+	check_fruit(path)
 	check_bell(path)
 	check_station(path)
 	for buy_bell in [false, true]:
@@ -39,7 +42,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("Economy checks passed, including prices, ordered keys, inventory transfers, sacks, robots, Warden trips and v5 saves.")
+		print("Economy checks passed, including pricing, fruit harvests, restoration, keys, storage, robots, Warden trips and saves.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -78,7 +81,13 @@ func check_catalog(game: Ledger) -> int:
 		stock += room_count
 		check(game.remaining(area) == room_count, "per-room stock")
 	check(extras > 0 and stock == game.total_pieces() and stock == game.total_left(), "expanded stock")
-	check(game.units(-1) == 0 and game.units(96) == 0 and game.value(Vector2i(-1, 0)) == 0, "catalog bounds")
+	check(by_kind.size() == 39 and by_kind.has_all(["Lumber", "Stone", "Glass", "Metal"]), "39 salvage types include four materials")
+	check(by_kind.Lumber == 40 and Ledger.LEMON_PRICE == 15, "lumber and lemons have distinct prices")
+	var prices := {}
+	for price in by_kind.values():
+		prices[price] = true
+	check(prices.size() == by_kind.size() and not prices.has(Ledger.LEMON_PRICE), "each sellable type has a unique price")
+	check(game.units(-1) == 0 and game.units(game.left.size()) == 0 and game.value(Vector2i(-1, 0)) == 0, "catalog bounds")
 	print("Catalog | %d pieces | %d new | %d types | %dg before sorting" % [stock, extras, by_kind.size(), amount])
 	return amount
 
@@ -86,7 +95,11 @@ func check_catalog(game: Ledger) -> int:
 func run_checks(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(not game.load_game(), "fresh save")
-	check(game.rooms.size() == 16 and game.tools.size() == 4 and game.left.size() == 96, "configuration")
+	check(game.rooms.size() == 19 and game.tools.size() == 4 and game.left.size() == 114, "configuration")
+	check(game.total_pieces() == 2288, "all three floors count toward reconsecration")
+	check(game.total_work() == 2672 and game.work_done() == 0 and not game.finished_work(), "combined restoration meter")
+	check(game.remaining(16) == 192 and game.remaining(17) == 192 and game.remaining(18) == 156,
+			"second floor and roof add 540 pieces")
 	var total_base := check_catalog(game)
 	var gallery_stock := game.remaining(1)
 	check(game.rooms[6]["id"] == "passage", "East Passage")
@@ -95,8 +108,8 @@ func run_checks(path: String) -> void:
 		check(game.rooms[area]["id"] == expected_id, "outdoor area order")
 	check(game.capacity() == 1 and game.power() == 1 and game.bonus() == 0, "starting equipment")
 	check(game.reach() == 2.5 and game.warden_radius() == 2.5, "starting range")
-	check(game.masks.size() == 96 and game.masks.count(0) == 96, "all pieces present")
-	check(game.clean(-1) == 0 and game.clean(96) == 0, "access bounds")
+	check(game.masks.size() == game.left.size() and game.masks.count(0) == game.left.size(), "all pieces present")
+	check(game.clean(-1) == 0 and game.clean(game.left.size()) == 0, "access bounds")
 	check(game.clean(0, -2) == 0 and game.clean(0, game.units(0)) == 0, "slot bounds")
 	check(game.sell() == 0 and not game.upgrade(0) and not game.upgrade(-1), "empty wallet")
 	check(game.locked(0) and game.locked(2) and game.locked(3), "initial prerequisites")
@@ -186,12 +199,12 @@ func run_checks(path: String) -> void:
 		check(not resumed.load_game(), "reject invalid snapshot %d" % problem)
 		check(resumed.left == game.left and resumed.gold == game.gold, "failed load is atomic")
 	check(resumed.save_game(), "replace bad snapshot")
-	state["version"] = 4
+	state["version"] = Ledger.VERSION - 1
 	check(write_fixture(path, state) and not resumed.load_game(), "ignore previous save format")
-	check(resumed.save_game(), "save v5 again")
+	check(resumed.save_game(), "save current format again")
 
-	# Clear the Sanctuary first. Finish the vigil in the West Gallery.
-	for pile in range(95, 5, -1):
+	# Start upstairs and work back through the Sanctuary to the West Gallery.
+	for pile in range(resumed.left.size() - 1, 5, -1):
 		if pile == 89:
 			check(resumed.remaining(15) == 0 and resumed.remaining(1) == gallery_stock - 4, "Sanctuary before galleries")
 			check(resumed.load_game() and not resumed.completed, "intermediate room completion persists")
@@ -202,11 +215,15 @@ func run_checks(path: String) -> void:
 				check(false, "all piles accessible in reverse order")
 				return
 	check(resumed.total_left() == 0 and resumed.remaining(1) == 0, "full route")
-	check(resumed.progress() == 1.0 and resumed.progress_text() == "100.00%", "last pickup completes cleanup")
-	check(not resumed.completed and resumed.price() > 0, "last sale still required")
+	check(resumed.work_done() == resumed.total_pieces() and resumed.progress() < 1.0
+			and not resumed.finished_work() and resumed.price() > 0, "washing and repairs remain after pickup")
 	resumed.sell()
-	var final_gold := total_base + sorted_count - spent
-	check(resumed.gold == final_gold and resumed.completed, "all base values plus bonuses, less purchases")
+	check(not resumed.completed, "selling all debris leaves restoration unfinished")
+	check_fruit_income(path)
+	check(Restoration.finish(resumed), "buy materials and restore after selling every piece")
+	check(resumed.finished_work() and resumed.completed and resumed.progress_text() == "100.00%", "last repair completes restoration")
+	var final_gold := total_base + sorted_count - spent - Restoration.COST
+	check(resumed.gold == final_gold, "all base values plus bonuses, less purchases and supplies")
 	check(game.load_game() and game.completed and game.gold == final_gold, "completion persists")
 	for _i in range(6):
 		check(game.upgrade(2), "sorting tier")
@@ -214,7 +231,9 @@ func run_checks(path: String) -> void:
 	game.reset()
 	check(resumed.load_game() and resumed.total_left() == game.total_pieces(), "reset saved")
 	check(resumed.gold == 0 and not resumed.completed, "reset progress")
-	check(resumed.masks.count(0) == 96 and resumed.capacity() == 1, "reset hand and cleared slots")
+	check(resumed.work_done() == 0 and not resumed.restore.kit and not resumed.restore.unlocked
+			and resumed.restore.bought == [0,0,0,0], "reset kit, workbench, repairs and supplies")
+	check(resumed.masks.count(0) == game.left.size() and resumed.capacity() == 1, "reset hand and cleared slots")
 
 
 func check_open_map(path: String) -> void:
@@ -227,7 +246,7 @@ func check_open_map(path: String) -> void:
 	check(game.hand == Vector2i(85, 23) and game.masks[85] == 1 << 23, "exact held scrap restored")
 	check(game.sell() == first and game.clean(67, 0) == 1 and game.sell() == second, "courtyard second")
 	check(game.upgrade(1), "first bag from two outdoor sales")
-	for pile in [95, 7, 42, 80, 88]:
+	for pile in [95, 7, 96, 113, 88]:
 		check(game.clean(pile, 2) == 1, "mixed-area load at %d" % pile)
 	check(game.remaining(0) == nave and game.total_left() == game.total_pieces() - 7, "Nave remains untouched")
 	var mixed := base_price(game.cargo)
@@ -251,19 +270,21 @@ func check_floor_poses(path: String) -> void:
 	var trash := Vector2i(0, 5)
 	game.poses[scrap] = Vector3(-3.25, 10.5, 1.125)
 	game.poses[trash] = Vector3(4.75, -22.5, -2.375)
+	game.poses[Vector2i(96, 31)] = Vector3(70, 6.5, -1.25)
+	game.poses[Vector2i(113, 25)] = Vector3(150, 6.5, 1.25)
 	check(game.save_game() and resumed.load_game() and resumed.poses == game.poses, "floor poses round trip")
 	check(resumed.gold == 0 and resumed.price() == 0 and resumed.progress() == 0.0, "pushing earns no credit")
-	check(resumed.masks.count(0) == 96 and resumed.found_count() == 0, "pushing leaves piles uncleared")
+	check(resumed.masks.count(0) == game.left.size() and resumed.found_count() == 0, "pushing leaves piles uncleared")
 	check(resumed.clean(scrap.x, scrap.y) == 1 and not resumed.poses.has(scrap), "pickup removes its pose")
 	check(resumed.clean(trash.x, trash.y) == 0 and resumed.poses.has(trash), "full hand preserves floor pose")
 	check(game.load_game() and game.poses == resumed.poses and game.hand == scrap, "pickup autosaves floor and hand")
 
 	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	state["poses"].append_array([
-		null, {}, [0], [85, 23, 1, 2, 3], [-1, 0, 1, 2, 3], [96, 0, 1, 2, 3],
+		null, {}, [0], [85, 23, 1, 2, 3], [-1, 0, 1, 2, 3], [game.left.size(), 0, 1, 2, 3],
 		[0, game.units(0), 1, 2, 3], [0, 2.5, 1, 2, 3], [0, 0, true, 2, 3], [0, 1, 1, null, 3],
 		[0, 2, 1, 2, "3"], [0, 3, -35, 2, 3], [0, 4, 1, -48, 3], [2, 1, 1, 35, 3],
-		[3, 2, 1, 2, 1e50]
+		[3, 2, 1, 2, 1e50], [96, 30, 80, 2, 0], [113, 24, 160, 34, 0]
 	])
 	check(write_fixture(path, state) and game.load_game(), "ignore malformed and collected positions")
 	check(game.poses == resumed.poses and game.price() == game.value(scrap) and game.hand == scrap, "keep valid poses and cargo")
@@ -278,7 +299,7 @@ func check_floor_poses(path: String) -> void:
 			check(game.spill(bin, id, Vector3.ZERO), "spill stored stock before moving every piece")
 	for pile in range(game.left.size()):
 		for slot in range(game.left[pile]):
-			game.poses[Vector2i(pile, slot)] = Vector3(pile * 0.314, slot * -0.75, 0.9375)
+			game.poses[Vector2i(pile, slot)] = Vector3(pile * 0.25, slot * -0.75, 0.9375)
 	check(game.save_game() and resumed.load_game() and resumed.poses.size() == game.total_pieces(), "all pieces can move")
 	resumed.reset()
 	check(resumed.poses.is_empty() and game.load_game() and game.poses.is_empty(), "reset restores original spawns")
@@ -335,7 +356,7 @@ func check_storage(path: String) -> void:
 			8: bad["bins"][17].append([1, -1])
 			9: bad["bins"][17].append([1.5, 0])
 			10: bad["bins"][17].append(null)
-			11: bad["bins"][17].append([96, 0])
+			11: bad["bins"][17].append([game.left.size(), 0])
 		check(write_fixture(path, bad) and not game.load_game(), "reject inventory fault %d" % fault)
 		check(game.cargo == [Vector2i(9, 8)] and game.stored(Vector2i(9, 3)) == 5, "inventory restore is atomic")
 	game.reset()
@@ -417,7 +438,7 @@ func check_sacks(path: String) -> void:
 
 func check_robots(path: String) -> void:
 	var game := Ledger.new(path)
-	var threshold := ceili(game.total_pieces() / 4.0)
+	var threshold := ceili(game.total_work() / 4.0)
 	var pile := 0
 	var first := Vector2i(95, 0)
 	check(not game.vacuum(0, first) and game.robot_cost() == 420 and not game.buy_robot(), "robots start locked")
@@ -526,7 +547,7 @@ func check_keys(path: String) -> void:
 func check_equipment(path: String) -> void:
 	var game := Ledger.new(path)
 	check(game.equipped == Ledger.HAND and game.can_equip(0), "start with hand")
-	for slot in [-1, 1, 2, 3]:
+	for slot in [-1, 1, 2, 3, 4, 5]:
 		check(not game.can_equip(slot) and not game.equip(slot) and game.equipped == 0, "unavailable equipment")
 	check(not game.lantern and not game.lantern_lit and not game.toggle_lantern(), "starts without light")
 	for i in range(game.units(1)):
@@ -547,7 +568,7 @@ func check_equipment(path: String) -> void:
 	check(current >= 15 and not resumed.buy_lantern() and resumed.gold == current and not resumed.lantern_lit, "single purchase")
 	check(resumed.toggle_lantern() and resumed.lantern_lit, "relight")
 	for field in ["lantern", "lantern_lit", "equipped"]:
-		var invalid_values: Array = [1, "true", null] if field != "equipped" else [-1, 1, 2, 3, 1.5, true, "0", null]
+		var invalid_values: Array = [1, "true", null] if field != "equipped" else [-1, 1, 2, 3, 4, 5, 1.5, true, "0", null]
 		for invalid in invalid_values:
 			var bad := old.duplicate()
 			bad[field] = invalid
@@ -563,13 +584,194 @@ func check_equipment(path: String) -> void:
 	resumed.reset()
 
 
+func check_restoration(path: String) -> void:
+	var game := Ledger.new(path)
+	check(Ledger.KIT_PRICE == 60 and Ledger.BENCH_PRICE == 120 and not game.take_kit() and not game.unlock_bench(),
+			"kit and bench require separate purchases")
+	check(not game.wash(0) and not game.repair(0) and not game.craft(0) and not game.order_materials([1,0,0,0]),
+			"washing, repairs, crafting and purchases have prerequisites")
+	check(game.clean(1, 0) == 1 and game.sell() > 0 and game.upgrade(1), "fund first bag")
+	game.voyage.accept(1)
+	for site in range(84, 87):
+		while game.left[site] > 0 and not game.voyage.away():
+			if game.clean(site) != 1 or game.sell() <= 0:
+				check(false, "fund restoration purchases")
+				return
+			game.voyage.accept(1)
+	var balance := game.gold
+	check(game.voyage.away() and not game.take_kit() and game.gold == balance, "kit unavailable during a dump trip")
+	for site in [0, 2, 3, 9, 1]:
+		check(game.clean(site, 4) == 1, "load material from site %d" % site)
+	check(not game.reclaim(2) and not game.order_materials([1,0,0,0]) and game.cargo.size() == 5, "locked bench preserves materials")
+	check(game.unlock_bench() and not game.unlock_bench() and game.restore.unlocked and not game.restore.kit
+			and game.gold == balance - 120, "bench unlocks independently during the trip and charges once")
+	check(not game.order_materials([1,0,0,0]), "Warden on a dump trip cannot take supply orders")
+	game.voyage.tick(180)
+	balance -= 180
+	check(game.take_kit() and not game.take_kit() and game.equipped == Ledger.WASH and game.gold == balance,
+			"returned Warden sells and equips the kit once")
+	var before := game.work_done()
+	check(game.wash(0) and not game.wash(0) and game.work_done() == before + 8, "wash once for eight points")
+	check(game.equip(Ledger.HAND) and not game.wash(1), "washing requires equipped kit")
+	var points := game.work_done()
+	check(game.reclaim(2) and not game.reclaim(2) and game.restore.stock == [0, 0, 2, 0],
+			"sort both glass pieces exactly once")
+	check(game.cargo == [Vector2i(0,4), Vector2i(2,4), Vector2i(1,4)] and game.gold == balance,
+			"reclamation preserves unrelated cargo and gold")
+	check(game.reclaim(0) and game.reclaim(1) and game.reclaim(3) and game.trash + game.scrap == 0,
+			"all materials leave the bag")
+	check(game.craft(0) and game.restore.stock == [1, 1, 0, 0] and game.restore.parts == [1, 0, 0],
+			"window consumes two glass and one metal")
+	check(not game.repair(4) and game.work_done() == points, "crafting earns no repair credit")
+	check(game.repair(0) and not game.repair(0) and game.work_done() == points + 16,
+			"install one window for sixteen points")
+	var saved := Ledger.new(path)
+	check(saved.load_game() and saved.restore.snapshot() == game.restore.snapshot()
+			and saved.work_done() == game.work_done() and saved.gold == balance, "restoration and receipts reload")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for issue in 10:
+		var bad := state.duplicate(true)
+		match issue:
+			0: bad.restore.kit = false
+			1: bad.restore.washed[0] = 1
+			2: bad.restore.fixed = []
+			3: bad.restore.stock[0] += 1
+			4: bad.restore.parts[1] = 1
+			5: bad.restore.reclaimed[2] = -1
+			6: bad.restore.bought[1] = 1.5
+			7: bad.restore.stock = []
+			8: bad.restore.unlocked = false
+			9: bad.gold += Ledger.KIT_PRICE
+		check(write_fixture(path, bad) and not saved.load_game() and saved.restore.snapshot() == game.restore.snapshot(),
+				"reject invalid restoration state atomically %d" % issue)
+	check_order(game, path)
+	game.reset()
+
+
+func check_order(book: Ledger, path: String) -> void:
+	# Keep a partially filled hold while the Warden collects a mixed order.
+	for piece in 3:
+		check(book.clean(87, piece) == 1, "load one delivery")
+	check(book.sell() > 0, "sell three pieces")
+	book.voyage.accept(3)
+	var gold := book.gold
+	var stock := book.restore.stock.duplicate()
+	for invalid in [[], [0,0,0,0], [0,0,0,1,0], [-1,2,0,0], [1.5,0,0,0], [1,"1",0,0], [8,0,0,0], [5,5,0,3]]:
+		check(not book.order_materials(invalid) and not book.voyage.away() and book.gold == gold, "invalid order %s" % [invalid])
+	var batch := [2,0,1,0]
+	check(book.order_materials(batch) and book.voyage.ordering and book.voyage.seconds == 180
+			and book.gold == gold - 135 and book.restore.pending == batch and book.restore.stock == stock,
+			"pay once for mixed order without receiving inventory early")
+	check(not book.order_materials(batch) and not book.receive_order() and not book.buy_roll(),
+			"orders and purchases wait for the Warden to return")
+	check(not book.voyage.tick(179.0) and book.save_game(), "save with one second left")
+	var saved := Ledger.new(path)
+	check(saved.load_game() and saved.voyage.ordering and saved.voyage.load_count == 3 and saved.voyage.seconds == 1
+			and saved.restore.pending == batch and saved.restore.stock == stock and saved.gold == gold - 135,
+			"reload keeps the order separate from the original three pieces")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for field in ["pending", "ordering"]:
+		var bad := state.duplicate(true)
+		if field == "pending":
+			bad.restore.pending[0] += 1
+		else:
+			bad.voyage.ordering = false
+		check(write_fixture(path, bad) and not saved.load_game() and saved.restore.pending == batch,
+				"reject inconsistent order record %s" % field)
+	check(saved.voyage.tick(1) and saved.receive_order() and not saved.receive_order() and saved.save_game(),
+			"deliver the whole order exactly once")
+	check(saved.load_game() and not saved.voyage.away() and saved.voyage.load_count == 3 and saved.gold == gold - 135
+			and saved.restore.pending == [0,0,0,0] and saved.restore.stock == [3,1,1,0] and saved.restore.bought == batch,
+			"paid stock available on return, with original hold and balance intact")
+	check(Restoration.delivery(saved, [0,0,0,1]), "minimum single-unit restock")
+
+
+func check_fruit(path: String) -> void:
+	var book := Ledger.new(path)
+	var first := Vector2i(Ledger.FRUIT, 0)
+	var second := Vector2i(Ledger.FRUIT, 1)
+	check(book.harvested == 0 and book.fruit_time == [0.0, 0.0, 0.0, 0.0], "four ripe lemons")
+	check(not book.pick_lemon(-1) and not book.pick_lemon(4), "fruit index bounds")
+	check(book.pick_lemon(2) and book.hand == first and book.kind(first) == "Lemon" and book.price() == 15,
+			"first fruit uses the free hand")
+	check(not book.pick_lemon(1) and book.fruit_time[1] == 0 and not book.deposit(5, first),
+			"full hand leaves the next lemon on the tree")
+	check(book.sell() == 15 and book.upgrade(1), "first lemon can pay for Bag I")
+	book.tick_fruit(30)
+	check(not book.pick_lemon(2) and book.pick_lemon(0) and book.clean(1, 0) == 1 and book.pick_lemon(3),
+			"mix fruit and scrap with separate regrowth timers")
+	check(book.load_game() and book.fruit_time == [120.0, 0.0, 90.0, 120.0] and book.harvested == 3
+			and book.cargo == [second, Vector2i(1,0), Vector2i(Ledger.FRUIT,2)], "fruit IDs, timer and bag order reload")
+	var scrap := book.value(Vector2i(1,0))
+	check(book.price() == 30 + scrap and book.work_done() == 1, "only the scrap adds cleanup credit")
+	check(book.sell(1) == 15 and book.load_game() and book.sell() == scrap + 15 and book.work_done() == 1,
+			"partial fruit sale and remaining mixed load")
+	book.tick_fruit(89)
+	check(not book.pick_lemon(2), "fruit still growing after 119 seconds")
+	book.tick_fruit(1)
+	check(book.pick_lemon(2) and not book.pick_lemon(0) and book.fruit_time[0] == 30,
+			"only the harvested branch ripens after 120 seconds")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for issue in 6:
+		var bad := state.duplicate(true)
+		match issue:
+			0: bad.harvested = -1
+			1: bad.fruit_time = []
+			2: bad.fruit_time[0] = 121
+			3: bad.fruit_time[1] = -1
+			4: bad.cargo[0][1] = bad.harvested
+			5: bad.gold += 15
+		check(write_fixture(path, bad) and not book.load_game() and book.harvested == 4,
+				"reject invalid fruit receipt atomically %d" % issue)
+	book.reset()
+	check(book.harvested == 0 and book.fruit_time.count(0.0) == 4 and book.cargo.is_empty(), "reset harvest")
+
+
+func check_fruit_income(path: String) -> void:
+	# Branch from the all-sold route, spending the proceeds down to zero.
+	var book := Ledger.new(path)
+	check(book.load_game() and book.total_left() == 0 and book.cargo.is_empty(), "every piece sold")
+	check(book.upgrade(1) and book.upgrade(2) and book.upgrade(0), "buy ranks before clearing the wallet")
+	for roll in floori(book.gold / float(Ledger.ROLL_PRICE)):
+		if not book.buy_roll():
+			check(false, "spend the final gold on bag rolls")
+			return
+	check(book.load_game() and book.gold == 0 and not book.take_kit() and not book.unlock_bench(),
+			"all proceeds spent before paying for restoration")
+	var earned := book.total_earned()
+	for harvest in 30:
+		if harvest > 0:
+			book.tick_fruit(120.0)
+		for branch in 4:
+			if not book.pick_lemon(branch):
+				check(false, "harvest %d, branch %d" % [harvest, branch])
+				return
+		check(book.price() == 60 and book.sell() == 60 and book.work_done() == book.total_pieces(),
+				"fruit earns a flat price without sorting bonus or cleanup credit")
+		if harvest == 0:
+			check(not book.order_materials([1,0,0,0]) and book.gold == 60,
+					"locked workbench blocks an affordable order")
+			check(book.take_kit() and book.gold == 0, "first harvest pays for cleaning equipment")
+		if harvest == 2:
+			check(book.unlock_bench() and book.gold == 0, "next two harvests pay for the bench")
+			check(not book.order_materials([1,0,0,0]) and book.restore.stock.max() == 0 and not book.voyage.away(),
+					"empty wallet buys no materials")
+	check(book.load_game() and book.harvested == 120 and book.gold == Restoration.MATERIAL_COST
+			and book.total_earned() == earned + 1800, "thirty harvests cover the complete restoration budget")
+	check(Restoration.apply_work(book) and book.gold == 0 and book.restore.bought == Restoration.SUPPLIES
+			and book.completed and book.progress_text() == "100.00%", "all repairs paid for by lemon sales alone")
+	book.tick_fruit(120.0)
+	check(book.pick_lemon(0) and book.load_game() and book.completed and book.sell() == 15 and book.completed,
+			"fruit in hand and later sales keep the restored temple at 100%")
+
+
 func check_bell(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(game.total_left() == game.total_pieces() and game.progress_text() == "0.00%", "global cleanup starts empty")
 	check(not game.bell and not game.bell_unlocked() and not game.buy_bell(), "bell starts locked")
 	# Keep the base hand and sorting rate so the gold on the receipt is exact.
 	var pile := 0
-	var halfway := ceili(game.total_pieces() * 0.5)
+	var halfway := ceili(game.total_work() * 0.5)
 	for _i in range(halfway - 1):
 		if game.left[pile] == 0:
 			pile += 1
@@ -586,7 +788,7 @@ func check_bell(path: String) -> void:
 	while game.left[pile] == 0 or game.find_at(pile) >= 0:
 		pile += 1
 	check(game.clean(pile) == 1 and game.progress() >= 0.5, "held item counts")
-	if game.total_pieces() % 2 == 0:
+	if game.total_work() % 2 == 0:
 		check(game.progress_text() == "50.00%", "halfway percentage")
 	check(game.bell_unlocked() and game.price() > 0, "bell unlocks before handover")
 	game.gold = Ledger.BELL_PRICE - 1
@@ -672,6 +874,7 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool, light := Lan
 			if with_finds and game.left[pile] == 0 and game.find_at(pile) >= 0:
 				check(game.claim_find(game.find_at(pile)), "claim before appraisal")
 			if pieces == game.total_pieces() - 1:
+				check(Restoration.finish(game), "fund all repairs before final pickup")
 				check(game.progress_text().begins_with("99."), "last floor piece keeps percentage below 100")
 			check(game.clean(pile, slot) == 0, "duplicate at every equipment rank")
 			if slot == game.units(pile) - 1 and slot >= 23:
@@ -709,7 +912,7 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool, light := Lan
 	check(game.power() == 16 and game.capacity() == 140 and game.bonus() == 7, "maximum tiers")
 	check(game.reach() == 6.5 and game.warden_radius() == 6.5, "maximum ranges")
 	check(game.load_game() and game.levels == [9, 9, 7, 6], "all upgrades restored")
-	var spent := Ledger.BELL_PRICE if buy_bell else 0
+	var spent := Restoration.COST + (Ledger.BELL_PRICE if buy_bell else 0)
 	for tool: Dictionary in game.tools:
 		for cost in tool["cost"]:
 			spent += int(cost)

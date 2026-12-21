@@ -10,7 +10,8 @@ const PRICES := {
 	"Pillow": 23, "Blanket": 24, "PocketBook": 25, "Bedroll": 26,
 	"Spectacles": 27, "LedgerBook": 28, "FlowerVase": 29, "DeskPapers": 31,
 	"FoldedLinen": 32, "SheetMusic": 33, "BellRope": 34, "IronStrap": 37,
-	"WiltedBouquet": 38, "FontDebris": 39
+	"WiltedBouquet": 38, "FontDebris": 39,
+	"Lumber":40, "Stone":30, "Glass":35, "Metal":36
 }
 const TITLES := {
 	"Candle":"Candle", "Stubs":"Spent tapers", "Nest":"Bird’s nest",
@@ -19,7 +20,8 @@ const TITLES := {
 	"Bedroll":"Bedroll", "Spectacles":"Reading glasses", "LedgerBook":"Ledger",
 	"FlowerVase":"Flower vase", "DeskPapers":"Desk papers", "FoldedLinen":"Folded linen",
 	"SheetMusic":"Sheet music", "BellRope":"Spare rope", "IronStrap":"Iron strap",
-	"WiltedBouquet":"Wilted bouquet", "FontDebris":"Font debris"
+	"WiltedBouquet":"Wilted bouquet", "FontDebris":"Font debris",
+	"Lumber":"Salvaged lumber", "Stone":"Cut stone", "Glass":"Stained glass", "Metal":"Scrap iron"
 }
 # Order corresponds to the extraction passes in camp, candles and room_clutter.
 # Append after the original slots on sites without a journal find.
@@ -45,7 +47,7 @@ static func _static_init() -> void:
 	for item: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://assets/items.json")):
 		titles[item.node] = item.name
 		groups[item.kind].append(item.node)
-	var rooms: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/vigil.json")).rooms
+	var rooms: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/temple.json")).rooms
 	for i in range(rooms.size() * 6):
 		var pool: Array = groups["scrap" if i % 6 in [1,4] else "trash"]
 		var rng := RandomNumberGenerator.new()
@@ -56,6 +58,10 @@ static func _static_init() -> void:
 			if deck.is_empty():
 				deck = pool.duplicate()
 			entries.append([deck.pop_at(rng.randi_range(0, deck.size() - 1)), rng.randf_range(.82,.99), rng.randf_range(-PI,PI)])
+		# One building fragment in each cluster. Consume the original
+		# random sequence first to keep the rest of the debris stable.
+		var material: String = ["Lumber","Metal","Stone","Glass","Metal","Lumber"][i%6]
+		entries[4][0] = material
 		variants.append(entries)
 		extras.append([])
 	for group: Array in GROUPS:

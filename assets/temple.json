@@ -95,6 +95,24 @@
       "name": "The Sanctuary",
       "note": "Wax seals the chalk into the stone. Five wicks are still warm.",
       "units": 21
+    },
+    {
+      "id": "gallery",
+      "name": "Choir Gallery",
+      "note": "A draught stirs the organ pipes. The lowest gives a long, uneven breath.",
+      "units": 32
+    },
+    {
+      "id": "records",
+      "name": "Vestry Archive",
+      "note": "Rain has come through the slate. A black tide mark runs the length of the shelves.",
+      "units": 32
+    },
+    {
+      "id": "roof",
+      "name": "Nave Roof",
+      "note": "Wind rattles the lead around the skylights. Far below, the courtyard lies still.",
+      "units": 26
     }
   ],
   "tools": [
@@ -204,6 +222,5 @@
         6.5
       ]
     }
-  ],
-  "ending": "For the first time in years, a single footfall carries the length of the nave."
+  ]
 }

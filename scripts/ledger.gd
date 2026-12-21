@@ -1,22 +1,32 @@
 extends RefCounted
 ## The entire cleanup economy. Room indexes are zero-based, with six piles each.
-## Every area tracks cleanup independently. The vigil ends on the final sale.
+## One temple-wide meter combines debris, grime and repairs.
 
-const CONFIG_PATH := "res://assets/vigil.json"
+const Levels := preload("res://scripts/levels.gd")
+const CONFIG_PATH := "res://assets/temple.json"
 const FINDS_PATH := "res://assets/finds.json"
 const Plan := preload("res://scripts/storage_plan.gd")
 const Catalog := preload("res://scripts/salvage.gd")
 const Voyage := preload("res://scripts/voyage.gd")
 const Archive := preload("res://scripts/archive.gd")
-const DEFAULT_SAVE := "user://reconsecration-v5.json"
+const Restoration := preload("res://scripts/restoration.gd")
+const DEFAULT_SAVE := "user://reconsecration-v6.json"
 const PILES := 6
-const VERSION := 5
+const VERSION := 6
 const BELL_PRICE := 240
 const LANTERN_PRICE := 15
+const KIT_PRICE := Restoration.KIT_PRICE
+const BENCH_PRICE := Restoration.BENCH_PRICE
+const ORDER_LIMIT := Restoration.ORDER_LIMIT
+const FRUIT := 10000
+const LEMON_PRICE := 15
+const GROW_TIME := 120.0
+const FRUIT_COUNT := 4
 const HAND := 0
 const BROOM := 1
 const SURVEY_BELL := 2
 const ROLL := 3
+const WASH := 4
 const ROLL_SIZE := 12
 const ROLL_PRICE := 12
 const ROBOT_COSTS := [420, 680]
@@ -34,10 +44,10 @@ var rooms: Array = []
 var tools: Array = []
 var finds: Array[Dictionary] = []
 var sold: Array[bool] = []
-var ending: String = ""
 var gold: int = 0
 var voyage := Voyage.new()
 var archive := Archive.new()
+var restore: Restoration
 var keys_held: Array[bool] = []
 var opened: Array[bool] = []
 var bins: Array[Array] = []
@@ -46,6 +56,9 @@ var rolls_bought := 0
 var bags_left := 0
 var sack_heads: Dictionary[Vector2i, int] = {}
 var cargo: Array[Vector2i] = []
+var fruit_time: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var harvested := 0
+var _fruit_elapsed := 0.0
 var hand: Vector2i:
 	get:
 		return cargo[0] if levels[1] == 0 and not cargo.is_empty() else Vector2i(-1, -1)
@@ -82,7 +95,6 @@ func _init(save_path: String = DEFAULT_SAVE) -> void:
 		return
 	rooms = config["rooms"]
 	tools = config["tools"]
-	ending = str(config["ending"])
 	if not _read_finds():
 		push_error("Invalid finds catalogue at %s" % FINDS_PATH)
 	_start()
@@ -124,12 +136,16 @@ func _start() -> void:
 	gold = 0
 	voyage.reset()
 	archive.reset()
+	restore = Restoration.new()
 	trash = 0
 	scrap = 0
 	_most_picked = 0
 	_sorting_gold = 0
 	_supply.clear()
 	_total = 0
+	fruit_time.fill(0.0)
+	harvested = 0
+	_fruit_elapsed = 0.0
 	keys_held.resize(Plan.ORDER.size())
 	keys_held.fill(false)
 	opened.resize(Plan.ORDER.size())
@@ -173,9 +189,9 @@ func _start() -> void:
 
 
 func _refresh() -> void:
-	var remaining_pieces := total_left()
-	_most_picked = maxi(_most_picked, total_pieces() - remaining_pieces)
-	completed = remaining_pieces == 0 and cargo.is_empty()
+	var points := work_done()
+	_most_picked = maxi(_most_picked, points)
+	completed = points == total_work() and cargo.all(func(id: Vector2i) -> bool: return id.x == FRUIT)
 
 
 func reset() -> void:
@@ -222,18 +238,24 @@ func units(i: int) -> int:
 
 
 func kind(id: Vector2i) -> String:
+	if id.x == FRUIT and id.y >= 0:
+		return "Lemon"
 	if sack_heads.has(id):
 		return "Sack"
 	return Catalog.kind(id) if id.y >= 0 and id.y < units(id.x) else ""
 
 
 func title(id: Vector2i) -> String:
+	if id.x == FRUIT and id.y >= 0:
+		return "Lemon"
 	if sack_heads.has(id):
 		return "Tied sack ×%d" % (bins[sack_heads[id]].size() + 1)
 	return Catalog.title(id) if id.y >= 0 and id.y < units(id.x) else ""
 
 
 func value(id: Vector2i) -> int:
+	if id.x == FRUIT and id.y >= 0:
+		return LEMON_PRICE
 	if id.y < 0 or id.y >= units(id.x):
 		return 0
 	var amount := Catalog.value(id) + bonus()
@@ -243,10 +265,20 @@ func value(id: Vector2i) -> int:
 	return amount
 
 
-# Cleanup counts pickups immediately. The final handover still ends the vigil.
+func total_work() -> int:
+	return total_pieces() + Restoration.TOTAL
+
+
+func work_done() -> int:
+	return total_pieces() - total_left() + restore.points()
+
+
+func finished_work() -> bool:
+	return work_done() == total_work()
+
+
 func progress() -> float:
-	var total := total_pieces()
-	return float(total - total_left()) / total if total > 0 else 0.0
+	return float(work_done()) / total_work()
 
 
 func progress_text() -> String:
@@ -257,8 +289,12 @@ func bell_unlocked() -> bool:
 	return bell or progress() >= 0.5
 
 
+func can_spend(amount: int) -> bool:
+	return amount >= 0 and gold >= amount
+
+
 func buy_bell() -> bool:
-	if voyage.away() or bell or gold < BELL_PRICE or not bell_unlocked():
+	if voyage.away() or bell or not can_spend(BELL_PRICE) or not bell_unlocked():
 		return false
 	gold -= BELL_PRICE
 	bell = true
@@ -267,7 +303,7 @@ func buy_bell() -> bool:
 
 
 func buy_lantern() -> bool:
-	if voyage.away() or lantern or gold < LANTERN_PRICE:
+	if voyage.away() or lantern or not can_spend(LANTERN_PRICE):
 		return false
 	gold -= LANTERN_PRICE
 	lantern = true
@@ -289,12 +325,12 @@ func robot_cost() -> int:
 
 
 func robot_unlocked() -> bool:
-	return _most_picked * 4 >= total_pieces()
+	return _most_picked * 4 >= total_work()
 
 
 func buy_robot() -> bool:
 	var amount := robot_cost()
-	if voyage.away() or amount < 0 or gold < amount or not robot_unlocked():
+	if voyage.away() or not can_spend(amount) or not robot_unlocked():
 		return false
 	gold -= amount
 	robots += 1
@@ -303,7 +339,7 @@ func buy_robot() -> bool:
 
 
 func buy_roll() -> bool:
-	if voyage.away() or levels[1] == 0 or gold < ROLL_PRICE:
+	if voyage.away() or levels[1] == 0 or not can_spend(ROLL_PRICE):
 		return false
 	gold -= ROLL_PRICE
 	rolls_bought += 1
@@ -322,19 +358,134 @@ func use_bag() -> bool:
 	return true
 
 
-func _available(index: int, owns_broom: bool, owns_bell: bool, bags: int) -> bool:
+func _available(index: int, owns_broom: bool, owns_bell: bool, bags: int, owns_kit: bool) -> bool:
 	return (index == HAND or (index == BROOM and owns_broom) or (index == SURVEY_BELL and owns_bell)
-			or (index == ROLL and bags > 0))
+			or (index == ROLL and bags > 0) or (index == WASH and owns_kit))
 
 
 func can_equip(index: int) -> bool:
-	return _available(index, levels[0] > 0, bell, bags_left)
+	return _available(index, levels[0] > 0, bell, bags_left, restore.kit)
 
 
 func equip(index: int) -> bool:
 	if index == equipped or not can_equip(index):
 		return false
 	equipped = index
+	save_game()
+	return true
+
+
+func take_kit() -> bool:
+	if voyage.away() or restore.kit or gold < KIT_PRICE:
+		return false
+	gold -= KIT_PRICE
+	restore.kit = true
+	return equip(WASH)
+
+
+func unlock_bench() -> bool:
+	if restore.unlocked or gold < BENCH_PRICE:
+		return false
+	gold -= BENCH_PRICE
+	restore.unlocked = true
+	save_game()
+	return true
+
+
+func wash(index: int) -> bool:
+	if equipped != WASH or not restore.kit or index < 0 or index >= restore.washed.size() or restore.washed[index]:
+		return false
+	restore.washed[index] = true
+	_refresh()
+	save_game()
+	return true
+
+
+func reclaimable(material: int) -> int:
+	if material < 0 or material >= Restoration.MATERIALS.size():
+		return 0
+	var count := 0
+	for id in cargo:
+		if kind(id) == Restoration.MATERIALS[material]:
+			count += 1
+	return count
+
+
+func can_reclaim(material: int) -> bool:
+	return restore.unlocked and reclaimable(material) > 0
+
+
+func reclaim(material: int) -> bool:
+	if not can_reclaim(material):
+		return false
+	var count := 0
+	for slot in range(cargo.size() - 1, -1, -1):
+		var id := cargo[slot]
+		# kind() identifies a tied sack as a single item, including a material head.
+		if kind(id) != Restoration.MATERIALS[material]:
+			continue
+		cargo.remove_at(slot)
+		_release_slot(id)
+		count += 1
+	restore.reclaimed[material] += count
+	restore.stock[material] += count
+	_refresh()
+	save_game()
+	return true
+
+
+func supply_price() -> int:
+	return Restoration.PRICE
+
+
+func order_materials(amounts: Array) -> bool:
+	if not restore.unlocked or voyage.away() or restore.pending.max() > 0 or amounts.size() != Restoration.MATERIALS.size():
+		return false
+	var count := 0
+	for i in amounts.size():
+		if not _within(amounts[i], restore.needed(i)):
+			return false
+		count += int(amounts[i])
+	var cost_gold := count * supply_price()
+	if count < 1 or count > ORDER_LIMIT or not can_spend(cost_gold) or not voyage.procure():
+		return false
+	gold -= cost_gold
+	for i in amounts.size():
+		restore.pending[i] = int(amounts[i])
+		restore.bought[i] += int(amounts[i])
+	save_game()
+	return true
+
+
+# Called when the Warden returns, before saving the new voyage state.
+func receive_order() -> bool:
+	if voyage.away() or restore.pending.max() == 0:
+		return false
+	for i in restore.pending.size():
+		restore.stock[i] += restore.pending[i]
+	restore.pending.fill(0)
+	return true
+
+
+func craft(part: int) -> bool:
+	if not restore.can_craft(part):
+		return false
+	for material in Restoration.MATERIALS.size():
+		restore.stock[material] -= Restoration.RECIPES[part][material]
+	restore.parts[part] += 1
+	save_game()
+	return true
+
+
+func repair(index: int) -> bool:
+	if not restore.unlocked or index < 0 or index >= restore.fixed.size() or restore.fixed[index]:
+		return false
+	var part := floori(index / float(Restoration.PER_PART))
+	if restore.parts[part] == 0:
+		return false
+	restore.parts[part] -= 1
+	restore.fixed[index] = true
+	_refresh()
 	save_game()
 	return true
 
@@ -356,7 +507,7 @@ func warden_radius() -> float:
 
 
 func assign_station(index: int) -> bool:
-	if levels[3] < 2 or index < 0 or index >= rooms.size() or index == station:
+	if levels[3] < 2 or index < 0 or index >= Levels.GROUND_ROOMS or index == station:
 		return false
 	var door := Plan.door_for_room(index)
 	if door >= 0 and not keys_held[door]:
@@ -395,7 +546,7 @@ func cost(index: int) -> int:
 
 func upgrade(index: int) -> bool:
 	var amount: int = cost(index)
-	if voyage.away() or amount < 0 or locked(index) or gold < amount:
+	if voyage.away() or locked(index) or not can_spend(amount):
 		return false
 	gold -= amount
 	levels[index] += 1
@@ -404,7 +555,14 @@ func upgrade(index: int) -> bool:
 
 
 func _is_scrap(index: int) -> bool:
-	return index % PILES == 1 or index % PILES == 4
+	return index != FRUIT and (index % PILES == 1 or index % PILES == 4)
+
+
+func _release_slot(id: Vector2i) -> void:
+	if _is_scrap(id.x):
+		scrap -= 1
+	else:
+		trash -= 1
 
 
 func door_name(door_id: int) -> String:
@@ -511,6 +669,8 @@ func _bin_limit(bin: int, owned: int) -> int:
 
 
 func deposit(bin: int, id: Vector2i) -> bool:
+	if id.x == FRUIT:
+		return false
 	if bin < 0 or bin >= SACK_BIN or bins[bin].size() >= _bin_limit(bin, robots) or not cargo.has(id):
 		return false
 	if bin >= ROBOT_BIN and sack_heads.has(id):
@@ -522,17 +682,20 @@ func deposit(bin: int, id: Vector2i) -> bool:
 	_store(bin, id)
 	masks[id.x] &= ~(1 << id.y)
 	left[id.x] += 1
-	if _is_scrap(id.x):
-		scrap -= 1
-	else:
-		trash -= 1
+	_release_slot(id)
 	_refresh()
 	save_game()
 	return true
 
 
 func _valid_pose(pose: Vector3) -> bool:
-	return pose.is_finite() and absf(pose.x) <= 34.0 and pose.y >= -47.0 and pose.y <= 34.0
+	if not pose.is_finite():
+		return false
+	var p := Vector2(pose.x, pose.y)
+	match Levels.layer(p):
+		1: return p.x >= 52 and p.x <= 71.5 and p.y >= -7.5 and p.y <= 26
+		2: return p.x >= 148.5 and p.x <= 168 and p.y >= -7.5 and p.y <= 30.5
+		_: return absf(p.x) <= 34.0 and p.y >= -47.0 and p.y <= 34.0
 
 
 func spill(bin: int, id: Vector2i, pose: Vector3) -> bool:
@@ -576,6 +739,39 @@ func clean(index: int, slot: int = -1) -> int:
 	return 1
 
 
+# The four branches regrow independently. Cargo IDs use harvest order so a
+# second lemon from the same branch can share a bag with the first.
+func pick_lemon(index: int) -> bool:
+	if index < 0 or index >= fruit_time.size() or fruit_time[index] > 0.0 or cargo.size() >= capacity():
+		return false
+	cargo.append(Vector2i(FRUIT, harvested))
+	harvested += 1
+	trash += 1
+	fruit_time[index] = GROW_TIME
+	save_game()
+	return true
+
+
+func tick_fruit(delta: float) -> void:
+	if delta <= 0.0 or not is_finite(delta):
+		return
+	var growing := false
+	var ripened := false
+	for i in fruit_time.size():
+		if fruit_time[i] > 0.0:
+			growing = true
+			fruit_time[i] -= delta
+			if fruit_time[i] <= 0.000001:
+				fruit_time[i] = 0.0
+				ripened = true
+	if not growing:
+		return
+	_fruit_elapsed += delta
+	if _fruit_elapsed >= 10.0 or ripened:
+		_fruit_elapsed = 0.0
+		save_game()
+
+
 func _sale_slots(limit: int) -> int:
 	return cargo.size() if limit == -1 else clampi(limit, 0, cargo.size())
 
@@ -595,10 +791,10 @@ func sell(limit: int = -1) -> int:
 	var pieces := slots
 	for i in range(slots):
 		var head := cargo[i]
-		if _is_scrap(head.x):
-			scrap -= 1
-		else:
-			trash -= 1
+		_release_slot(head)
+		if head.x == FRUIT:
+			pieces -= 1
+			continue
 		if not sack_heads.has(head):
 			continue
 		var bin := sack_heads[head]
@@ -714,6 +910,8 @@ func save_game() -> bool:
 		"sorting_gold": _sorting_gold,
 		"voyage": voyage.snapshot(),
 		"archive": archive.snapshot(),
+		"restore": restore.snapshot(),
+		"fruit_time": fruit_time, "harvested": harvested,
 		"robots": robots, "rolls_bought": rolls_bought, "bags_left": bags_left, "sack_heads": sacks,
 		"poses": moved, "bell": bell,
 		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped,
@@ -741,6 +939,8 @@ func save_game() -> bool:
 		ProjectSettings.globalize_path(pending), ProjectSettings.globalize_path(_path)
 	)
 	save_ok = result == OK
+	if save_ok:
+		_fruit_elapsed = 0.0
 	return save_ok
 
 
@@ -785,7 +985,7 @@ func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int, r
 
 
 func total_earned() -> int:
-	return gold + voyage.spent() + _spent(levels, bell, lantern, robots, rolls_bought)
+	return gold + voyage.spent() + restore.spent() + _spent(levels, bell, lantern, robots, rolls_bought)
 
 
 func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
@@ -825,11 +1025,18 @@ func _restore_poses(rows: Variant) -> void:
 # Each ID may occur once across cargo and all bins. The collected mask
 # distinguishes unpaid cargo from pieces that still count toward cleanup.
 func _read_pieces(rows: Variant, limit: int, collected: bool, bits: Array[int],
-		seen: Dictionary, result: Array[Vector2i]) -> bool:
+		seen: Dictionary, result: Array[Vector2i], fruit_limit: int = 0) -> bool:
 	if not rows is Array or rows.size() > limit:
 		return false
 	for row: Variant in rows:
-		if not row is Array or row.size() != 2 or not _within(row[0], bits.size() - 1):
+		if not row is Array or row.size() != 2:
+			return false
+		if collected and _number(row[0]) and row[0] == FRUIT:
+			if not _within(row[1], fruit_limit - 1):
+				return false
+			result.append(Vector2i(FRUIT, int(row[1])))
+			continue
+		if not _within(row[0], bits.size() - 1):
 			return false
 		var pile := int(row[0])
 		if not _within(row[1], units(pile) - 1):
@@ -877,7 +1084,7 @@ func _restore(state: Dictionary) -> bool:
 		return false
 	if new_levels[3] > 0 and new_levels[0] < 2:
 		return false
-	if not _within(state.get("station"), rooms.size() - 1):
+	if not _within(state.get("station"), Levels.GROUND_ROOMS - 1):
 		return false
 	var new_station := int(state["station"])
 	if new_station != 0 and new_levels[3] < 2:
@@ -899,6 +1106,7 @@ func _restore(state: Dictionary) -> bool:
 	var new_masks: Array[int] = []
 	var collected := 0
 	var sold_base := 0
+	var materials: Array[int] = [0, 0, 0, 0]
 	for i in range(piles.size()):
 		var stock := units(i)
 		if not _within(piles[i], stock) or not _within(bits[i], (1 << stock) - 1):
@@ -908,7 +1116,11 @@ func _restore(state: Dictionary) -> bool:
 		var count := 0
 		for slot in range(stock):
 			if mask & (1 << slot):
-				sold_base += Catalog.value(Vector2i(i, slot))
+				var type_name := Catalog.kind(Vector2i(i, slot))
+				sold_base += Catalog.PRICES[type_name]
+				var material := Restoration.MATERIALS.find(type_name)
+				if material >= 0:
+					materials[material] += 1
 				count += 1
 		if count != stock - n:
 			return false
@@ -917,13 +1129,40 @@ func _restore(state: Dictionary) -> bool:
 		collected += count
 
 	var limit := int(tools[1]["values"][new_levels[1]])
+	if not _within(state.get("harvested"), 2147483647):
+		return false
+	var picks := int(state["harvested"])
+	var timers: Variant = state.get("fruit_time")
+	if not timers is Array or timers.size() != FRUIT_COUNT:
+		return false
+	var new_timers: Array[float] = []
+	for timer: Variant in timers:
+		if not _number(timer) or not is_finite(float(timer)) or timer < 0 or timer > GROW_TIME:
+			return false
+		new_timers.append(float(timer))
+	if FRUIT_COUNT - new_timers.count(0.0) > picks:
+		return false
 	var seen := {}
 	var new_cargo: Array[Vector2i] = []
-	if not _read_pieces(state.get("cargo"), limit, true, new_masks, seen, new_cargo):
+	if not _read_pieces(state.get("cargo"), limit, true, new_masks, seen, new_cargo, picks):
 		return false
 	var held_scrap := 0
-	for id in new_cargo:
+	# Fruit never goes into storage. FIFO sales leave a contiguous suffix
+	# of harvest IDs, even when other pieces sit between them in the bag.
+	var sold_fruit := picks
+	var held_debris := 0
+	for i in range(new_cargo.size() - 1, -1, -1):
+		var id := new_cargo[i]
+		if id.x == FRUIT:
+			sold_fruit -= 1
+			if id.y != sold_fruit:
+				return false
+			continue
+		held_debris += 1
 		sold_base -= Catalog.value(id)
+		var material := Restoration.MATERIALS.find(Catalog.kind(id))
+		if material >= 0:
+			materials[material] -= 1
 		if _is_scrap(id.x):
 			held_scrap += 1
 	var held_trash := new_cargo.size() - held_scrap
@@ -979,14 +1218,24 @@ func _restore(state: Dictionary) -> bool:
 		if not new_bins[bin].is_empty() and not assigned.has(bin):
 			return false
 
-	# Putting a carried item back can lower progress after buying the Bell.
-	# Sold pieces never return and bag capacity only grows.
+	# Every cleared piece outside the bag was either sold or reclaimed.
+	var workshop := Restoration.new()
+	if not workshop.read(state.get("restore"), materials):
+		return false
+	var sold_count := collected - held_debris
+	for material in Restoration.MATERIALS.size():
+		sold_count -= workshop.reclaimed[material]
+		sold_base -= workshop.reclaimed[material] * Catalog.PRICES[Restoration.MATERIALS[material]]
+
+	# Depositing a carried item can lower the meter after an unlock. Washing
+	# and repairs are permanent, so only the cargo portion can fluctuate.
 	var extra := mini(limit, mini(MAX_SACKS, used_bags)) * (SACK_CAPACITY - 1)
-	var most_possible := mini(total_pieces(), collected - new_cargo.size() + limit + extra)
-	if not _within(state.get("most_picked"), most_possible) or int(state["most_picked"]) < collected + packed_count:
+	var permanent := workshop.points()
+	var most_possible := permanent + mini(total_pieces(), collected - held_debris + limit + extra)
+	if not _within(state.get("most_picked"), most_possible) or int(state["most_picked"]) < permanent + collected + packed_count:
 		return false
 	var peak := int(state["most_picked"])
-	if new_robots > 0 and peak * 4 < total_pieces():
+	if new_robots > 0 and peak * 4 < total_work():
 		return false
 	for field in ["bell", "lantern", "lantern_lit"]:
 		if typeof(state.get(field)) != TYPE_BOOL:
@@ -994,14 +1243,14 @@ func _restore(state: Dictionary) -> bool:
 	var new_bell: bool = state["bell"]
 	var new_lantern: bool = state["lantern"]
 	var new_lantern_lit: bool = state["lantern_lit"]
-	if new_bell and peak * 2 < total_pieces():
+	if new_bell and peak * 2 < total_work():
 		return false
 	if new_lantern_lit and not new_lantern:
 		return false
-	if not _within(state.get("equipped"), ROLL):
+	if not _within(state.get("equipped"), WASH):
 		return false
 	var new_equipped := int(state["equipped"])
-	if not _available(new_equipped, new_levels[0] > 0, new_bell, new_bags):
+	if not _available(new_equipped, new_levels[0] > 0, new_bell, new_bags, workshop.kit):
 		return false
 
 	var new_claimed: Array[bool] = []
@@ -1022,12 +1271,14 @@ func _restore(state: Dictionary) -> bool:
 	var transit := Voyage.new()
 	if not transit.restore(state.get("voyage")):
 		return false
-	var spent := transit.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_rolls)
+	if transit.ordering != (workshop.pending.max() > 0):
+		return false
+	var spent := transit.spent() + workshop.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_rolls)
 	# Sorting bonuses were earned at the rank held on each sale.
-	var max_bonus := (collected - new_cargo.size()) * int(tools[2]["values"][new_levels[2]])
+	var max_bonus := sold_count * int(tools[2]["values"][new_levels[2]])
 	if not _within(state.get("sorting_gold"), max_bonus):
 		return false
-	var balance := sold_base + int(state["sorting_gold"]) + find_gold - spent
+	var balance := sold_base + int(state["sorting_gold"]) + find_gold + sold_fruit * LEMON_PRICE - spent
 	if not _within(state.get("gold"), balance) or int(state["gold"]) != balance:
 		return false
 	if not archive.restore(state.get("archive", {"collected": [], "read": []})):
@@ -1035,6 +1286,10 @@ func _restore(state: Dictionary) -> bool:
 
 	# Commit only after validating the entire snapshot.
 	voyage = transit
+	restore = workshop
+	harvested = picks
+	fruit_time = new_timers
+	_fruit_elapsed = 0.0
 	keys_held = new_keys
 	opened = new_opened
 	bins = new_bins

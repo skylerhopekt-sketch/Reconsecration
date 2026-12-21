@@ -3,6 +3,7 @@ extends SceneTree
 ## Exercise the same ledger used by the journal with disposable, isolated saves.
 
 const Ledger := preload("res://scripts/ledger.gd")
+const Restoration := preload("res://tests/finish_restoration.gd")
 var failures: int = 0
 
 
@@ -25,7 +26,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("All 25 manual claims, sale receipts, ordinary sales and v5 save checks passed.")
+		print("All 25 manual claims, sale receipts, ordinary sales and save checks passed.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -55,7 +56,7 @@ func check_route(game: Ledger, path: String) -> void:
 	check(game.sell_find(-1) == 0 and game.sell_find(25) == 0, "sale bounds")
 	check(game.sell_finds() == 0 and game.found_count() == 0, "empty journal")
 
-	# Start in the Sanctuary, clearing each pile by hand and ending in the nave.
+	# Start on the roof, clearing each pile by hand and ending in the nave.
 	var found: int = 0
 	var first_sale: int = 0
 	for pile in range(game.left.size() - 1, -1, -1):
@@ -102,18 +103,19 @@ func check_route(game: Ledger, path: String) -> void:
 			check(resumed.sell_find(index) == 0 and resumed.gold == game.gold, "single receipt cannot pay twice")
 
 	check(game.found_count() == 24 and game.finds_value() == expected - first_sale - 45, "one unclaimed painting")
-	check(not game.completed and game.price() > 0, "ordinary last sale still required")
+	check(Restoration.finish(game), "fund repairs from ordinary sales")
+	check(game.finished_work() and not game.completed and game.price() > 0, "ordinary last sale still required")
 	game.sell()
-	check(game.completed and game.gold == ordinary + first_sale, "unsold finds permit completion")
+	check(game.completed and game.gold == ordinary + first_sale - Restoration.COST, "unsold finds permit completion")
 	var painting := game.find_at(0)
-	check(game.load_game() and game.completed and game.exposed(painting), "unclaimed painting persists after ending")
+	check(game.load_game() and game.completed and game.exposed(painting), "unclaimed painting persists after completion")
 	check(not game.discovered(painting) and game.claim_find(painting), "claim after final sale")
 	check(game.load_game() and game.completed and game.found_count() == 25, "completed journal persists")
 	check(not game.claim_find(painting) and game.finds_value() == expected - first_sale, "complete journal")
 	check(game.sale_total() == first_sale, "ordinary sale leaves remaining discoveries available")
 	check(game.sell_finds() == expected - first_sale, "bulk sale after completion")
 	check(game.sell_finds() == 0 and game.finds_value() == 0, "bulk sale is final")
-	check(game.sale_total() == expected and game.gold == ordinary + expected, "full proceeds")
+	check(game.sale_total() == expected and game.gold == ordinary + expected - Restoration.COST, "full proceeds")
 	var saved: Ledger = Ledger.new(path)
 	check(saved.load_game() and saved.completed, "completed game reloads")
 	check(saved.sold == game.sold and saved.sale_total() == expected, "all receipts restored")

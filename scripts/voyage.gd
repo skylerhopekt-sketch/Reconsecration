@@ -7,12 +7,14 @@ const ROUND_TRIP := 180.0
 var rank := 0
 var load_count := 0
 var seconds := 0.0
+var ordering := false
 
 
 func reset() -> void:
 	rank = 0
 	load_count = 0
 	seconds = 0.0
+	ordering = false
 
 
 func capacity() -> int:
@@ -43,35 +45,47 @@ func space() -> int:
 
 
 func accept(count: int) -> void:
-	assert(count >= 0 and count <= space() and not away())
+	if count <= 0 or count > space() or away():
+		return
 	load_count += count
 	if space() == 0:
 		seconds = ROUND_TRIP
 
 
+func procure() -> bool:
+	if away() or ordering or space() <= 0:
+		return false
+	ordering = true
+	seconds = ROUND_TRIP
+	return true
+
+
 func tick(dt: float) -> bool:
-	if not away():
+	if not away() or not is_finite(dt):
 		return false
 	seconds = maxf(0.0, seconds - maxf(0.0, dt))
 	if away():
 		return false
-	load_count = 0
+	if not ordering:
+		load_count = 0
+	ordering = false
 	return true
 
 
 func status() -> String:
 	if away():
 		var t := ceili(seconds)
-		return "At dump   ·   %dm %02ds" % [floori(t / 60.0), t % 60]
+		var mission := "Collecting materials" if ordering else "At dump"
+		return "%s   ·   %dm %02ds" % [mission, floori(t / 60.0), t % 60]
 	return "Warden   ·   %d / %d" % [load_count, capacity()]
 
 
 func snapshot() -> Dictionary:
-	return {"rank": rank, "load": load_count, "seconds": seconds}
+	return {"rank": rank, "load": load_count, "seconds": seconds, "ordering": ordering}
 
 
 func restore(data: Variant) -> bool:
-	if not data is Dictionary:
+	if not data is Dictionary or not data.get("ordering") is bool:
 		return false
 	for key in ["rank", "load", "seconds"]:
 		var n: Variant = data.get(key)
@@ -82,9 +96,12 @@ func restore(data: Variant) -> bool:
 	if data.rank > COSTS.size() or data.seconds > ROUND_TRIP:
 		return false
 	var limit: int = CAPACITIES[int(data.rank)]
-	if data.load > limit or (data.load == limit) != (data.seconds > 0):
+	if data.load > limit or (data.ordering and data.load == limit):
+		return false
+	if (data.ordering or data.load == limit) != (data.seconds > 0):
 		return false
 	rank = int(data.rank)
 	load_count = int(data.load)
 	seconds = float(data.seconds)
+	ordering = data.ordering
 	return true

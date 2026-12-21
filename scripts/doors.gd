@@ -1,6 +1,6 @@
 extends Node3D
 ## Paired pocket doors sit inside the gallery partitions. The keyring controls
-## access. Once found, a key works from either side for the rest of the vigil.
+## access. Once found, a key works from either side once unlocked.
 
 const REACH := 2.55
 const TRAVEL := 1.15

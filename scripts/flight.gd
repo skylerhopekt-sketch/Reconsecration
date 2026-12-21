@@ -2,6 +2,7 @@ extends Node3D
 ## Warden shares the player's walkable grid. Navigation uses (world X, -world Z).
 ## The origin stays at the floating helm so interaction rays follow the drone.
 
+const Levels := preload("res://scripts/levels.gd")
 const FRAME: PackedScene = preload("res://assets/warden.glb")
 const START := Vector2(1.40, 4.20)
 const HEIGHT := 1.43
@@ -17,7 +18,8 @@ var _jets: OmniLight3D
 var _route := PackedVector2Array()
 var _next := 0
 var _flash := 0.0
-var _armor: Array[GeometryInstance3D] = []
+var _armor: Array[MeshInstance3D] = []
+var _targets: Array[TriangleMesh] = []
 var _dump := false
 var _inbound := false
 var _home_yaw := 0.0
@@ -33,10 +35,26 @@ func setup(game) -> void:
 	name = "Warden"
 	_frame = FRAME.instantiate() as Node3D
 	add_child(_frame)
-	_armor.assign(_frame.find_children("*","GeometryInstance3D",true,false))
+	_armor.assign(_frame.find_children("*","MeshInstance3D",true,false))
+	for part in _armor:
+		_targets.append(part.mesh.generate_triangle_mesh())
 	_visor = _lamp(Vector3(0, .20, .45), Color(1, .66, .29), 1.35)
 	_jets = _lamp(Vector3(0, -.69, .02), Color(1, .49, .18), 1.85)
 	reset()
+
+
+# Test the visible armour itself so the gaps between the fins remain usable.
+func under_reticle() -> bool:
+	if moving or not is_visible_in_tree():
+		return false
+	var camera: Camera3D = _game.eyes
+	for i in _armor.size():
+		var part := _armor[i]
+		var inv := part.global_transform.affine_inverse()
+		var hit := _targets[i].intersect_ray(inv * camera.global_position, inv.basis * -camera.global_basis.z)
+		if not hit.is_empty() and _game._visible_from_here(part.to_global(hit.position)):
+			return true
+	return false
 
 
 func _lamp(offset: Vector3, tint: Color, radius: float) -> OmniLight3D:
@@ -84,7 +102,7 @@ func _take_post() -> void:
 
 
 func dispatch(room: int) -> bool:
-	if moving or room < 0 or room >= _game.book.rooms.size() or room == _game.book.station:
+	if moving or room < 0 or room >= Levels.GROUND_ROOMS or room == _game.book.station:
 		return false
 	var here := Vector2(global_position.x, -global_position.z)
 	var route := _grid.get_point_path(_game._nearest_cell(here), _game._nearest_cell(_post(room)))
@@ -150,7 +168,7 @@ func _airway() -> PackedVector2Array:
 	# Allow for both turbines and pauldrons at cruising height. Pocket
 	# doors monitor _route and open ahead of an authorized flight.
 	var grid := AStarGrid2D.new()
-	grid.region = _grid.region
+	grid.region = _game.GROUND_REGION
 	grid.cell_size = _grid.cell_size
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()

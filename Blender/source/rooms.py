@@ -1,4 +1,4 @@
-"""Floor-level layout for the sixteen stations of the first vigil.
+"""Floor-level layout for the sixteen stations on the ground floor.
 
 Metres, Z up. The final entry in each room tuple is a camera roll about
 the vertical axis for orienting the debris. Piles 1 and 4 are always metal.

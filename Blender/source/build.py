@@ -136,7 +136,7 @@ if hasattr(debris,'nest'):
         alt.rotation_euler.z=random.Random(str(pos)).uniform(0,6.28)
 col=collection('IV   Salvage')
 from rooms import rooms,views as new_views
-order=[r['id'] for r in json.loads((base/'game/assets/vigil.json').read_text())['rooms']]
+order=[r['id'] for r in json.loads((base/'game/assets/temple.json').read_text())['rooms'][:len(rooms)]]
 assert list(rooms)==order
 placements=[rooms[room][0] for room in order]
 g.data['order']=order
@@ -209,7 +209,7 @@ views={
  'west':((-19.35,17.52,1.953),(-24.5,17.5,.53),16.74),
  'east':((19.35,17.52,1.953),(24.5,17.5,.53),16.74),
  'choir':((0,19.1,2.631),(0,25.68,.616),14.5),
- 'vigil':((-.09,2.073,1.562),(0,19.3,4.7),18),
+ 'nave_entrance':((-.09,2.073,1.562),(0,19.3,4.7),18),
  'nest':((5.886,10.747,.724),(6.95,11.47,.088),38),
  'threshold':((-6.27,16.95,1.5),(-12.13,17.82,1.63),22),
  'circle':((3.96,21.79,2.533),(0,24.811,.632),21),
@@ -224,7 +224,7 @@ for name,(pos,aim,lens) in views.items():
     col.objects.link(ob)
     ob.location=pos
     ob.rotation_euler=(Vector(aim)-ob.location).to_track_quat('-Z','Y').to_euler()
-scene.camera=bpy.data.objects['vigil']
+scene.camera=bpy.data.objects['nave_entrance']
 for screen in bpy.data.screens:
     for area in screen.areas:
         if area.type=='VIEW_3D':

@@ -80,11 +80,12 @@ static func _groups(arrays: Array) -> Array:
 	return groups.values()
 
 
-static func _owner(set_name: String, bounds: AABB, tapers: Array[Taper]) -> int:
-	# Leave flat chalk, cuts, ash rings and tiny scattered wax beads in place.
-	# The shortest actual wick is 12 mm high. Wax beads are 8 mm high.
-	if set_name == FLOOR and bounds.size.y < .010:
-		return -1
+static func _owner(set_name: String, label: String, bounds: AABB, tapers: Array[Taper]) -> int:
+	if set_name == FLOOR:
+		# Washing removes the marks on the stone. A taper keeps its own
+		# dripping sides, wick and flame. The low wax pools stay on Traces.
+		if bounds.size.y < .010 or (label == "wax" and bounds.end.y < .030 and bounds.size.x > .10):
+			return -1
 	var best := INF
 	var owner := -1
 	var center := bounds.get_center()
@@ -156,7 +157,7 @@ static func _split(node: MeshInstance3D, set_name: String, tapers: Array[Taper])
 			var bounds := AABB(vertices[island[0]], Vector3.ZERO)
 			for index in island:
 				bounds = bounds.expand(vertices[index])
-			var id := _owner(set_name, bounds, tapers)
+			var id := _owner(set_name, label, bounds, tapers)
 			if not grouped.has(id):
 				grouped[id] = PackedInt32Array()
 			grouped[id].append_array(island)

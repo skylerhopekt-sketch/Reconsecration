@@ -2,7 +2,7 @@
 
 The Warden is the faction’s buyer. His first post is in the nave. The amber visor marks the place to turn in your first load. Start by the left pews for ordinary refuse, or pick up scrap on the right. A candle alone buys the first bag. Prices appear under the reticle and in Inventory.
 
-The connecting lines show which ranks open the next branch. A lock marks a prerequisite. The diamonds record purchased ranks. A plus beside the price means you have enough gold. Open **Esc → Upgrades** and click a seal to buy a rank. The Warden offers the lantern and Survey Bell in person.
+The connecting lines show which ranks open the next branch. A lock marks a prerequisite. The diamonds record purchased ranks. A plus beside the price means you have enough gold. Aim at the Warden and open **Esc → Upgrades** and click a seal to buy a rank. The Warden offers the lantern and Survey Bell in person.
 
 ## First purchases
 
@@ -14,13 +14,19 @@ The connecting lines show which ranks open the next branch. A lock marks a prere
 | Straw broom | 20 gold | Left-click to push one object within 3.2 m. Right-click to gather. Sorting opens. |
 | Birch broom | 40 gold | Each stroke can push or gather two pieces. Warden upgrades open. |
 
+## Washing and repairs
+
+The Warden sells the complete wash kit for 60 gold. Workbench access costs 120 gold at the eastern side of the courtyard. Both purchases are permanent and independent. Each wash earns eight restoration points. Each fitted replacement earns sixteen. The [recipe list](../README.md#restoring-the-temple) covers stained glass, paving and woodwork.
+
+After you unlock the bench, the Warden can fetch lumber, stone, glass and metal. **Order materials** lists the remaining shortages. Each piece costs 45 gold. Combine up to 12 in one three-minute trip. The Warden delivers to the workbench and keeps his existing cargo. Stock up on tools before you send him out. The four lemons by the graveyard gate sell for 15 gold each and grow back in two minutes of active play.
+
 ## Light and sound
 
 A **15-gold lantern** clips to the belt and frees your main hand for the broom or Survey Bell. Middle-click to toggle the flame, or select the belt slot in **Tab → Inventory**. Turn the mouse wheel to cycle through the items you own. The bag holds your load through every switch.
 
-Temple Reconsecration rises with each piece taken into your hand or bag. At 874 of 1,748 pieces the meter reads **50.00%**. Approach the stationary Warden and press **E** to sell any load. Press **E** with empty cargo to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent for that vigil.
+Temple Reconsecration rises with each piece taken into your hand or bag. At 1,336 of 2,672 restoration points the meter reads **50.00%**. Aim at the stationary Warden and press **E** to sell any load. Press **E** with empty cargo to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
 
-Equip the bell and left-click to mark the nearest accessible item on the floor or in storage. Right-click to silence it. The ring, plan and compass track the same piece for 12 seconds or until pickup. You can ring again after six seconds. If a piece is inside furniture, follow the compass to the marked handle. The bell skips rooms whose keys you still need. The mark moves with the item, even if your broom sends it into a different room. Each piece counts once toward 100%. Selling rare finds is optional.
+Equip the bell and left-click to mark the nearest accessible item on the floor or in storage. Right-click to silence it. The ring, plan and compass track the same piece for 12 seconds or until pickup. You can ring again after six seconds. If a piece is inside furniture, follow the compass to the marked handle. The bell skips rooms whose keys you still need. The mark moves with the item, even if your broom sends it into a different room. Each piece counts once toward 100%. After the last accessible piece, the bell locates unfinished washing and repairs. Selling rare finds is optional.
 
 ## Where to spend the next coin
 
@@ -40,7 +46,7 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 
 **For a faster sweep**, put gold into the broom. Ranks increase reach, tempo, pushing force and the width of the stroke. At IV the brass-bound broom catches metal along the sides of its arc. The final broom reaches 6.5 m. The stonework still stops a stroke. Switch to your hand to take a single object within 2.5 m.
 
-**For a shorter walk**, buy Warden I for 54 gold, then Warden II for 110. The second rank includes a station permit. Stand in another accessible area and choose **Tab → Assign post**. The Warden travels to a fixed post in that area and stays until you issue another order. The assignment persists across saves. Wait for him to arrive, then press **E** within range and line of sight to trade. All six ranks extend his trading range.
+**For a shorter walk**, buy Warden I for 54 gold, then Warden II for 110. The second rank includes a station permit. Stand in another accessible ground-level area and choose **Tab → Assign post**. The Warden travels to a fixed post in that area and stays until you issue another order. The assignment persists across saves. Wait for him to arrive, then aim at his armor and press **E** within range to trade. All six ranks extend his trading range.
 
 **For directions**, open the plan with **M**. Press **X** to cancel a mark and locate the Warden. After a bell mark expires, a full bag automatically points back to him.
 
@@ -56,4 +62,4 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 | [50 Trillion Grains of Sand](https://store.steampowered.com/app/5589520/50_Trillion_Grains_Of_Sand/) | Different progression paths and automated deliveries shorten hauling time. | The player can invest in collecting faster, carrying farther, earning more per piece or choosing the buyer’s post. |
 | [Voices of the Void](https://voicesofthevoid.wiki.gg/wiki/Guides/Main_Computer) | Inventory can be delivered to the base and installed by hand. | The player sees the bag fill, swings the broom and meets a physical machine to get paid. |
 
-Game balance lives in [vigil.json](../assets/vigil.json). The [ledger](../scripts/ledger.gd) controls purchase gates, masks, receipts and migration.
+Game balance lives in [temple.json](../assets/temple.json). The [ledger](../scripts/ledger.gd) controls purchase gates, masks, receipts and saved progress.

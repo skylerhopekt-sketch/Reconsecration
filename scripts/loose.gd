@@ -1,6 +1,7 @@
 extends Node3D
 ## One physical prop per ledger bit. A collected piece keeps its place in the
 ## layout so a reload never rearranges the remaining rubbish.
+const Levels := preload("res://scripts/levels.gd")
 const Plan := preload("res://scripts/storage_plan.gd")
 const Catalog := preload("res://scripts/salvage.gd")
 const Camp := preload("res://scripts/camp.gd")
@@ -49,6 +50,10 @@ func setup(game) -> void:
 			radius *= 1.09
 		variants[entry.node] = [original.mesh, radius]
 	library.free()
+	for id: String in ["Lumber","Stone","Glass","Metal"]:
+		var fragment: Mesh = preload("res://scripts/work_models.gd").model(id)
+		var size := fragment.get_aabb().size
+		variants[id] = [fragment, maxf(size.x,size.z)*.535]
 	for pos: Vector3 in game.find_points:
 		_reserve(Vector2(pos.x, -pos.z), 0.285)
 	var architecture := game.get_node("Architecture") as Node3D
@@ -179,7 +184,7 @@ func _arrange(room: int) -> void:
 			_reserve(point, radius)
 			var height := float(_game.layout["piles"][i][2])
 			var obj := _props[index]
-			obj.position = Vector3(point.x, height, -point.y)
+			obj.position = Levels.point(point, height)
 			_rest[index] = obj.transform
 
 
@@ -212,11 +217,14 @@ func nearest(p: Vector2) -> Vector2i:
 			if bin >= _game.book.SACK_BIN:
 				continue # The sack lead is tracked instead.
 			var point: Vector3 = _game.container_point(bin) if bin >= 0 else spot(i, slot)
-			var at := Vector2(point.x, -point.z)
+			var at := Levels.plan(point)
 			var door := Plan.door_for_room(_game.area_at(at))
 			if door >= 0 and _game.doors.locked(door):
 				continue
 			var distance := p.distance_squared_to(at)
+			# Finish the current floor first. Other floors are reached by lift.
+			if Levels.layer(p) != Levels.layer(at):
+				distance = 10000.0 + at.distance_squared_to(Levels.STOPS[Levels.layer(at)])
 			if distance < best:
 				best = distance
 				id = Vector2i(i, slot)
@@ -302,7 +310,7 @@ func _spill_spots(center: Vector2, room: int, items: Array) -> Array[Vector3]:
 			trial += 1
 			if not _clear(p) or _game.area_at(p) != room or not _fits(p, radius):
 				continue
-			if not _game._visible_from_here(Vector3(p.x, .18, -p.y)):
+			if not _game._visible_from_here(Levels.point(p, .18)):
 				continue
 			_reserve(p, radius)
 			positions.append(Vector3(p.x, p.y, randf_range(-PI, PI)))

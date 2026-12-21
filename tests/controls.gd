@@ -62,10 +62,92 @@ func capture(file: String) -> void:
 	check(image.save_png(folder.path_join(file)) == OK, "Capture " + file)
 
 
+func face_warden() -> void:
+	game.player.position = Vector3(.25, .03, -3.75)
+	var offset: Vector3 = game.warden.global_position - game.eyes.global_position
+	game.player.rotation.y = atan2(-offset.x, -offset.z)
+	game.eyes.rotation.x = atan2(offset.y, Vector2(offset.x, offset.z).length())
+	await physics_frame
+	await physics_frame
+
+
+func check_portraits() -> void:
+	var studies = game.hud.portraits
+	var names: Array = game.book.Catalog.PRICES.keys()
+	for name in ["Sack","lamp","lamp_off","survey","warden","robot","roll","key","bucket","sponge","soap","tile","rail","pane","Lemon"]:
+		names.append(name)
+	for rank in range(1, 10):
+		var levels := [rank, rank, 0, 0]
+		for tool in ["broom","bag"]:
+			var id: String = tool + str(rank)
+			check(studies.resolve(tool, levels) == id, "Rank portrait " + id)
+			names.append(id)
+	var unique := {}
+	for id in names:
+		check(studies.cells.has(id), "Asset portrait " + id)
+		if studies.cells.has(id):
+			var cell: Rect2 = studies.cells[id]
+			check(not unique.has(cell) and cell.has_area(), "Unique portrait " + id)
+			unique[cell] = true
+	check(unique.size() == 72, "39 salvage types, 18 tool ranks and 15 other models")
+
+
+func look_from(at: Vector3, subject: Vector3) -> void:
+	game.player.position = at
+	game.player.velocity = Vector3.ZERO
+	var offset: Vector3 = subject - game.eyes.global_position
+	game.player.rotation.y = atan2(-offset.x, -offset.z)
+	game.eyes.rotation.x = atan2(offset.y, Vector2(offset.x, offset.z).length())
+	await physics_frame
+	await physics_frame
+	await physics_frame
+
+
+func lift_menu() -> void:
+	await look_from(Vector3(-7.5,.03,9), Vector3(-10,1.5,9))
+	await key(KEY_E)
+	await physics_frame
+	await process_frame
+	check(game.mode == "lift", "Courtyard lift with E")
+	await capture("Reconsecration-Lift.png")
+	await click("take_lift", 1)
+	check(game.mode == "ride", "Board the lift through a destination button")
+	# The upper suite tests the continuous ride. Skip the intervening
+	# frames here so software rendering can spend its time on the views.
+	for frame in 300:
+		if game.mode != "ride":
+			break
+		game._physics_process(1.0/60.0)
+	check(game.level == 1 and game.mode == "walk", "The gallery landing")
+	await look_from(Vector3(-12.25,5.63,-8.24),Vector3(-26,7.9,-8.24))
+	await capture("Reconsecration-Gallery.png")
+	await look_from(Vector3(-19,5.63,-14.2),Vector3(-24,7.55,-22))
+	await capture("Reconsecration-Archive.png")
+	await key(KEY_M)
+	check(game.hud.map_floor == 1, "Second floor map opens locally")
+	await capture("Reconsecration-Second-Floor.png")
+	await click("sheet", 2)
+	check(game.hud.map_floor == 2, "Switch to the roof plan")
+	await key(KEY_M)
+	await look_from(Vector3(-10,5.63,6.35), Vector3(-10,7,9))
+	await key(KEY_E)
+	await physics_frame
+	await process_frame
+	await click("take_lift", 2)
+	for frame in 300:
+		if game.mode != "ride":
+			break
+		game._physics_process(1.0/60.0)
+	check(game.level == 2 and game.mode == "walk", "Arrive on the roof")
+	await look_from(Vector3(-9.65,15.63,-2.5),Vector3(-1,16.25,-12))
+	await capture("Reconsecration-Roof.png")
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
 	root.add_child(game)
+	check_portraits()
 	game.open("walk")
 	await process_frame
 	await process_frame
@@ -85,11 +167,41 @@ func run() -> void:
 	check(game.mode == "walk" and game.guide_warden, "Compass tab")
 	await key(KEY_X)
 	check(not game.guide_warden, "Compass toggle")
-	game.open("tools")
+	await face_warden()
+	await key(KEY_E)
+	await physics_frame
+	check(game.mode == "tools", "Aim and press E to trade")
+	await process_frame
+	await process_frame
+	game.book.gold = 280
 	await process_frame
 	await process_frame
 	await capture("Reconsecration-Shop.png")
+	await click("buy_kit")
+	check(game.book.restore.kit and game.book.gold == 220, "Paid wash kit through shop")
 	await key(KEY_ESCAPE)
+	await look_from(game.workbench.approach(),game.workbench.point())
+	await key(KEY_E)
+	await physics_frame
+	await process_frame
+	check(game.mode == "bench" and not game.book.restore.unlocked,"Workbench starts locked")
+	await capture("Reconsecration-Unlock.png")
+	await click("unlock_bench")
+	check(game.book.restore.unlocked and game.book.gold == 100,"Paid permanent bench access")
+	await capture("Reconsecration-Workbench.png")
+	await key(KEY_ESCAPE)
+	await face_warden()
+	await key(KEY_E)
+	await physics_frame
+	await process_frame
+	await click("orders")
+	await click("order_more",0)
+	await click("order_more",3)
+	await capture("Reconsecration-Orders.png")
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	check(game.mode == "walk" and game.book.gold == 100 and not game.book.voyage.away(), "Cancel an order without dispatch or charge")
+	game.equip(game.book.HAND)
 	# Exercise a real drawer from the viewport, with the default one-piece hand.
 	var bin: int = game.Plan.KEYS[0]
 	var at: Vector2 = game.storage.approach(bin)
@@ -119,6 +231,7 @@ func run() -> void:
 	else:
 		check(false, "Aimed E opens the first key drawer")
 	# A disposable profile lets the buttons exercise all four main items.
+	await face_warden()
 	game.book.gold = 400
 	game.buy(1)
 	game.buy(1)
@@ -143,7 +256,7 @@ func run() -> void:
 	await capture("Reconsecration-Journal.png")
 	await key(KEY_ESCAPE)
 	check(game.mode == "kit", "Return from journal to inventory")
-	for index in [2, 3, 0, 1]:
+	for index in [2, 3, 4, 0, 1]:
 		await click("equip", index)
 		check(game.mode == "walk" and game.book.equipped == index, "Select main item %d" % index)
 		check(game.lamp.visible and game.book.lantern_lit, "Lantern retained")
@@ -152,9 +265,12 @@ func run() -> void:
 	check(game.mode == "walk" and game.broom_equipped and not game.lamp.visible, "Independent belt slot")
 	check(game.held_button == MOUSE_BUTTON_NONE and game.pressed_button == MOUSE_BUTTON_NONE
 			and game.book.total_left() == before and game.wait == 0, "Menu clicks stay in menus")
+	await look_from(Vector3(4.2,.03,23.4),Vector3(5.65,1.8,18.9))
+	await capture("Reconsecration-Lemon-Tree.png")
+	await lift_menu()
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not errors:
-		print("PASS | Esc tabs, keyboard and click navigation, main slot and independent lantern")
+		print("PASS | Esc tabs, keyboard and click navigation, main slot, lantern, 72 model portraits and lift menu")
 	quit(1 if errors else 0)

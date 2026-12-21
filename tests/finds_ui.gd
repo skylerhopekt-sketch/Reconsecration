@@ -40,7 +40,7 @@ func meet_warden() -> bool:
 		var cell := game._nearest_cell(w + Vector2.UP.rotated(TAU*i/12)*1.25)
 		var p := Vector2(cell) * game.STEP
 		game.player.position = Vector3(p.x, .01, -p.y)
-		look(Vector3(w.x, 1.3, -w.y))
+		look(game.warden.global_position)
 		if game._in_range():
 			return true
 	return false

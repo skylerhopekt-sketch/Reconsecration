@@ -1,5 +1,6 @@
 """Package the tested Windows build and the tracked project for the same release."""
 from hashlib import file_digest
+from refresh_browser import refresh_browser
 from pathlib import Path
 from shutil import copyfileobj
 from subprocess import check_output
@@ -53,21 +54,28 @@ def main(exe):
         archive.writestr('Start-Here.txt', welcome)
         for info in sorted((ROOT / 'Licenses').glob('*.txt')):
             archive.write(info, 'Licenses/' + info.name)
+    html = OUT / "Reconsecration.html"
+    html.write_bytes(refresh_browser(ROOT / "Source/Web/embedded.archive"))
     with ZipFile(full, 'w', ZIP_DEFLATED, compresslevel=5) as archive:
         for item in sources():
-            archive.write(ROOT / item, 'Reconsecration/' + item)
+            if item == 'Source/Web/embedded.archive':
+                archive.write(html, 'Reconsecration/Browser/Reconsecration.html')
+            else:
+                archive.write(ROOT / item, 'Reconsecration/' + item)
         archive.writestr('Reconsecration/Windows/.gdignore', '')
         with ZipFile(windows) as built:
             for item in built.namelist():
                 with built.open(item) as src, archive.open('Reconsecration/Windows/' + item, 'w') as dest:
                     copyfileobj(src, dest)
-    for path in (windows, full):
+    for path in (windows, full, html):
+        if path == html:
+            continue
         with ZipFile(path) as archive:
             if archive.testzip():
                 raise ValueError('Invalid archive ' + path.name)
             print('Verified', path.name, path.stat().st_size)
     (OUT / 'SHA256SUMS.txt').write_text(''.join(
-        f'{digest(path)}  {path.name}\n' for path in (windows, full)
+        f'{digest(path)}  {path.name}\n' for path in (windows, full, html)
     ), encoding='utf-8')
 
 

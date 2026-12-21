@@ -5,6 +5,8 @@ extends SceneTree
 
 const Temple = preload("res://scripts/temple.gd")
 const Scene = preload("res://temple.tscn")
+const Levels := preload("res://scripts/levels.gd")
+const Restoration := preload("res://tests/finish_restoration.gd")
 var game: Temple
 var slot := "user://smoke-%d.json" % Time.get_ticks_usec()
 var errors := 0
@@ -39,7 +41,20 @@ func aim(point: Vector3) -> void:
 
 
 func stand(at: Vector2) -> void:
-	game.player.position = Vector3(at.x, .01, -at.y)
+	game.level = Levels.layer(at)
+	game.player.position = Levels.point(at, .01)
+
+
+# As with each pickup angle, stage the player at the destination once the
+# route is verified. The continuous walk test operates the lift in person.
+func route_start(destination: Vector2) -> Vector2i:
+	var start := game._nearest_cell(game.plan())
+	var floor_id := Levels.layer(destination)
+	if game.level == floor_id:
+		return start
+	var stop := game._nearest_cell(Levels.STOPS[game.level])
+	check(not game.grid.get_point_path(start, stop).is_empty(), "Cannot reach lift from %s" % game.plan())
+	return game._nearest_cell(Levels.STOPS[floor_id])
 
 
 func target_stack() -> bool:
@@ -72,9 +87,9 @@ func target_stack() -> bool:
 
 
 func approach(index: int) -> bool:
-	var start := game._nearest_cell(game.plan())
 	var first := game.loose.spot(index, 0)
-	var goal := game._nearest_cell(Vector2(first.x, -first.z))
+	var start := route_start(Levels.plan(first))
+	var goal := game._nearest_cell(Levels.plan(first))
 	var route := game.grid.get_point_path(start, goal)
 	if not check(not route.is_empty(), "No route to pile %d" % index):
 		return false
@@ -84,11 +99,11 @@ func approach(index: int) -> bool:
 
 func find_warden() -> bool:
 	var w := game.warden_plan()
-	var start := game._nearest_cell(game.plan())
+	var start := route_start(w)
 	for i in range(16):
 		var cell := game._nearest_cell(w + Vector2.RIGHT.rotated(i*TAU/16) * 1.4)
 		stand(Vector2(cell) * game.STEP)
-		aim(Vector3(w.x, 1.3, -w.y))
+		aim(game.warden.global_position)
 		if game._in_range() and not game.grid.get_point_path(start, cell).is_empty():
 			return true
 	return check(false, "No accessible handover point near Warden at %s" % w)
@@ -275,7 +290,7 @@ func take(index: int, piece: int) -> bool:
 	for angle in range(-1, 32):
 		if angle >= 0:
 			var radius := 1.18 if angle < 16 else 1.95
-			var around := Vector2(point.x,-point.z) + Vector2.RIGHT.rotated(angle*TAU/16)*radius
+			var around := Levels.plan(point) + Vector2.RIGHT.rotated(angle*TAU/16)*radius
 			var cell := game._nearest_cell(around)
 			if appended and game.grid.get_point_path(source, cell).is_empty():
 				continue
@@ -290,7 +305,7 @@ func take(index: int, piece: int) -> bool:
 			continue
 		if appended:
 			extra += 1
-			if point.y > .5:
+			if point.y - Levels.surface(Levels.plan(point)) > .5:
 				elevated += 1
 		count += 1
 		return check(not prop.visible and book.masks[index] == (prior | (1 << piece)) and book.left[index] == remaining-1
@@ -372,7 +387,7 @@ func run() -> void:
 	check(total > original and total == book.total_pieces() and book.total_left() == total
 			and book.capacity() == 1, "Starting inventory includes the added clutter")
 	check(book.locked(0) and not book.locked(1) and book.locked(2) and book.locked(3), "Shop prerequisites")
-	check(game.points.size() == 96 and game.find_models.size() == 25, "Missing placements")
+	check(game.points.size() == 114 and game.find_models.size() == 25, "Missing placements")
 	check(game.eyes.far > 160 and game.eyes.environment != null, "Missing sky or distant hills")
 	check(game.player.is_on_floor(), "No floor at the entrance")
 	aim(game.loose.spot(0, 0))
@@ -387,7 +402,7 @@ func run() -> void:
 	target_stack()
 	# Clear one cluster in every room before finishing any area. Start in
 	# the Sanctuary and end in the eastern cemetery with the nave in between.
-	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 14]
+	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 16, 17, 18, 14]
 	for cluster: int in [0, 5, 2, 1, 3, 4]:
 		for room: int in route:
 			var pile := room * book.PILES + cluster
@@ -405,7 +420,7 @@ func run() -> void:
 		if cluster == 0:
 			var midway := Temple.Ledger.new(slot)
 			check(midway.load_game() and midway.masks == book.masks and midway.left == book.left,
-					"Mixed partial progress in all 16 areas failed to reload")
+					"Mixed partial progress in all 19 areas failed to reload")
 	check(count == total and positions.size() == count and book.total_left() == 0, "Incomplete walkthrough")
 	check(extra == total - original and elevated > 0, "All added items and elevated clutter were targeted in place")
 	check(prices.size() == Temple.Ledger.Catalog.PRICES.size(), "Every catalogued item type was priced")
@@ -413,17 +428,20 @@ func run() -> void:
 		check(book.levels[0] >= 2 and book.levels[1] >= 2 and book.levels[2] >= 1 and book.levels[3] >= 1,
 				"All four upgrades should have been purchased")
 		check(book.found_count() == 25 and book.finds_value() == 2500, "Incorrect finds tally")
-		check(not book.completed and book.price() > 0, "The last sale should end the vigil")
+		check(not book.finished_work() and book.work_done() == total, "Restoration remains after the final pickup")
+		check(Restoration.finish(book) and book.finished_work() and book.progress_text() == "100.00%",
+				"Wash and repair the temple with three Warden orders")
+		check(not book.completed and book.price() > 0, "One delivery remains")
 		reject_remote()
-		check(not book.completed and game.mode == "walk", "Remote handover ended the vigil")
+		check(not book.completed and game.mode == "walk", "Remote handover cannot settle the final load")
 		await handover()
-		check(book.completed and game.mode == "end", "Ending missing")
+		check(book.completed and game.mode == "walk", "Free exploration continues after the final sale")
 		check(book.voyage.capacity() == 360 and voyages > 0 and partial_sales > 0, "Full hold progression and split deliveries")
 		check(sold_ids.size() == total and book.total_earned() == receipts, "Every item paid out once")
 		check(book.sale_total() == 0 and book.finds_value() == 2500, "Ordinary sale included finds")
 		await sell_journal()
-		check(game.mode == "end" and book.sale_total() == 2500 and book.total_earned() == receipts + 2500,
-				"Unable to sell from the ending")
+		check(game.mode == "walk" and book.sale_total() == 2500 and book.total_earned() == receipts + 2500,
+				"Journal sales remain available after completion")
 		var restored := Temple.Ledger.new(slot)
 		check(restored.load_game() and restored.completed and restored.gold == book.gold
 				and restored.masks == book.masks and restored.voyage.snapshot() == book.voyage.snapshot(), "Final save failed")
@@ -435,6 +453,6 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if errors == 0:
-		print("PASS | 16 areas, 96 piles | %d pieces, %d new, %d elevated | %d kinds | %d Warden sales for %d gold | %d partial, %d trips | 25 finds | upgrades, ending, save and restart" %
+		print("PASS | 19 areas, 114 piles | %d pieces, %d new, %d elevated | %d kinds | %d Warden sales for %d gold | %d partial, %d trips | 25 finds | upgrades, restoration, save and restart" %
 				[total, extra, elevated, prices.size(), handovers, receipts, partial_sales, voyages])
 	quit(0 if errors == 0 else 1)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Floor contacts in plan metres. Sleeping props stay in the same spatial
 ## index as moving props, so targeting and collisions always agree.
 
+const Levels := preload("res://scripts/levels.gd")
 const CELL := 1.0
 const MAX_RADIUS := .27
 const SHOE := .31
@@ -51,10 +52,10 @@ func rebuild(game, loose) -> void:
 			var body := Piece.new()
 			body.id = Vector2i(i, k - loose._offset[i])
 			body.mesh = obj
-			body.p = Vector2(obj.position.x, -obj.position.z)
+			body.p = Levels.plan(obj.position)
 			body.yaw = obj.rotation.y
 			body.radius = clampf(loose._radii[k], .08, MAX_RADIUS)
-			body.on_furniture = loose.is_decor(body.id) and (obj.position.y > .36 or not loose._clear(body.p))
+			body.on_furniture = loose.is_decor(body.id) and (obj.position.y - Levels.surface(body.p) > .36 or not loose._clear(body.p))
 			body.hard = i % 6 in [1, 4] or loose._types[k] == "Bottle"
 			match loose._types[k]:
 				"Sack":
@@ -272,7 +273,7 @@ func _advance(dt: float) -> void:
 func _display(body: Piece) -> void:
 	var room: int = _game.area_at(body.p)
 	var height := float(_game.layout["piles"][room * 6][2])
-	body.mesh.position = Vector3(body.p.x, height, -body.p.y)
+	body.mesh.position = Levels.point(body.p, height)
 	body.mesh.rotation.y = body.yaw
 
 

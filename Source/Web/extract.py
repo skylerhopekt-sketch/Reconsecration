@@ -9,6 +9,12 @@ plates=browser/'plates'
 audio=game/'audio'
 html_path=Path(sys.argv[1])
 html=html_path.read_text(encoding='utf-8')
+# The repository may retain the earlier standalone file as an asset archive.
+# Keep its media and use the current labels before recovering the source tree.
+if '<title>Reconsecration</title>' not in html:
+    sys.path.insert(0,str(root.parents[1]/'Distribution'))
+    from refresh_browser import refresh_browser
+    html=refresh_browser(html.encode('utf-8')).decode('utf-8')
 def write(path,data):
     path.parent.mkdir(exist_ok=True,parents=True)
     path.write_bytes(data.encode('utf-8') if isinstance(data,str) else data)
@@ -28,7 +34,7 @@ def key(k):
     assert re.fullmatch(r'[a-z0-9_]+',k)
     return k
 license=getpart('LICENSE','<!-- ',' -->')
-font=getpart('FONT',"@font-face{font-family:Vigil;src:url('","') format('truetype')")
+font=getpart('FONT',"@font-face{font-family:TempleDisplay;src:url('","') format('truetype')")
 theme=getpart('THEME',"font-display:swap}\n","\n</style>")
 config=json.loads(getpart('CONFIG','const CONFIG=',';\nconst SOUNDS='))
 sounds=json.loads(getpart('SOUND','const SOUNDS=',';\n// The original game'))
@@ -66,5 +72,5 @@ for item in finds:
 output_json(plates/'boxes.json',boxes)
 output_json(plates/'curios.json',curios)
 output_json(assets/'finds.json',finds)
-output_json(assets/'vigil.json',config)
+output_json(assets/'temple.json',config)
 print(f'{len(boxes)} views, {len(finds)} finds, {len(sounds)} sounds extracted.')

@@ -23,8 +23,10 @@ jobs:
           set -eu
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
-          for check in economy finds hud controls field motion survey doors storage hauling robots documents smoke finds_ui explore; do
-            timeout 180 "$engine" --headless --script "res://tests/$check.gd"
+          for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore; do
+            set -o pipefail
+            timeout 180 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
+            if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
           done
       - name: Export the Windows game and package the source
         run: |
@@ -32,13 +34,13 @@ jobs:
           exe="$RUNNER_TEMP/Reconsecration.exe"
           "$RUNNER_TEMP/engine/godot" --headless --export-release 'Windows Desktop' "$exe"
           python3 Distribution/assemble.py "$exe"
-      - name: Capture the controls, map, storage, inventory and journal
+      - name: Capture both new floors, the workbench and menus
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/screens"
-          if timeout 180 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
+          if timeout 360 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
               --resolution 1440x810 --fixed-fps 60 --script res://tests/controls.gd \
               -- --screens "$RUNNER_TEMP/screens"; then
@@ -54,7 +56,7 @@ jobs:
           set -eu
           version=$(cat Distribution/version.txt)
           cp Guides/Document-Template.txt release/
-          gh release create "$version" --prerelease --target "$GITHUB_SHA" --title "Reconsecration · Cargo and Papers Playtest" --notes-file Distribution/notes.md release/*
+          gh release create "$version" --prerelease --target "$GITHUB_SHA" --title "Reconsecration · Temple Restoration Playtest" --notes-file Distribution/notes.md release/*
           echo "tag=$version" >> "$GITHUB_OUTPUT"
           echo "checksum=$(sha256sum release/Reconsecration-Windows.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
   windows:

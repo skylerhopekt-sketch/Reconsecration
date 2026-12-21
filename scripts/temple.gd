@@ -1,15 +1,21 @@
 extends Node3D
-## Reconsecration • The First Vigil
+## Reconsecration
 ## Layout and navigation use the plan's coordinates, in metres, with north at +Y.
 ## Convert into Godot's Y-up coordinates only at the boundary of the 3D world.
 
+const Levels := preload("res://scripts/levels.gd")
+const Upper := preload("res://scripts/upper.gd")
+const Roof := preload("res://scripts/roof.gd")
 const Ledger = preload("res://scripts/ledger.gd")
 const Plan := preload("res://scripts/storage_plan.gd")
 const REACH := 2.5
 const STEP := 0.25
+const GROUND_REGION := Rect2i(-136, -188, 273, 325)
 const START := Vector3(0, 0.03, -2)
 const LAYOUT := "res://assets/layout.json"
 const NO_PING := Vector2i(-1, -1)
+const WASH_MARK := -3
+const REPAIR_MARK := -4
 const PING_SECONDS := 12.0
 const RING_INTERVAL := 6.0
 
@@ -50,6 +56,7 @@ var wait := 0.0
 var pressed_button := MOUSE_BUTTON_NONE
 var held_button := MOUSE_BUTTON_NONE
 var tap := false
+var jump_requested := false
 var focus_kind := ""
 var focus_index := -1
 var station_order := false
@@ -71,6 +78,15 @@ var doors := preload("res://scripts/doors.gd").new()
 var lantern_glow := OmniLight3D.new()
 var gear := preload("res://scripts/gear.gd").new()
 var loose := preload("res://scripts/loose.gd").new()
+var orchard := preload("res://scripts/orchard.gd").new()
+var basket: Array[int] = [0,0,0,0]
+var workbench := preload("res://scripts/workbench.gd").new()
+var washing := preload("res://scripts/washing.gd").new()
+var repairs := preload("res://scripts/repairs.gd").new()
+var scrub_id := -1
+var scrub_fraction := 0.0
+var suds := 3
+var lift := preload("res://scripts/lift.gd").new()
 var warden := preload("res://scripts/flight.gd").new()
 var carried: MeshInstance3D
 var flight_tween: Tween
@@ -81,7 +97,11 @@ var marker_fade := 0.0
 
 
 func plan() -> Vector2:
-	return Vector2(player.position.x, -player.position.z)
+	return Vector2(player.position.x + level * Levels.STRIDE, -player.position.z)
+
+
+func cell(p: Vector2) -> Vector2i:
+	return Vector2i((p / STEP).round())
 
 
 func world(p: Array) -> Vector3:
@@ -89,6 +109,9 @@ func world(p: Array) -> Vector3:
 
 
 func area_at(p: Vector2) -> int:
+	match Levels.layer(p):
+		1: return 16 if p.y < 13.0 else 17
+		2: return 18
 	var x := absf(p.x)
 	var east := p.x > 0.0
 	if p.y < -18.0:
@@ -113,12 +136,15 @@ func area_at(p: Vector2) -> int:
 
 
 func _geometry() -> void:
-	grid.region = Rect2i(-136, -188, 273, 325)
+	# The upper floors start solid. Only actual floor slabs open cells.
+	grid.region = GROUND_REGION.expand(Vector2i(ceil(170.0 / STEP), 0))
 	grid.cell_size = Vector2.ONE * STEP
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
+	grid.fill_solid_region(Rect2i(GROUND_REGION.end.x, grid.region.position.y,
+		grid.region.end.x - GROUND_REGION.end.x, grid.region.size.y), true)
 	var solids := Node3D.new()
 	solids.name = "Boundaries"
 	add_child(solids)
@@ -212,6 +238,10 @@ func container_point(bin: int) -> Vector3:
 
 
 func ping_point() -> Vector3:
+	if ping_id.x == WASH_MARK:
+		return washing.point(ping_id.y)
+	if ping_id.x == REPAIR_MARK:
+		return repairs.point(ping_id.y)
 	if ping_id == NO_PING:
 		return Vector3.ZERO
 	var bin := book.stored(ping_id)
@@ -221,6 +251,10 @@ func ping_point() -> Vector3:
 
 
 func _ping_label() -> String:
+	if ping_id.x == WASH_MARK:
+		return washing.label(ping_id.y)
+	if ping_id.x == REPAIR_MARK:
+		return repairs.label(ping_id.y)
 	var bin := book.stored(ping_id)
 	if bin >= Ledger.ROBOT_BIN:
 		return "Salvage robot %d" % (bin - Ledger.ROBOT_BIN + 1)
@@ -238,11 +272,16 @@ func _tick_ping(dt: float) -> void:
 	if ping_id == NO_PING:
 		return
 	ping_time -= dt
+	if ping_id.x < 0:
+		var done: bool = book.restore.washed[ping_id.y] if ping_id.x == WASH_MARK else book.restore.fixed[ping_id.y]
+		if done or ping_time <= 0:
+			_end_ping()
+		return
 	if ping_time <= 0.0 or book.masks[ping_id.x] & (1 << ping_id.y):
 		_end_ping()
 		return
 	var t := fmod((PING_SECONDS - ping_time) / 1.35, 1.0)
-	if book.stored(ping_id) >= 0:
+	if book.stored(ping_id) >= 0 or Levels.layer(Levels.plan(ping_point())) != level:
 		pulse.hide() # The sight marker tracks the handle, even as the drawer slides.
 		return
 	pulse.position = loose.piece(ping_id.x, ping_id.y).position + Vector3.UP * .027
@@ -252,7 +291,7 @@ func _tick_ping(dt: float) -> void:
 
 
 func buy_roll() -> void:
-	if not near_warden() or not _in_range():
+	if not targeting_warden():
 		sales = "Visit the Warden for bag rolls"
 	elif book.buy_roll():
 		book.equip(Ledger.ROLL)
@@ -265,7 +304,7 @@ func buy_roll() -> void:
 
 
 func buy_robot() -> void:
-	if not near_warden() or not _in_range():
+	if not targeting_warden():
 		sales = "Visit the Warden for a robot"
 	elif book.buy_robot():
 		robots.deploy(book.robots - 1)
@@ -286,9 +325,22 @@ func call_robot() -> void:
 	next_robot = (next_robot + 1) % book.robots
 
 
+func buy_kit() -> void:
+	if not targeting_warden():
+		sales = "Aim at the Warden to trade"
+	elif book.take_kit():
+		workbench.refresh()
+		_sync_gear()
+		sales = "Wash kit equipped   ·   Hold left to scrub, right to lather"
+		play("ignite")
+	else:
+		sales = "Wash kit owned" if book.restore.kit else "Requires %d gold" % book.KIT_PRICE
+	hud.queue_redraw()
+
+
 func buy_hold() -> void:
 	var price := book.voyage.cost()
-	if not near_warden() or not _in_range():
+	if not targeting_warden():
 		sales = "Visit the Warden for cargo upgrades"
 	elif price < 0:
 		sales = "Cargo hold complete"
@@ -306,7 +358,7 @@ func buy_hold() -> void:
 func buy_lantern() -> void:
 	if book.lantern:
 		sales = "Lantern owned"
-	elif not near_warden() or not _in_range():
+	elif not targeting_warden():
 		sales = "Visit the Warden to buy the lantern"
 	elif book.buy_lantern():
 		sales = "Lantern lit"
@@ -322,9 +374,9 @@ func buy_bell() -> void:
 		sales = "Survey Bell owned"
 	elif not book.bell_unlocked():
 		sales = "Survey Bell   ·   Available at 50% reconsecration"
-	elif book.total_left() == 0:
+	elif book.finished_work():
 		sales = "The temple is clean"
-	elif not near_warden() or not _in_range():
+	elif not targeting_warden():
 		sales = "Visit the Warden to buy the Survey Bell"
 	elif book.buy_bell():
 		book.equip(Ledger.SURVEY_BELL)
@@ -360,6 +412,8 @@ func ring_bell() -> void:
 		return
 	var id := loose.nearest(plan())
 	if id == NO_PING:
+		id = _nearest_work(plan())
+	if id == NO_PING:
 		notify(key_hint() if book.total_left() > 0 else "The temple is clean   ·   Deliver the last load")
 		return
 	ping_id = id
@@ -371,7 +425,7 @@ func ring_bell() -> void:
 	gear.ring()
 	play("survey", -3)
 	var p := ping_point()
-	var room := area_at(Vector2(p.x, -p.z))
+	var room := area_at(Levels.plan(p))
 	notify("%s   ·   %s" % [_ping_label(), book.rooms[room]["name"]], 2.4)
 
 
@@ -389,13 +443,15 @@ func _guide() -> void:
 	elif ping_time > 0.0:
 		goal = ping_id.x
 		var spot := ping_point()
-		destination = Vector2(spot.x, -spot.z)
+		destination = Levels.plan(spot)
 	if goal == -1:
 		guide = p
 		guide_distance = 0.0
 		path.clear()
 		last_goal = -1
 		return
+	if Levels.layer(destination) != level:
+		destination = Levels.STOPS[level]
 	var cell := _nearest_cell(p)
 	var end := _nearest_cell(destination)
 	if goal != last_goal or cell != last_cell or end != last_end:
@@ -451,7 +507,7 @@ func _lighting() -> void:
 	moon.directional_shadow_max_distance = 69.0
 	add_child(moon)
 	for light: Array in layout["lights"]:
-		if light[0] == "Candles" or str(light[0]).begins_with("Vigil "):
+		if light[0] == "Candles" or str(light[0]).begins_with("Taper "):
 			continue # Lit candles carry their own light.
 		var c: Array = light[2]
 		var practical := OmniLight3D.new()
@@ -517,7 +573,7 @@ func play(key: String, db: float = -2.0, pitch: float = 1.0) -> void:
 
 
 func _exit_tree() -> void:
-	if book and book.voyage.away():
+	if book and (book.voyage.away() or book.fruit_time.max() > 0.0):
 		book.save_game()
 	if is_instance_valid(loose):
 		loose.motion.flush()
@@ -546,6 +602,7 @@ func size_pile(i: int, _animate: bool = true) -> void:
 # particular, inspecting or selling a find after the ending returns to the record.
 var mode := "walk"
 var history: Array[String] = []
+var level := 0
 var area := 0
 var target := -1
 var guide_angle := 0.0
@@ -559,14 +616,32 @@ var muted := false
 var sales := ""
 
 
+func _append_storey(sites: Array, floor_id: int) -> void:
+	for site: Vector2 in sites:
+		layout.piles.append([site.x + Levels.STRIDE * floor_id, site.y, .019])
+
+
 func _ready() -> void:
 	book = Ledger.new(save_path)
 	book.load_game()
 	layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT))
+	_append_storey(Upper.SITES, 1)
+	_append_storey(Roof.SITES, 2)
+	for i in range(Levels.GROUND_ROOMS, book.rooms.size()):
+		layout.order.append(book.rooms[i].id)
 	if layout["piles"].size() != book.left.size():
-		push_error("The temple plan and vigil ledger have different pile counts.")
+		push_error("The temple plan and ledger have different pile counts.")
 		return
 	_geometry()
+	for storey in [Upper.new(), Roof.new()]:
+		add_child(storey)
+		storey.setup(self)
+	add_child(lift)
+	lift.setup(self)
+	add_child(orchard)
+	orchard.setup(self)
+	add_child(workbench)
+	workbench.setup(self)
 	add_child(papers)
 	papers.setup(self)
 	add_child(doors)
@@ -575,6 +650,11 @@ func _ready() -> void:
 	storage.setup(self)
 	add_child(loose)
 	loose.setup(self)
+	for site in [washing, repairs]:
+		add_child(site)
+		site.setup(self)
+		site.refresh()
+	workbench.refresh()
 	_make_pulse()
 	eyes.add_child(gear)
 	add_child(warden)
@@ -602,10 +682,7 @@ func _ready() -> void:
 	eyes.rotation.x = -.085
 	open("walk")
 	_guide()
-	if book.completed:
-		open("end")
-	else:
-		open("front")
+	open("front")
 
 
 func notify(message: String, seconds: float = 2.6) -> void:
@@ -613,7 +690,32 @@ func notify(message: String, seconds: float = 2.6) -> void:
 	toast_time = seconds
 
 
+func take_lift(destination: int) -> void:
+	if mode != "lift" or destination == level or destination < 0 or destination >= Levels.HEIGHTS.size():
+		return
+	history.clear()
+	_show("ride")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	loose.highlight(-1)
+	focus_kind = ""
+	target = -1
+	target_slot = -1
+	guide_warden = false
+	pulse.hide()
+	lift.start(destination)
+
+
 func open(page: String) -> void:
+	if page == "bench" and not workbench.under_reticle():
+		return
+	if mode == "ride" or (page == "lift" and not lift.under_reticle()):
+		return
+	if page in ["tools", "orders"]:
+		if not targeting_warden():
+			return
+		focus_kind = "warden"
+	if page == "orders" and page != mode:
+		basket.fill(0)
 	if page == "walk":
 		history.clear()
 	elif page == mode:
@@ -635,7 +737,8 @@ func _show(page: String) -> void:
 	mode = page
 	_release_actions()
 	station_order = false
-	player.velocity = Vector3.ZERO
+	player.velocity.x = 0.0
+	player.velocity.z = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == "walk" else Input.MOUSE_MODE_VISIBLE
 	sales = ""
 	if mode == "finds":
@@ -651,6 +754,8 @@ func _show(page: String) -> void:
 
 
 func back() -> void:
+	if mode == "ride":
+		return
 	if mode == "walk":
 		open("pause")
 	elif history.is_empty():
@@ -665,6 +770,12 @@ func quit_game() -> void:
 
 func restart() -> void:
 	book.reset()
+	basket.fill(0)
+	orchard.refresh()
+	washing.refresh()
+	repairs.refresh()
+	workbench.refresh()
+	suds = 3
 	document_id = ""
 	focus_paper = ""
 	papers.reset()
@@ -688,7 +799,9 @@ func restart() -> void:
 	last_goal = -1
 	for i in range(points.size()):
 		size_pile(i, false)
+	level = 0
 	player.position = START
+	player.velocity = Vector3.ZERO
 	player.rotation = Vector3.ZERO
 	eyes.rotation.x = -.085
 	target = -1
@@ -712,9 +825,11 @@ func mute() -> void:
 
 
 func _release_actions() -> void:
+	_stop_scrubbing()
 	pressed_button = MOUSE_BUTTON_NONE
 	held_button = MOUSE_BUTTON_NONE
 	tap = false
+	jump_requested = false
 
 
 func equip(index: int) -> void:
@@ -732,8 +847,8 @@ func equip(index: int) -> void:
 
 func cycle_tool(direction: int) -> void:
 	var choice := book.equipped
-	for _step in range(4):
-		choice = posmod(choice + direction, 4)
+	for _step in range(Ledger.WASH + 1):
+		choice = posmod(choice + direction, Ledger.WASH + 1)
 		if book.can_equip(choice):
 			equip(choice)
 			return
@@ -770,6 +885,7 @@ func order_station() -> void:
 
 
 func _sync_gear() -> void:
+	workbench.equip(book.equipped == Ledger.WASH)
 	roll.visible = book.equipped == Ledger.ROLL
 	lamp.visible = book.lantern and book.lantern_lit
 	lantern_glow.visible = lamp.visible
@@ -797,11 +913,172 @@ func _in_range() -> bool:
 	return not book.voyage.away() and not warden.moving and plan().distance_to(warden_plan()) <= book.warden_radius() and _visible_from_here(warden.global_position)
 
 
-# World interactions are independent of the equipped item. A deliberate aim
-# at a find or door wins over the Warden's proximity-based trading radius.
+func targeting_warden() -> bool:
+	return _in_range() and warden.under_reticle()
+
+
+# World interactions are independent of the equipped item.
+# The washing set carries its own water and soap. One dip lasts three stains.
+func _stop_scrubbing() -> void:
+	if scrub_id >= 0 and not book.restore.washed[scrub_id]:
+		washing.scrub(scrub_id, 0.0)
+	scrub_id = -1
+	scrub_fraction = 0.0
+
+
+func _wash_step(delta: float) -> void:
+	var active := false
+	if book.equipped == Ledger.WASH:
+		if pressed_button == MOUSE_BUTTON_RIGHT:
+			suds = 3
+			play("brush", -3, .78)
+			notify("Sponge soaped", .9)
+		elif focus_kind == "wash" and (pressed_button == MOUSE_BUTTON_LEFT or held_button == MOUSE_BUTTON_LEFT):
+			if suds > 0:
+				active = true
+			elif pressed_button == MOUSE_BUTTON_LEFT:
+				notify("Dip the sponge in the bucket")
+	if scrub_id >= 0 and (not active or scrub_id != focus_index):
+		_stop_scrubbing()
+	workbench.animate(delta, active)
+	if not active:
+		return
+	scrub_id = focus_index
+	var duration := 2.4 if scrub_id == 0 else 1.45
+	var previous := scrub_fraction
+	scrub_fraction = minf(1.0, previous + delta / duration)
+	if previous == 0 or floori(previous * 5) != floori(scrub_fraction * 5):
+		play("scrub%d" % randi_range(1,3), -4, randf_range(.83,1.08))
+	washing.scrub(scrub_id, scrub_fraction)
+	if scrub_fraction >= 1.0 and book.wash(scrub_id):
+		suds -= 1
+		washing.refresh()
+		_restored("Washed   ·   " + washing.label(scrub_id))
+		_stop_scrubbing()
+
+
+func _restored(message: String) -> void:
+	_end_ping()
+	focus_kind = ""
+	focus_index = -1
+	play("ignite", -6, 1.18)
+	if book.finished_work():
+		notify("Temple reconsecrated   ·   100%", 6)
+		play("bell")
+	else:
+		notify(message + "   ·   " + book.progress_text(), 2.2)
+
+
+func bench_action(action: String, i: int = -1) -> void:
+	if mode != "bench":
+		return
+	if action == "unlock_bench":
+		if book.unlock_bench():
+			sales = "Workbench unlocked   ·   Reclaim materials here"
+			play("ignite")
+			hud.queue_redraw()
+		return
+	if not book.restore.unlocked:
+		return
+	match action:
+		"take_kit":
+			if not book.restore.kit:
+				return
+			workbench.refresh()
+			equip(Ledger.WASH)
+			notify("Wash kit equipped   ·   Hold left to scrub, right to lather", 3.0)
+			return
+		"reclaim":
+			var count := book.reclaimable(i)
+			if not book.reclaim(i):
+				return
+			if book.hand.x < 0:
+				_clear_hand()
+			_sync_gear()
+			sales = "Reclaimed %d   ·   %s" % [count, book.restore.MATERIALS[i]]
+		"craft":
+			if not book.craft(i):
+				return
+			sales = "Crafted   ·   " + book.restore.PARTS[i] + "   ·   Aim at the damage and press E"
+		_:
+			return
+	play("tin1", -6, .78)
+	hud.queue_redraw()
+
+
+func adjust_order(index: int, change: int) -> void:
+	if mode != "orders" or index < 0 or index >= basket.size() or not book.restore.unlocked:
+		return
+	var other := 0
+	for i in basket.size():
+		if i != index:
+			other += basket[i]
+	var limit := mini(book.ORDER_LIMIT - other,book.restore.needed(index))
+	basket[index] = clampi(basket[index] + change,0,limit)
+	sales = ""
+	hud.queue_redraw()
+
+
+func place_order() -> void:
+	if mode != "orders" or not targeting_warden():
+		return
+	if not book.order_materials(basket.duplicate()):
+		sales = "Review quantities and available gold"
+		return
+	basket.fill(0)
+	dropoff = false
+	guide_warden = false
+	delivery_requested = false
+	focus_kind = ""
+	open("walk")
+	notify("Warden dispatched   ·   Delivery to the bench in 3 minutes", 4)
+	play("door", -5, .75)
+
+
+func _work_focus() -> bool:
+	if level == 0:
+		focus_index = orchard.focus()
+		if focus_index >= 0:
+			focus_kind = "lemon"
+			return true
+	if level == 0 and workbench.under_reticle():
+		focus_kind = "bench"
+		return true
+	if book.equipped == Ledger.WASH or target < 0:
+		focus_index = washing.focus()
+		if focus_index >= 0:
+			focus_kind = "wash"
+			return true
+	focus_index = repairs.focus()
+	if focus_index >= 0:
+		focus_kind = "repair"
+		return true
+	return false
+
+
+# The bell can also lead to unfinished surfaces once loose items are scarce.
+func _nearest_work(p: Vector2) -> Vector2i:
+	var best := INF
+	var answer := NO_PING
+	for site in [washing, repairs]:
+		var done: Array = book.restore.washed if site == washing else book.restore.fixed
+		for i in done.size():
+			if done[i]:
+				continue
+			var at := Levels.plan(site.point(i))
+			var door := Plan.door_for_room(area_at(at))
+			if door >= 0 and doors.locked(door):
+				continue
+			var distance := at.distance_squared_to(p)
+			if distance < best:
+				best = distance
+				answer = Vector2i(WASH_MARK if site == washing else REPAIR_MARK,i)
+	return answer
+
+
 func _focus_interaction() -> void:
 	focus_kind = ""
-	focus_paper = papers.focus()
+	focus_paper = papers.focus() if level == 0 else ""
 	if not focus_paper.is_empty():
 		focus_index = -1
 		focus_kind = "document"
@@ -809,6 +1086,12 @@ func _focus_interaction() -> void:
 	focus_index = robots.focus()
 	if focus_index >= 0:
 		focus_kind = "robot"
+		return
+	if lift.under_reticle():
+		focus_kind = "lift"
+		return
+	if level > 0:
+		_work_focus()
 		return
 	focus_index = storage.focus()
 	if focus_index >= 0:
@@ -831,12 +1114,30 @@ func _focus_interaction() -> void:
 	focus_index = doors.focus()
 	if focus_index >= 0:
 		focus_kind = "door"
-	elif near_warden():
+	elif near_warden() and warden.under_reticle():
 		focus_kind = "warden"
+	else:
+		_work_focus()
 
 
 func interact() -> void:
 	match focus_kind:
+		"bench":
+			open("bench")
+		"wash":
+			if book.restore.kit:
+				equip(Ledger.WASH)
+			else:
+				notify("Buy the wash kit from the Warden   ·   60 gold")
+		"repair":
+			if book.repair(focus_index):
+				repairs.refresh()
+				play("tin2", -3, .79)
+				_restored("Restored   ·   " + repairs.label(focus_index))
+			else:
+				notify("Craft %s at the east courtyard workbench" % book.restore.PARTS[floori(focus_index / 4.0)].to_lower())
+		"lift":
+			open("lift")
 		"document":
 			if book.archive.discover(focus_paper):
 				papers.take(focus_paper)
@@ -955,6 +1256,24 @@ func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"lemon":
+			var remaining := ceili(book.fruit_time[focus_index])
+			if remaining > 0:
+				return "Ripening   ·   %dm %02ds" % [floori(remaining / 60.0), remaining % 60]
+			return "Lemon   ·   %d gold" % book.LEMON_PRICE if book.equipped == Ledger.HAND else "Lemon   ·   Pick by hand"
+		"bench":
+			return "Workbench   ·   Reclaim and craft" if book.restore.unlocked else "Unlock workbench   ·   %d gold" % book.BENCH_PRICE
+		"wash":
+			if book.equipped != Ledger.WASH:
+				return washing.label(focus_index) + ("   ·   Equip wash kit" if book.restore.kit else "   ·   Wash kit at the Warden")
+			if suds == 0:
+				return "Dip sponge   ·   Right click"
+			return "Scrub   ·   " + washing.label(focus_index)
+		"repair":
+			var part := floori(focus_index / 4.0)
+			return repairs.label(focus_index) + ("   ·   Install " if book.restore.parts[part] else "   ·   Needs ") + book.restore.PARTS[part].to_lower()
+		"lift":
+			return "Freight lift   ·   " + Levels.NAMES[level]
 		"document":
 			return "File   ·   " + str(book.archive.find(focus_paper).title)
 		"robot":
@@ -977,6 +1296,9 @@ func prompt() -> String:
 	if target >= 0 and target_slot >= 0:
 		return "%s   ·   %d gold" % [loose.label(target, target_slot), book.value(Vector2i(target,target_slot))]
 	if ping_time > 0.0:
+		var destination := Levels.layer(Levels.plan(ping_point()))
+		if destination != level:
+			return "Lift to %s   ·   %.1f m" % [Levels.NAMES[destination], guide_distance]
 		return "%s   ·   %.1f m" % [_ping_label(), guide_distance]
 	return ""
 
@@ -1002,7 +1324,7 @@ func _candidates(brushing: bool, many: bool) -> Array[Vector2i]:
 				angle += 28.0
 		var limit := cos(deg_to_rad(angle))
 		var spot := loose.spot(i, j)
-		var offset := Vector2(spot.x, -spot.z) - p
+		var offset := Levels.plan(spot) - p
 		var d := offset.length()
 		if d > reach:
 			continue
@@ -1029,14 +1351,14 @@ func _piece_visible(id: Vector2i, spot: Vector3) -> bool:
 		return true
 	# Some desk and hamper colliders include the trim above the top.
 	# Only allow the final few inches inside a furnishing in this room.
-	if not loose.is_decor(id) or book.poses.has(id) or area_at(plan()) != area_at(Vector2(spot.x,-spot.z)):
+	if not loose.is_decor(id) or book.poses.has(id) or area_at(plan()) != area_at(Levels.plan(spot)):
 		return false
 	var origin := eyes.global_position
 	return _visible_from_here(spot.move_toward(origin,.46))
 
 
 func _pick() -> int:
-	if book.equipped == Ledger.SURVEY_BELL:
+	if book.equipped in [Ledger.SURVEY_BELL, Ledger.WASH]:
 		target_slot = -1
 		return -1
 	var hits := _candidates(broom_equipped, false)
@@ -1053,8 +1375,9 @@ func _clear_hand() -> void:
 
 
 func _lift(i: int, slot: int, brushing: bool, resumed: bool = false) -> void:
-	var source := loose.piece(i, slot)
-	source.hide()
+	var source := orchard.fruit(0 if resumed else slot) if i == Ledger.FRUIT else loose.piece(i, slot)
+	if i != Ledger.FRUIT:
+		source.hide()
 	var prop := MeshInstance3D.new()
 	prop.mesh = source.mesh
 	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1135,9 +1458,11 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 	note_time = 0.0
 	gear.fill_ratio(float(book.trash + book.scrap) / book.capacity())
 	play("scrub%d" % randi_range(1, 3), -2, randf_range(.92, 1.09))
-	if book.total_left() == 0:
-		notify("100% reconsecrated   ·   Deliver the last load", 5)
+	if book.finished_work():
+		notify("Temple reconsecrated   ·   100%", 5)
 		play("bell")
+	elif book.total_left() == 0:
+		notify("All debris gathered   ·   Finish washing and repairs", 4)
 	elif not had_offer and book.bell_unlocked():
 		notify("Survey Bell available at the Warden   ·   %d gold" % book.BELL_PRICE, 5)
 		play("bell")
@@ -1158,7 +1483,7 @@ func sell() -> void:
 	if warden.moving:
 		notify("Trading resumes at %s" % book.rooms[book.station]["name"])
 		return
-	if not _in_range():
+	if not targeting_warden():
 		_end_ping()
 		delivery_requested = true
 		notify("Follow the gold arrow to Warden")
@@ -1187,9 +1512,7 @@ func sell() -> void:
 	play("sell")
 	if book.voyage.away():
 		_depart(gain)
-	if book.completed:
-		open("end")
-		play("bell")
+
 
 func _depart(gain: int) -> void:
 	dropoff = false
@@ -1204,8 +1527,9 @@ func tick_voyage(delta: float) -> void:
 		return
 	var prior := ceili(book.voyage.seconds / 10.0)
 	if book.voyage.tick(delta):
+		var delivered := book.receive_order()
 		book.save_game()
-		sales = "The Warden has returned"
+		sales = "Materials delivered to the workbench" if delivered else "The Warden has returned"
 		notify(sales)
 		play("bell")
 	elif prior != ceili(book.voyage.seconds / 10.0):
@@ -1239,6 +1563,9 @@ func trade(all: bool = false) -> void:
 func buy(i: int) -> void:
 	if book.voyage.away():
 		sales = book.voyage.status()
+		return
+	if not targeting_warden():
+		sales = "Aim at the Warden to trade"
 		return
 	if book.locked(i):
 		sales = book.requirement(i)
@@ -1293,6 +1620,16 @@ func _use_tool() -> void:
 	var full := book.trash + book.scrap >= book.capacity()
 	match book.equipped:
 		Ledger.HAND:
+			if focus_kind == "lemon" and primary:
+				if full:
+					notify("Load full", .85)
+				elif book.pick_lemon(focus_index):
+					_lift(Ledger.FRUIT, focus_index, false)
+					orchard.refresh()
+					gear.fill_ratio(float(book.cargo.size()) / book.capacity())
+					play("paper1", -6, 1.15)
+					notify("Lemon picked   ·   %d gold" % book.LEMON_PRICE, 1.2)
+				return
 			if target < 0:
 				return
 			if primary:
@@ -1337,6 +1674,8 @@ func _use_tool() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if mode == "ride":
+		return
 	if event is InputEventMouseMotion and mode == "walk" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.rotate_y(-event.relative.x * .00225)
 		eyes.rotation.x = clampf(eyes.rotation.x - event.relative.y * .00225, -1.53, 1.5)
@@ -1346,13 +1685,16 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE:
 			back()
 			return
-		if mode == "storage":
+		if mode in ["storage", "bench"]:
 			if event.keycode == KEY_E:
 				back()
 			return
 		if mode in ["front", "restart"]:
 			return
 		match event.keycode:
+			KEY_SPACE:
+				if mode == "walk":
+					jump_requested = true
 			KEY_E:
 				if mode == "walk":
 					tap = true
@@ -1386,8 +1728,21 @@ func _physics_process(delta: float) -> void:
 		if mode != "walk":
 			doors.tick(delta)
 			warden.tick(delta)
+	if mode == "ride":
+		if lift.step(delta):
+			_show("walk")
+			area = area_at(plan())
+			note_time = 6.0
+			last_goal = -1
+			_guide()
+		return
 	if mode != "walk":
 		return
+	if book.fruit_time.max() > 0.0:
+		var ripe := book.fruit_time.count(0.0)
+		book.tick_fruit(delta)
+		if book.fruit_time.count(0.0) != ripe:
+			orchard.refresh()
 	var direction := Vector3(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), 0,
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
@@ -1396,15 +1751,20 @@ func _physics_process(delta: float) -> void:
 	var wish := player.transform.basis * direction * speed
 	player.velocity.x = move_toward(player.velocity.x, wish.x, delta * 26)
 	player.velocity.z = move_toward(player.velocity.z, wish.z, delta * 26)
-	player.velocity.y = -1.0 if player.is_on_floor() else player.velocity.y - 18 * delta
+	var landing := player.velocity.y < -3.0
+	if player.is_on_floor():
+		player.velocity.y = 4.95 if jump_requested else -1.0
+	else:
+		player.velocity.y -= 18.0 * delta
+	jump_requested = false
 	var old := plan()
 	player.move_and_slide()
-	if player.position.y < -3.0:
-		player.position = START
+	if player.position.y < Levels.HEIGHTS[level] - 2.0:
+		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)
 		player.velocity = Vector3.ZERO
 	var here := plan()
 	doors.tick(delta)
-	loose.motion.step(old, here, delta)
+	loose.motion.step(old if player.is_on_floor() else here, here, delta)
 	robots.tick(delta)
 	_tick_ping(delta)
 	var current := area_at(here)
@@ -1415,17 +1775,19 @@ func _physics_process(delta: float) -> void:
 			play("creak", -12)
 	if player.is_on_floor():
 		footfall += old.distance_to(here)
-		if footfall >= (1.67 if speed > 4 else 1.41):
+		if landing or footfall >= (1.67 if speed > 4 else 1.41):
 			footfall = 0.0
 			stride = (stride + randi_range(1, 2)) % 3
 			var shoe := "carpet" if area in [1, 2, 3, 4, 6, 7, 8] else "stone"
-			play(("gravel" if here.y < 0 else shoe) + str(stride + 1), -7, randf_range(.94, 1.06))
-	gear.stride(old.distance_to(here) / maxf(delta, .0001), delta)
+			play(("gravel" if level == 0 and here.y < 0 else shoe) + str(stride + 1), -7, randf_range(.94, 1.06))
+	gear.stride(old.distance_to(here) / maxf(delta, .0001) if player.is_on_floor() else 0.0, delta)
 	if station_order:
 		if book.levels[3] < 2:
 			notify("Station permit   ·   Requires Warden II")
 		elif warden.moving:
 			notify("Warden in transit")
+		elif level != 0:
+			notify("The Warden takes ground floor posts only")
 		elif area == book.station:
 			notify("Warden already stationed here")
 		elif warden.dispatch(area):
@@ -1444,6 +1806,7 @@ func _physics_process(delta: float) -> void:
 		if mode != "walk":
 			return
 	else:
+		_wash_step(delta)
 		_use_tool()
 	loose.highlight(target, target_slot)
 
@@ -1470,9 +1833,11 @@ func _process(delta: float) -> void:
 			marker_fade = maxf(0.0, marker_fade - delta)
 			marker.light_energy = 3.5 * marker_fade
 			marker.visible = marker_fade > 0
-		exterior = move_toward(exterior, smoothstep(-2.0, 2.0, player.position.z), delta * .68)
-		sky_world.fog_density = lerpf(.0032, .0085, exterior)
-		sky_world.ambient_light_energy = lerpf(.36, .53, exterior)
+		exterior = move_toward(exterior, 1.0 if level == 2 else smoothstep(-2.0, 2.0, player.position.z), delta * .68)
+		var restored := float(book.restore.washed.count(true) + book.restore.fixed.count(true)) / 36.0
+		sky_world.fog_density = lerpf(.0032, .0085, exterior) * (1.0 - .34 * restored)
+		sky_world.ambient_light_color = Color("a2b8de").lerp(Color("fce4bc"),restored)
+		sky_world.ambient_light_energy = lerpf(.36, .53, exterior) + .21 * restored
 	if not voices.is_empty():
 		ambience.volume_db = -80.0 if muted else linear_to_db(maxf(.0001, 1.0 - exterior)) - 2.0
 		yard.volume_db = -80.0 if muted else linear_to_db(maxf(.0001, exterior)) - 2.0

@@ -83,7 +83,7 @@ func first_pickup() -> void:
 	var cemetery_count: int = book.remaining(12)
 	await cemetery()
 	check(game.area == 12 and game.target == 72, "Fresh campaign targets distant cemetery salvage")
-	check(not game.guide_warden and game.guide_distance == 0, "Fresh vigil starts without a salvage guide")
+	check(not game.guide_warden and game.guide_distance == 0, "New game starts without a salvage guide")
 	await click(MOUSE_BUTTON_WHEEL_DOWN)
 	await click(MOUSE_BUTTON_MIDDLE)
 	check(book.equipped == 0 and not book.lantern and not game.lamp.visible, "Only hands available at spawn")
@@ -182,22 +182,40 @@ func lantern() -> void:
 	check(game.lamp.visible == lit and book.lantern_lit == lit, "Second middle click restores the light")
 
 
+# Return to the assigned post for purchases. The inventory shortcut lets
+# the player shop with cargo, leaving the exact test load in the bag.
+func visit_shop(tools: Array[int]) -> void:
+	if game.book.station == 0:
+		game.player.position = POST
+	else:
+		var anchor: Vector2 = game.points[game.book.station * game.book.PILES]
+		game.player.position = Vector3(anchor.x, .02, -anchor.y)
+	face_warden()
+	await ticks(3)
+	check(game.focus_kind == "warden", "Aim at the Warden at his assigned post")
+	await press(KEY_TAB)
+	game.hud._action("tools")
+	check(game.mode == "tools", "Inventory opens upgrades while targeting the Warden")
+	for tool in tools:
+		game.buy(tool)
+	game.open("walk")
+	await cemetery()
+
+
 func equipment() -> void:
 	var book = game.book
 	var nave: int = book.remaining(0)
 	var cemetery_count: int = book.remaining(12)
-	game.buy(1)
-	await cemetery()
+	await visit_shop([1])
 	await click(MOUSE_BUTTON_LEFT, 50)
 	check(book.trash == 1 and book.capacity() == 5, "Holding left click by hand takes exactly one")
-	game.buy(1)
-	game.buy(0)
+	await visit_shop([1, 0])
 	check(book.equipped == 1, "First broom auto-equips")
 	await press(KEY_B)
 	check(book.equipped == 1 and book.trash == 1, "B leaves the broom alone")
 	await click(MOUSE_BUTTON_RIGHT)
 	check(book.trash == 2, "Straw broom gathers one")
-	game.buy(0)
+	await visit_shop([0])
 	await ticks(42)
 	await click(MOUSE_BUTTON_RIGHT, 43)
 	check(book.trash == 6, "Two held birch strokes gather two each")
@@ -284,8 +302,7 @@ func run() -> void:
 	game.doors.reset()
 	await lantern()
 	await equipment()
-	game.buy(3)
-	game.buy(3)
+	await visit_shop([3, 3])
 	await press(KEY_R)
 	check(book.station == 0 and not game.warden.moving, "R leaves the unlocked Warden at his post")
 	await press(KEY_X)
@@ -302,8 +319,7 @@ func run() -> void:
 	await cemetery()
 	await ticks(12)
 	check(game.warden.global_transform == post and not game.warden.moving, "Warden stays put when the player leaves")
-	game.buy(3)
-	game.buy(3)
+	await visit_shop([3, 3])
 	for piece in range(book.units(73)):
 		if book.trash + book.scrap == book.capacity():
 			break
@@ -313,8 +329,7 @@ func run() -> void:
 	await ticks(30)
 	check(book.trash + book.scrap == book.capacity() and game.guide_warden, "Full bag directs player home at IV")
 	check(game.warden.global_transform == post and not game.near_warden(), "Rank IV keeps Warden at the assigned post")
-	game.buy(3)
-	game.buy(3)
+	await visit_shop([3, 3])
 	check(book.levels[3] == 6, "All six Warden ranks paid for")
 	var gold_before: int = book.gold
 	var price := 0
@@ -344,12 +359,15 @@ func run() -> void:
 		var resting: Transform3D = game.warden.global_transform
 		game.warden.tick(.5)
 		check(game.warden.global_transform == resting, "Fixed post %d" % room)
+	for room in range(16, book.rooms.size()):
+		check(not game.warden.dispatch(room) and book.station == 0 and not game.warden.moving,
+				"Warden stays in the nave when asked to travel upstairs to %d" % room)
 	var snapshot = game.Ledger.new(slot)
 	check(snapshot.load_game() and snapshot.opened.count(true) == 8 and snapshot.keys_held.count(true) == 8
 			and snapshot.gold == book.gold and snapshot.levels == book.levels, "All posts and purchases reload")
 	game.restart()
 	check(book.opened.count(true) == 0 and book.keys_held.count(true) == 0, "Restart locks the side rooms")
-	check(game.loose.piece(73, 0).visible and book.equipped == 0 and book.capacity() == 1, "Fresh vigil")
+	check(game.loose.piece(73, 0).visible and book.equipped == 0 and book.capacity() == 1, "Fresh inventory")
 	check(not book.lantern and not game.lamp.visible, "Lantern reset")
 	check(game.warden.global_transform.is_equal_approx(station) and book.station == 0, "Nave station after restart")
 	check(not game.guide_warden and game.guide_distance == 0, "Guide off after restart")

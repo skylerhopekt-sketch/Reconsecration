@@ -2,6 +2,7 @@ extends Node3D
 ## Short-range floor sweepers. Each robot follows one visible loose item at
 ## a time and deposits it into its own unpaid bin. Only the player can unload.
 
+const Levels := preload("res://scripts/levels.gd")
 const Ledger := preload("res://scripts/ledger.gd")
 const SPEED := .75
 const INTERVAL := 8.0
@@ -93,6 +94,8 @@ func focus() -> int:
 	var best := .98
 	var result := -1
 	for i in range(_game.book.robots):
+		if Levels.layer(_units[i].p) != _game.level:
+			continue
 		var d := point(i) - eyes.global_position
 		var score := -eyes.global_basis.z.dot(d.normalized())
 		if score > best and Vector2(d.x,d.z).length_squared() <= 2.5 * 2.5 and _game._visible_from_here(point(i)):
@@ -118,7 +121,7 @@ func _free(unit: Unit, p: Vector2) -> bool:
 
 func _place(unit: Unit) -> void:
 	var height := float(_game.layout["piles"][unit.area * 6][2]) - .015
-	unit.body.position = Vector3(unit.p.x, height, -unit.p.y)
+	unit.body.position = Levels.point(unit.p, height)
 
 
 func _station(index: int, at: Vector2, area: int) -> void:
@@ -163,7 +166,7 @@ func deploy(index: int) -> void:
 
 
 func _eligible(unit: Unit, piece) -> bool:
-	if not piece or not piece.mesh.visible or piece.mesh.position.y > .08 or _game.area_at(piece.p) != unit.area:
+	if not piece or not piece.mesh.visible or piece.mesh.position.y - Levels.surface(piece.p) > .08 or _game.area_at(piece.p) != unit.area:
 		return false
 	if _game.book.sack_heads.has(piece.id) or _game.loose.is_decor(piece.id):
 		return false

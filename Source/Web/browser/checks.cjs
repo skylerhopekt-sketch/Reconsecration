@@ -1,6 +1,8 @@
 /* Standalone logic and command tests. Use node checks.cjs in this directory. */
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert').strict;
 const html = fs.readFileSync(process.argv[2] || __dirname+'/Reconsecration.html','utf-8');
+assert(html.includes('<title>Reconsecration</title>'));
+assert(html.includes('<div class="caps" id="district">Temple and grounds</div>'));
 const script = html.split('<script>')[1].split('</script>')[0];
 const executable = new vm.Script(script);
 const ids = Array.from(html.matchAll(/ id="([\w-]+)"/g)).map(m=>m[1]);
@@ -44,8 +46,8 @@ const env=(width=1440,height=810)=>{
  doc.getElementById=get;doc.createElement=()=>new Mock();
  const context = vm.createContext({
    console, window:win,document:doc,localStorage:{
-     getItem:k=>k==='reconsecration.vigil.1'?legacy:k==='reconsecration.vigil.2'?previous:state,
-     setItem:(k,s)=>{assert.equal(k,'reconsecration.vigil.3');state=s}
+     getItem:k=>k==='reconsecration.temple.1'?legacy:k==='reconsecration.temple.2'?previous:state,
+     setItem:(k,s)=>{assert.equal(k,'reconsecration.temple.3');state=s}
    },
    setTimeout(f,t){timeouts.set(++sequence,[f,t]);return sequence},
    clearTimeout(k){timeouts.delete(k)},setInterval(f,t){intervals.set(++sequence,[f,t]);return sequence},
@@ -94,7 +96,7 @@ for(const [w,h] of [[320,480],[390,844],[640,320],[768,1024],[1000,1000],[1920,1
  const plates=catalogue.filter(f=>f.prop);
  for (const item of plates) {
    const area=Math.floor(item.pile/6), index=item.pile%6;
-   props.run('game=new Vigil(CONFIG);game.s.at='+area+';makeRoom()');
+   props.run('game=new TempleProgress(CONFIG);game.s.at='+area+';makeRoom()');
    const target=props.run('sceneProps.get('+index+')');
    assert(target,'Missing scene prop '+item.id);
    assert.equal(target.firstChild.src,item.prop[1]);
@@ -308,7 +310,7 @@ for(let stage=0;stage<roomIDs.length;stage++) {
 }
 a.finishTimers();
 assert(a.run('game.finished'));
-assert.equal(a.get('dialog-title').textContent,'Vigil complete');
+assert.equal(a.get('dialog-title').textContent,'Temple restored');
 console.log('Pointer and keyboard controls, capacity, sales, upgrades, navigation, save and completion passed.');
 console.log('16 areas completed. Total earnings',a.run('game.s.earned'));
 assert.equal(a.run('game.recovered.length'),25);
@@ -341,7 +343,7 @@ for(let i=0;i<25;i++) {
 }
 a.tap('KeyJ');
 a.press(a.get('clean'));
-assert.equal(a.get('dialog-title').textContent,'Vigil complete');
+assert.equal(a.get('dialog-title').textContent,'Temple restored');
 a.get('page').querySelectorAll('.reset')[0].trigger('click');
 a.get('page').querySelectorAll('.reset')[0].trigger('click');
 assert.equal(a.run('game.load'),0);
@@ -431,7 +433,7 @@ const result = a.run(`(()=>{const outcomes=[];
 let seed=8293;
 const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
 for(let t=0;t<200;t++) {
- let v=new Vigil(CONFIG),picked=0,spent=0,limit=5000;
+ let v=new TempleProgress(CONFIG),picked=0,spent=0,limit=5000;
  while(!v.finished) {
    if(!--limit)throw Error('Progress stopped');
    if(!v.remaining && !v.clear) v.visit(v.s.at+1);
@@ -454,13 +456,13 @@ for(let t=0;t<200;t++) {
    if(v.s.coins!==v.s.earned-spent)throw Error('Currency mismatch');
    if(random()<.08){
      const saved=JSON.stringify(v.s);
-     v=new Vigil(CONFIG,JSON.parse(saved));
+     v=new TempleProgress(CONFIG,JSON.parse(saved));
      if(JSON.stringify(v.s)!==saved)throw Error('Lost progress after save');
    }
  }
  if(v.recovered.length!==25)throw Error('Lost journal entry');
  v.sellAllFinds();
- if(v.s.findEarnings!==2500||v.sellAllFinds()!==0||!v.finished)throw Error('End-of-vigil journal mismatch');
+ if(v.s.findEarnings!==2500||v.sellAllFinds()!==0||!v.finished)throw Error('Final journal mismatch');
  outcomes.push(picked);
 }
 return outcomes})()`);

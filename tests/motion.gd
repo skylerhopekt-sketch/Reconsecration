@@ -130,7 +130,7 @@ func walk_through_litter() -> void:
 			"Walking changed the campaign ledger")
 	game.restart()
 	check(game.book.poses.is_empty() and start.is_equal_approx(game.loose.spot(0, slot)),
-			"New vigil restores kicked litter")
+			"New game restores kicked litter")
 
 
 func shelf_nudge() -> void:
@@ -177,6 +177,7 @@ func prepare_galleries() -> void:
 	# Clear space around the test pieces. Ordinary sales pay for the broom.
 	var book = game.book
 	game.player.position = Vector3(.25, .02, -3.75)
+	aim(game.warden.global_position)
 	await ticks(4)
 	for room in [1, 6]:
 		for pile in range(room * book.PILES, (room + 1) * book.PILES):
@@ -338,7 +339,7 @@ func run() -> void:
 			"Left click collects the moved item and clears its saved position")
 	game.restart()
 	check(game.book.poses.is_empty() and game.loose.piece(WEST, 0).is_visible_in_tree()
-			and origin.is_equal_approx(game.loose.spot(WEST, 0)), "New vigil resets positions and visibility")
+			and origin.is_equal_approx(game.loose.spot(WEST, 0)), "New game resets positions and visibility")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))

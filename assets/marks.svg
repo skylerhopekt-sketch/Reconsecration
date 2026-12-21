@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1792" viewBox="0 0 256 448" fill="none" stroke="#fff" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round">
-  <!-- The First Vigil. Eight columns of symbols, each in its own 32 unit square. -->
+  <!-- Reconsecration. Eight columns of symbols, each in its own 32 unit square. -->
   <g id="hand"><path d="M12 27C11 23 6 21 4 16Q3 12 7 14L11 18V7Q13 3 15 7V14V4Q17 1 19 4V14V6Q21 3 23 6V15V10Q25 7 27 10V18Q27 22 24 26V29H12Z" fill="#fff" fill-opacity=".15"/><path d="M12 25H24M11 18Q17 18 17 22"/></g>
   <g id="bag" transform="translate(32)"><path d="M6 11Q8 6 13 6H19Q24 6 26 11L28 26Q24 29 16 29T4 26Z" fill="#fff" fill-opacity=".14"/><path d="M12 6Q16 -1 20 6M6 11L9 16H23L26 11M10 17V20H13V17M19 17V20H22V17M10 24H22"/></g>
   <g id="broom" transform="translate(64)"><path d="M13 15L23.5 3Q27 1 27 5L17 17M10 16L16 21M4 20Q10 19 12 14L18 19L17 29Q8 29 3 20Z" fill="#fff" fill-opacity=".18"/><path d="M7 24L11 21M12 27L14 23M22 25H27M23 21H25"/></g>
@@ -96,7 +96,7 @@
   <g id="Gear" transform="translate(160 320)"><path d="M13 3H19L20 7L23 8L27 7L29 12L26 15V18L29 21L26 26L22 24L19 26L18 29H13L12 25L9 24L5 25L3 20L6 17V14L3 11L6 6L10 8L13 6Z" fill="#fff" fill-opacity=".14"/><circle cx="16" cy="16" r="5"/></g>
   <g id="Wrench" transform="translate(192 320)"><path d="M17 12Q13 4 23 3L20 8L24 12L29 9Q28 18 20 16L9 28Q3 29 4 23ZM8 24L9 23" fill="#fff" fill-opacity=".16"/></g>
   <g id="Handwheel" transform="translate(224 320)"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="3" fill="#fff" fill-opacity=".2"/><path d="M16 4V13M16 19V28M4 16H13M19 16H28M8 8L14 14M18 18L24 24M8 24L14 18M18 14L24 8"/></g>
-  <!-- Abandoned bedding, personal effects and traces of the vigil. -->
+  <!-- Abandoned bedding, personal effects and ritual traces. -->
   <g id="Bedroll" transform="translate(0 352)"><path d="M8 8H24C31 8 31 24 24 24H8C1 24 1 8 8 8C14 8 15 23 9 24M9 19C5 22 5 12 8 13L9 16M16 8V24M20 8V24" fill="#fff" fill-opacity=".15"/></g>
   <g id="Pillow" transform="translate(32 352)"><path d="M4 6L9 8Q16 5 24 8L28 6L26 12Q28 16 26 21L28 26L23 24Q16 26 9 24L4 26L6 21Q4 16 6 12ZM9 10L11 13M24 12L20 14M8 21L12 19M21 20L23 22" fill="#fff" fill-opacity=".16"/></g>
   <g id="Blanket" transform="translate(64 352)"><path d="M3 12L17 5L29 10L16 18ZM3 12V20L16 27L29 19V10M16 18V27M3 16L16 23L29 15M10 9L23 13M6 23V25M10 25V27" fill="#fff" fill-opacity=".13"/></g>

@@ -30,7 +30,7 @@ def audio(name):
 def dumps(data):
     return json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
 
-data=json.loads((GAME / "assets/vigil.json").read_text())
+data=json.loads((GAME / "assets/temple.json").read_text())
 catalogue=GAME / "assets/finds.json"
 if args.draft and not catalogue.is_file():
     # Temporary test records only. A production build always reads the catalogue.

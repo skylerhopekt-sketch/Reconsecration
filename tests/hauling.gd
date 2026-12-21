@@ -59,7 +59,7 @@ func stand(at: Vector2, point: Vector3) -> void:
 func visit_warden() -> void:
 	stand(game.warden_plan() - Vector2(1.15, .45), game.warden.global_position)
 	await ticks(4)
-	check(game.near_warden(), "Reachable handover point")
+	check(game.near_warden() and game.targeting_warden(), "Reachable handover point with the Warden in sight")
 
 
 func provision() -> void:

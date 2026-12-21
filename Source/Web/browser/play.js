@@ -5,11 +5,11 @@ const numerals = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII',
 const format = n => n.toLocaleString('en-US');
 const pct = n => n * 100 + '%';
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-const storageKey = "reconsecration.vigil.3", previousKey = "reconsecration.vigil.2", originalKey = "reconsecration.vigil.1";
+const storageKey = "reconsecration.temple.3", previousKey = "reconsecration.temple.2", originalKey = "reconsecration.temple.1";
 let stored, canSave = true;
 try { stored = JSON.parse(localStorage.getItem(storageKey) ?? localStorage.getItem(previousKey) ?? localStorage.getItem(originalKey)); }
 catch (e) { canSave = false; }
-let game = new Vigil(CONFIG,stored?.game);
+let game = new TempleProgress(CONFIG,stored?.game);
 let muted = !!stored?.muted;
 let aside = '';
 let inspecting = false, travelling = false;
@@ -183,8 +183,8 @@ function makeRoom() {
   showNote();
 }
 function action() {
-  if (game.finished) return ['Vigil complete','View the record','rose','end'];
-  if (game.clear) return ['Sell last load','Finish the vigil','coin','sell'];
+  if (game.finished) return ['Temple restored','View the record','rose','end'];
+  if (game.clear) return ['Sell last load','Restore the temple','coin','sell'];
   if (game.full) return ['Sell for '+game.value+' gold','Sack full  ·  Q to sell','coin','sell'];
   if (!game.remaining) return ['Next area',CONFIG.rooms[game.current].name,'chevron','visit'];
   return ['Hold to clean',matchMedia('(pointer: coarse)').matches?'Tap or hold any pile':'Click a pile  ·  Hold space','broom','clean'];
@@ -564,9 +564,9 @@ function showPage(key) {
     row('Upgrades','U',()=>showPage('tools'));
     row('Inspect surroundings','H',()=>inspect(true));
     row(muted?'Enable sound':'Mute sound','M',()=>{soundToggle();showPage('menu')});
-    if (game.finished) row('Vigil complete','Record',()=>showPage('end'));
+    if (game.finished) row('Temple restored','Record',()=>showPage('end'));
     add('div','smalltext',canSave?'Progress saves in this browser.':'Progress lasts until this tab closes.');
-    add('button','reset','Restart vigil',()=>showPage('restart'));
+    add('button','reset','Restart game',()=>showPage('restart'));
   } else if (key==='finds') {
     heading.textContent='Finds';
     openJournal();
@@ -589,15 +589,15 @@ function showPage(key) {
     row('Return to the temple','Esc',()=>panel.close());
   } else if (key==='help') {
     heading.textContent='How to play';
-    add('p','','Clear six piles in each area. Follow the West Gallery and East Passage, cross the courtyard and tend the graves. Sell your last load to finish the vigil.');
+    add('p','','Clear six piles in each area. Follow the West Gallery and East Passage, cross the courtyard and tend the graves. Sell your last load to reconsecrate the temple.');
     add('div','smalltext','Click or hold any pile to collect. Hold E or Space to move through the piles automatically. The sack stops filling at capacity.');
     add('div','smalltext','Press Q to sell your entire load. Trash earns 1 gold per item and scrap earns 3. Press U to improve your tools, sack or sorting.');
     add('div','smalltext','Clear a pile to uncover any treasure beneath it. Press J to inspect and sell finds separately. They take up no sack space.');
     add('div','smalltext','Use the arrows to revisit areas. P opens the floor plan and N shows field notes. H hides the controls, M toggles sound, and Esc opens the menu.');
-    add('div','smalltext','Returning players can back up the old HTML, then replace it at the same file path. Use the same browser and profile to carry over a locally saved vigil.');
+    add('div','smalltext','To resume your game, open this file from the same location in the same browser profile.');
     add('button','outlined','Return to the temple',()=>panel.close());
   } else if (key==='end') {
-    heading.textContent='Vigil complete';
+    heading.textContent='Temple restored';
     add('p','',CONFIG.ending);
     const count=CONFIG.rooms.reduce((n,r)=>n+r.units*r.piles.length,0);
     add('div','ledger',format(count)+' items cleared  ·  '+format(game.s.earned)+' gold earned');
@@ -606,12 +606,12 @@ function showPage(key) {
     p.append(document.createElement('br'));
     add('button','reset','Start again',()=>showPage('restart'));
   } else if (key==='restart') {
-    heading.textContent='Restart the vigil?';
+    heading.textContent='Restart the game?';
     add('p','','This clears your gold, finds, upgrades and progress in all '+game.count+' areas.');
     add('button','outlined','Keep playing',()=>panel.close());
     p.append(document.createElement('br'));
     add('button','reset','Erase progress and restart',()=>{
-      game=new Vigil(CONFIG);
+      game=new TempleProgress(CONFIG);
       dismissNotices();selectedFind=null;$('finds').classList.remove('new');
       clearTimeout(endTimer); save();panel.close();makeRoom();
     });

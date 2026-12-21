@@ -124,4 +124,4 @@ def build(g):
             dist = u(.101, .23)
             r = u(.0032, .014)
             g.ball('wax', (cx+dist*cos(d), cy+dist*sin(d), .008), (r*1.4,r,.004), 6)
-        g.light('Vigil %d' % (i+1), (cx,cy,.31), (1,.56,.23), 9.5, .077, 1.12)
+        g.light('Taper %d' % (i+1), (cx,cy,.31), (1,.56,.23), 9.5, .077, 1.12)

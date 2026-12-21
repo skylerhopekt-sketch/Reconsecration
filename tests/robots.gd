@@ -36,18 +36,27 @@ func load_scene() -> void:
 
 func fund() -> void:
 	var book := Ledger.new(slot)
-	check(not book.robot_unlocked() and not book.buy_robot(), "Fresh vigil has no robots")
-	# Clear the grounds first, leaving every nave piece in place.
-	for site in range(66,90):
+	check(not book.robot_unlocked() and not book.buy_robot(), "New game starts without robots")
+	# Start on the grounds and continue into the Sanctuary if needed.
+	# Keep the nave intact for the robots.
+	for site in range(66, 96):
 		while book.left[site] > 0 and not book.robot_unlocked():
 			if book.clean(site) == 0:
 				break
 			book.sell()
-	check(book.robot_unlocked() and book.gold >= 1100, "Sales fund two purchases")
+	check(book.work_done() * 4 == book.total_work() and book.robot_unlocked() and book.gold >= 1100,
+			"Sales at the quarter mark fund two purchases")
+
+
+func aim(point: Vector3) -> void:
+	var delta: Vector3 = point - game.eyes.global_position
+	game.player.rotation.y = atan2(-delta.x, -delta.z)
+	game.eyes.rotation.x = atan2(delta.y, Vector2(delta.x, delta.z).length())
 
 
 func buy() -> void:
 	game.player.position = Vector3(.25, .02, -3.75)
+	aim(game.warden.global_position)
 	await ticks(5)
 	var gold: int = game.book.gold
 	game.buy_robot()
@@ -115,9 +124,7 @@ func unload() -> void:
 	var stock: int = game.book.total_left()
 	var gold: int = game.book.gold
 	var ids := contents.duplicate()
-	var delta: Vector3 = game.robots.point(0) - game.eyes.global_position
-	game.player.rotation.y = atan2(-delta.x, -delta.z)
-	game.eyes.rotation.x = atan2(delta.y, Vector2(delta.x, delta.z).length())
+	aim(game.robots.point(0))
 	await ticks(5)
 	check(game.robots.focus() == 0, "Aiming identifies the correct robot")
 	var event := InputEventKey.new()

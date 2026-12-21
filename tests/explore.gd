@@ -5,6 +5,7 @@ extends SceneTree
 
 const Temple = preload("res://scripts/temple.gd")
 const Scene = preload("res://temple.tscn")
+const Levels := preload("res://scripts/levels.gd")
 const ACCELERATION := 12
 var game: Temple
 var walking := false
@@ -59,7 +60,7 @@ func observe() -> void:
 	var here := game.plan()
 	var ds := prev.distance_to(here)
 	distance += ds
-	if ds > .085 or absf(game.player.position.y) > .15:
+	if ds > .085 or absf(game.player.position.y - Levels.HEIGHTS[game.level]) > .15:
 		error = "Discontinuity or fall near %s, displacement %.4f, height %.4f" % [prev,ds,game.player.position.y]
 	if not game.player.is_on_floor():
 		error = "Lost floor contact near %s" % here
@@ -77,10 +78,9 @@ func observe() -> void:
 	prev = here
 
 
-func walk_to(index: int) -> void:
+func follow(goal: Vector2) -> void:
 	var source := game._nearest_cell(game.plan())
-	# Visit each original site even when our boots have scattered the litter.
-	var destination := game._nearest_cell(game.points[index])
+	var destination := game._nearest_cell(goal)
 	var route := game.grid.get_point_path(source, destination)
 	if route.is_empty():
 		error = "No path from %s to %s" % [source, destination]
@@ -103,6 +103,51 @@ func walk_to(index: int) -> void:
 	for n in range(9):
 		await physics_frame
 		observe()
+
+
+func ride(destination: int) -> void:
+	await follow(Levels.STOPS[game.level])
+	if not error.is_empty():
+		return
+	# Plan coordinates use +Y for north. Upper landings face south.
+	steer(Vector2.LEFT if game.level == 0 else Vector2(0, -1))
+	await physics_frame
+	observe()
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	game._input(key)
+	key.pressed = false
+	game._input(key)
+	await physics_frame
+	if game.mode != "lift":
+		error = "Could not call the lift from %s at level %d" % [game.plan(), game.level]
+		return
+	game.take_lift(destination)
+	for tick in range(300):
+		await physics_frame
+		if game.mode == "walk":
+			break
+	if game.level != destination or game.mode != "walk" or game.plan().distance_to(Levels.STOPS[destination]) > .5:
+		error = "Lift missed stop %d, arrived at %s in %s" % [destination, game.plan(), game.mode]
+		return
+	# As at spawn, let the capsule settle onto the landing after the ride.
+	for tick in range(8):
+		await physics_frame
+	prev = game.plan()
+	observe()
+
+
+func walk_to(index: int) -> void:
+	var destination := Levels.layer(game.points[index])
+	if game.level != destination:
+		await ride(destination)
+		if not error.is_empty():
+			return
+	# Visit each original site even when our boots have scattered the litter.
+	await follow(game.points[index])
+	if not error.is_empty():
+		return
 	if game.plan().distance_to(game.points[index]) > .64 or game.area != floori(index / 6.0):
 		error = "Missed pile %d, position %s, area %d" % [index, game.plan(), game.area]
 		return
@@ -147,7 +192,7 @@ func run() -> void:
 		if i % 6 == 5:
 			print("VISITED | %s | 6 piles | %.2f m from spawn along route" % [game.book.rooms[game.area]["name"], distance])
 	forward(false)
-	var valid := error.is_empty() and visits == 96 and entered.size() == 16 \
+	var valid := error.is_empty() and visits == 114 and entered.size() == 19 \
 			and game.book.total_left() == game.book.total_pieces()
 	var moved := game.book.poses.size()
 	valid = valid and moved > 0

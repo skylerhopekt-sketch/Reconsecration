@@ -3,6 +3,9 @@ extends SceneTree
 ## The test uses the real ledger and prevents writes to player saves.
 
 const Plan := preload("res://scripts/storage_plan.gd")
+const Levels := preload("res://scripts/levels.gd")
+const Upper := preload("res://scripts/upper.gd")
+const Roof := preload("res://scripts/roof.gd")
 
 class TestFurniture:
 	func label(_bin: int) -> String:
@@ -11,6 +14,9 @@ class TestFurniture:
 class TestRobots:
 	func status() -> String:
 		return "1 unit   ·   0/6"
+
+	func point(index: int) -> Vector3:
+		return Vector3(index,.12,-3)
 
 class TestLedger:
 	extends "res://scripts/ledger.gd"
@@ -41,7 +47,10 @@ var ping_requests := 0
 var drone := Vector2(0, 7.5)
 var warden := {"moving": false}
 var points: Array[Vector2] = []
+var grid := AStarGrid2D.new()
+var level := 0
 var target := -1
+var target_slot := 0
 var note_time := 4.0
 var toast := "The last pile"
 var selected := 0
@@ -56,6 +65,17 @@ func _initialize() -> void:
 	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/layout.json"))
 	for p: Array in layout.piles:
 		points.append(Vector2(p[0],p[1]))
+	grid.region = Rect2i(-136,-188,817,325)
+	grid.cell_size = Vector2(.25,.25)
+	grid.update()
+	grid.fill_solid_region(grid.region,true)
+	for i in [1,2]:
+		var bounds := Rect2(Levels.STOPS[i],Vector2.ZERO)
+		for p: Vector2 in (Upper.SITES if i == 1 else Roof.SITES):
+			points.append(p+Vector2(Levels.STRIDE*i,0))
+			bounds = bounds.expand(points.back())
+		bounds = bounds.grow(2)
+		grid.fill_solid_region(Rect2i(bounds.position*4,bounds.size*4),false)
 	for area_index in Plan.DESTINATIONS:
 		doors._doors.append({"center":points[area_index*6]})
 	hud = preload("res://scripts/hud.gd").new()
@@ -98,7 +118,15 @@ func deposit(id: Vector2i) -> void:
 
 
 func plan() -> Vector2:
-	return Vector2(player.position.x,-player.position.z)
+	return Levels.plan(player.position)
+
+
+func take_lift(destination: int) -> void:
+	assert(mode == "lift" and destination != level)
+	level = destination
+	player.position = Levels.point(Levels.STOPS[level])
+	area = [11,16,18][level]
+	mode = "ride"
 
 
 func ping_point() -> Vector3:
@@ -302,8 +330,9 @@ func _search_furniture() -> void:
 
 func _equipment() -> void:
 	await _show_page("pause")
-	for tab in ["guide","notes","kit","tools","walk","finds","map"]:
+	for tab in ["guide","notes","kit","walk","finds","map"]:
 		assert(_clickable(tab), "Missing pause tab " + tab)
+	assert(not _clickable("tools"))
 	await _click("guide")
 	assert(mode == "walk" and guide_warden)
 	await _show_page("pause")
@@ -318,14 +347,25 @@ func _equipment() -> void:
 	assert(mode == "kit" and _clickable("equip",0))
 	assert(not _clickable("equip",1) and not _clickable("equip",2))
 	assert(not _clickable("lantern") and not _clickable("station"))
-	for item in ["guide","notes","tools","finds","map"]:
+	for item in ["guide","notes","finds","map"]:
 		assert(_clickable(item))
 	book.gold = book.LANTERN_PRICE
-	await _click("tools")
-	assert(not near_warden() and not _clickable("buy_lantern"))
+	assert(not near_warden() and not _clickable("tools"))
 	player.position = Vector3(drone.x,0,-drone.y)
-	book.gold -= 1
+	await _show_page("kit")
+	assert(near_warden() and not _clickable("tools"))
+	hud._action("tools")
+	assert(mode == "kit")
 	await _show_page("tools")
+	assert(not _clickable("buy_lantern") and _shop_choices().is_empty())
+	hud._action("buy_lantern")
+	assert(not book.lantern and book.gold == book.LANTERN_PRICE)
+	focus_kind = "warden"
+	await _show_page("pause")
+	assert(_clickable("tools"))
+	await _show_page("kit")
+	book.gold -= 1
+	await _click("tools")
 	assert(not _clickable("buy_lantern"))
 	book.gold += 1
 	await _show_page("tools")
@@ -338,7 +378,7 @@ func _equipment() -> void:
 	await _show_page("kit")
 	await _click("lantern")
 	assert(book.lantern_lit)
-	for kind in ["warden","find","door","storage","robot",""]:
+	for kind in ["warden","find","door","storage","robot","lift",""]:
 		focus_kind = kind
 		await _show_page("walk")
 		assert(hud.hits.is_empty())
@@ -349,6 +389,7 @@ func _equipment() -> void:
 
 func _inventory() -> void:
 	player.position = Vector3(drone.x,0,-drone.y)
+	focus_kind = "warden"
 	book.gold = book.ROLL_PRICE + book.cost(1)
 	await _show_page("tools")
 	assert(not _clickable("buy_roll") and not _clickable("buy_robot"))
@@ -371,6 +412,7 @@ func _inventory() -> void:
 
 
 func _voyage() -> void:
+	focus_kind = "warden"
 	book.gold = book.voyage.cost()
 	var next := book.voyage.next_capacity()
 	await _show_page("tools")
@@ -458,11 +500,12 @@ func _documents() -> void:
 
 func _survey() -> void:
 	player.position = Vector3(drone.x,0,-drone.y)
+	focus_kind = "warden"
 	book.gold = book.BELL_PRICE
 	assert(book.progress_text() == "0.00%")
 	await _show_page("tools")
 	assert(not _clickable("buy_bell"))
-	var to_collect := ceili(book.total_pieces() * .5)
+	var to_collect := ceili(book.total_work() * .5)
 	for i in book.left.size():
 		var count := mini(to_collect,book.left[i])
 		book.left[i] -= count
@@ -524,7 +567,7 @@ func _practice() -> void:
 	await physics_frame
 	assert(not near_warden() and hud.beacon_visible)
 	var picked := book.clean(90,0)
-	assert(picked == 1 and book.progress() == 1.0/book.total_pieces())
+	assert(picked == 1 and book.progress() == 1.0/book.total_work())
 	target = 90
 	await _show_page("walk")
 	assert(not near_warden() and hud.beacon_visible)
@@ -533,6 +576,7 @@ func _practice() -> void:
 	var north: Vector2 = hud._map_point(sheet,drone)-hud._map_point(sheet,plan())
 	assert(is_equal_approx(north.y,-guide_distance*30.0*hud.zoom))
 	player.position = Vector3(drone.x+.25,0,-drone.y)
+	focus_kind = "warden"
 	await _show_page("map")
 	await _show_page("walk")
 	assert(near_warden())
@@ -582,6 +626,7 @@ func _practice() -> void:
 	await _show_page("kit")
 	await _click("equip",0)
 	assert(mode == "walk" and not broom_equipped)
+	player.position = Vector3(drone.x,0,-drone.y)
 	await _show_page("tools")
 	for i in book.tools.size():
 		while book.cost(i) >= 0:
@@ -593,6 +638,32 @@ func _practice() -> void:
 	book.reset()
 	drone = Vector2(0,7.5)
 	player.position = Vector3(0,0,-2)
+	focus_kind = ""
+
+
+func _landings() -> void:
+	for destination in [1,2,0]:
+		await _show_page("lift")
+		assert(not _clickable("take_lift",level))
+		assert(_clickable("back"))
+		await _click("take_lift",destination)
+		assert(mode == "ride" and hud.hits.is_empty())
+		await _show_page("walk")
+		await _show_page("map")
+		assert(hud.map_floor == destination and hud.focused_area == -1)
+		for i in Levels.STOPS.size():
+			await _click("sheet",i)
+			assert(hud.map_floor == i and hud.focused_area == -1)
+			await _click("lift_pin")
+			var view: Rect2 = hud._view()
+			var extent: Vector2 = hud._size_on_paper()*hud.zoom
+			var sheet := Rect2(view.get_center()+hud.pan-extent*.5,extent)
+			assert(view.has_point(hud._map_point(sheet,Levels.STOPS[i])))
+		await _click("area",Plan.DESTINATIONS[0])
+		assert(hud.map_floor == 0)
+	assert(hud.floor_art.size() == 2)
+	player.position = Vector3(0,0,-2)
+	area = 0
 
 
 func _run() -> void:
@@ -606,7 +677,7 @@ func _run() -> void:
 	assert(seen.size() == 112 and seen.has("survey") and seen.has("landmark"))
 	assert(seen.has("push") and seen.has("key") and seen.has("storage"))
 	for variant in book.Catalog.PRICES:
-		assert(seen.has(variant))
+		assert(hud.portraits.cells.has(variant))
 	for symbol in hud.AREAS + hud.GLYPHS.values():
 		assert(seen.has(symbol), "Missing mark " + str(symbol))
 	await _show_page("front")
@@ -617,11 +688,12 @@ func _run() -> void:
 	await _voyage()
 	await _documents()
 	await _survey()
+	await _landings()
 	for i in book.rooms.size():
 		area = i
 		pickup = i
 		await _show_page("walk")
-	for screen in ["pause","map","tools","notes","help","end","restart","finds"]:
+	for screen in ["pause","map","tools","notes","help","bench","restart","finds"]:
 		await _show_page(screen)
 		assert(not hud.hits.is_empty())
 	await _show_page("map")
@@ -629,7 +701,9 @@ func _run() -> void:
 		await _click("area",i)
 		assert(hud.focused_area == i)
 		var view: Rect2 = hud._view()
-		var sheet := Rect2(view.get_center()+hud.pan-hud.MAP_SIZE*hud.zoom*.5,hud.MAP_SIZE*hud.zoom)
+		assert(hud.map_floor == Levels.layer(points[i*6]))
+		var extent: Vector2 = hud._size_on_paper()*hud.zoom
+		var sheet := Rect2(view.get_center()+hud.pan-extent*.5,extent)
 		for j in range(i*6,i*6+6):
 			assert(view.has_point(hud._map_point(sheet,points[j])), "Missing site %d on plan" % j)
 		assert(hud.marked_site == -1, "Area navigation must leave journal landmarks hidden")
@@ -670,7 +744,7 @@ func _run() -> void:
 	await _click("review")
 	await _click("confirm")
 	assert(book.gold == expected_gold)
-	await _show_page("end")
+	await _show_page("bench")
 	await _show_page("tools")
 	await _show_page("pause")
 	await _show_page("notes")
@@ -682,5 +756,5 @@ func _run() -> void:
 	assert(hud.images.size() == 33)
 	for path in hud.images:
 		assert(hud.images[path] != null, "Missing art " + path)
-	print("HUD checks passed for 112 symbols, document reader, Warden trips, inventory, rolls, sacks, robots, storage, keys, paged cargo, pause tabs, equipment, lantern, Survey Bell, revealed finds, Warden stations, upgrades, 16 areas, 25 journal landmarks, sales and field notes.")
+	print("HUD checks passed for 112 symbols, document reader, Warden trips, inventory, rolls, sacks, robots, storage, keys, paged cargo, pause tabs, equipment, lantern, Survey Bell, revealed finds, Warden stations, aimed upgrades, three lift stops, 19 areas, 25 journal landmarks, sales and field notes.")
 	quit()

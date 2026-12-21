@@ -1,4 +1,4 @@
-"""Warden | The First Vigil. Run blender -b -t 8 -P warden.py
+"""Warden | Reconsecration. Run blender -b -t 8 -P warden.py
 Modelled in metres with the visor on -Y. The glTF export faces +Z, with +Y up.
 Source maps are loaded from the temple project or a sibling packed Warden.blend.
 """
