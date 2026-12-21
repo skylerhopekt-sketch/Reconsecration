@@ -1195,8 +1195,8 @@ func key_hint() -> String:
 	return Plan.CLUES[next] if next < Plan.ORDER.size() else ""
 
 
-func bin_key() -> int:
-	var door := Plan.key_in(active_bin)
+func bin_key(bin: int = active_bin) -> int:
+	var door := Plan.key_in(bin)
 	return door if door >= 0 and not book.keys_held[door] else -1
 
 
@@ -1276,9 +1276,13 @@ func prompt() -> String:
 		"document":
 			return "File   ·   " + str(book.archive.find(focus_paper).title)
 		"robot":
-			return "Empty robot   ·   %d / %d" % [book.bins[Ledger.ROBOT_BIN + focus_index].size(), Ledger.ROBOT_CAPACITY]
+			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
+			if load_count == 0:
+				return "Empty   ·   Robot bin"
+			return "Unload robot   ·   %d / %d" % [load_count, Ledger.ROBOT_CAPACITY]
 		"storage":
-			return "Search   ·   " + storage.label(focus_index)
+			var empty := book.bins[focus_index].is_empty() and bin_key(focus_index) < 0
+			return ("Empty   ·   " if empty else "Search   ·   ") + storage.label(focus_index)
 		"door":
 			if doors.locked(focus_index):
 				return "Locked   ·   " + book.door_name(focus_index)

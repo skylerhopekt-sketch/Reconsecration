@@ -127,6 +127,7 @@ func unload() -> void:
 	aim(game.robots.point(0))
 	await ticks(5)
 	check(game.robots.focus() == 0, "Aiming identifies the correct robot")
+	check(game.prompt().begins_with("Unload robot"), "Occupied robot offers unloading")
 	var event := InputEventKey.new()
 	event.keycode = KEY_E
 	event.pressed = true
@@ -143,6 +144,9 @@ func run() -> void:
 	await load_scene()
 	await buy()
 	await load_scene()
+	aim(game.robots.point(0))
+	await ticks(2)
+	check(game.focus_kind == "robot" and game.prompt().begins_with("Empty"), "New robot bin reads empty")
 	work()
 	await load_scene()
 	await unload()

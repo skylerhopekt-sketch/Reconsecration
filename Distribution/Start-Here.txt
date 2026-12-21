@@ -50,7 +50,9 @@ Woodwork     2 lumber and 1 metal
 
 Aim at the damage and press E to fit the part. The map has three levels.
 M shows the map, keyring and next clue. Eight doors begin locked.
-Search the nave for the first key. Press E at a drawer handle or chest.
+Search the nave for the first key. Aim at a drawer handle or chest to see
+Empty or Search. A drawer holding only a key still shows Search.
+Press E to open it. You can store items in empty containers.
 Click a piece to take it, select cargo to store it or tip out the contents.
 Select Take key even with a full hand. Press E or Esc to close the drawer.
 Press E at a matching door. The next key is somewhere beyond it.

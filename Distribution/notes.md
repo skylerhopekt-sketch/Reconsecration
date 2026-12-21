@@ -1,7 +1,9 @@
-# Special finds and the Warden’s shop
+# Empty container prompts
 
 Extract **Reconsecration-Windows.zip** and open **Reconsecration.exe**. Press **Enter** to start. This unsigned playtest runs offline on Windows x64. The v0.9.0 playtests share a save.
 
+- Aim at a drawer, chest or trunk to see **Empty** before opening it. **Search** means something remains, even if it’s just a key. Press **E** to open empty storage and put items away.
+- Robot bins show **Empty** until they have something to unload.
 - Aim at any of the **25 special finds** and press **E** to take it straight to the journal. A full hand, a full bag and surrounding debris can all wait.
 - The Warden shows new items as you unlock them. Your starting choices are the bag, lantern, wash kit and cargo hold. The order button appears after you unlock the bench.
 - Aim at the Warden’s armor and **left-click** to deposit cargo for gold. Any equipped tool works. If his hold fills, the surplus stays with you.

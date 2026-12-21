@@ -188,8 +188,7 @@ func refresh_contents() -> void:
 		return
 	var room := Plan.room(_open)
 	var chest := Plan.count(room) == 1
-	var door := Plan.key_in(_open)
-	var key_present: bool = door >= 0 and not _game.book.keys_held[door]
+	var key_present: bool = _game.bin_key(_open) >= 0
 	# Keep the contents attached to the sliding box, never to a hinged lid.
 	_contents = Node3D.new()
 	_contents.name = "Contents"

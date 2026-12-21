@@ -52,7 +52,7 @@ func press_e() -> void:
 	await ticks(4)
 
 
-func search(bin: int) -> bool:
+func search(bin: int, empty := false) -> bool:
 	var at: Vector2 = game.storage.approach(bin)
 	var path: PackedVector2Array = game.grid.get_point_path(
 			game._nearest_cell(game.plan()), game._nearest_cell(at))
@@ -68,6 +68,10 @@ func search(bin: int) -> bool:
 	game.player.rotation.y = atan2(-delta.x, -delta.z)
 	game.eyes.rotation.x = atan2(delta.y, Vector2(delta.x, delta.z).length())
 	await ticks(3)
+	var expected := "Empty" if empty else "Search"
+	check(game.focus_kind == "storage" and game.focus_index == bin
+			and game.prompt() == expected + "   ·   " + game.storage.label(bin),
+			"Expect %s before opening compartment %d, got %s" % [expected,bin,game.prompt()])
 	await press_e()
 	return check(game.mode == "storage" and game.active_bin == bin, "E opens compartment %d" % bin)
 
@@ -114,6 +118,24 @@ func transfer(bin: int) -> void:
 	game.spill_bin()
 	check(game.book.bins[bin].is_empty() and game.book.hand == carried, "Spill emptied only the drawer")
 	check_spill()
+	# A key left behind keeps the usual search prompt without revealing it.
+	await press_e()
+	await search(bin)
+
+
+func check_empty_drawer(bin: int) -> void:
+	if not await search(bin, true):
+		return
+	game.deposit(carried)
+	await press_e()
+	if not await search(bin):
+		return
+	game.take_stored(carried)
+	await press_e()
+	check(game.book.hand == carried and game.prompt().begins_with("Empty"), "Last pickup updates the prompt")
+	# The drawer directly above this one still holds trash.
+	await search(bin-1)
+	await press_e()
 
 
 func check_spill() -> void:
@@ -154,6 +176,8 @@ func tip_everything() -> void:
 	check(game.book.total_left() == game.book.total_pieces() and game.loose.motion._all.size() == game.book.total_pieces(), "All pieces loose after tipping")
 	await resume_game()
 	check(game.loose.motion._all.size() == game.book.total_pieces() and game.book.poses.size() >= 179, "Every tipped piece survived reload")
+	await search(Plan.first(11), true) # Courtyard chest
+	await press_e()
 
 
 func run() -> void:
@@ -187,6 +211,7 @@ func run() -> void:
 	check(game.book.keys_held.count(true) == 8, "All eight keys survived resume")
 	check(game.book.hand == carried and is_instance_valid(game.carried), "Retrieved item still in hand")
 	check_spill()
+	await check_empty_drawer(Plan.KEYS[1])
 	game.book.levels[3] = 2
 	check(game.warden.dispatch(Plan.room_for_door(Plan.ORDER.back())), "Warden accepts unlocked destination")
 	await tip_everything()
@@ -194,5 +219,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if failures == 0:
-		print("PASS | storage | E targeting, 8 reachable keys, full hand, transfer, 179 spills, resume, Warden locks")
+		print("PASS | storage | empty, key-only and refilled prompts, E targeting, 8 reachable keys, full hand, transfer, 179 spills, resume, Warden locks")
 	quit(1 if failures else 0)

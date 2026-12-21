@@ -285,6 +285,13 @@ func run() -> void:
 	await key(KEY_ESCAPE)
 	check(game.mode == "walk" and game.book.gold == 100 and not game.book.voyage.away(), "Cancel an order without dispatch or charge")
 	game.equip(game.book.HAND)
+	# The bottom drawer of the gallery files starts empty.
+	var empty_bin := 5
+	var spot: Vector2 = game.storage.approach(empty_bin)
+	await look_from(Vector3(spot.x,.03,-spot.y),game.storage.point(empty_bin))
+	check(game.focus_kind == "storage" and game.focus_index == empty_bin
+			and game.prompt().begins_with("Empty"), "Empty drawer identified before opening")
+	await capture("Reconsecration-Empty-Drawer.png")
 	# Exercise a real drawer from the viewport, with the default one-piece hand.
 	var bin: int = game.Plan.KEYS[0]
 	var at: Vector2 = game.storage.approach(bin)

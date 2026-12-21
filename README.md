@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.3/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.3/Reconsecration-Project.zip)**
+**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.4/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.4/Reconsecration-Project.zip)**
 
 Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The temple stands empty.
 
@@ -76,7 +76,7 @@ The [writing template](Guides/Document-Template.txt) and [placement guide](Guide
 
 The nave, galleries, Sanctuary, fenced courtyard and graveyard are open from the start. Eight pairs of doors guard the side rooms. Search the nave for the first key. Each room you unlock holds the key to the next door. Aim at a door and press **E** to use its key. Clear the threshold before closing it. The key stays on your ring.
 
-Aim at a drawer handle or chest and press **E**. Click a piece to take it, or select a carried piece to put it away. **Tip onto floor** empties loose contents within reach of your broom. A key stays in the drawer until you select **Take key**, even with a full hand. Press **E** or **Esc** to close the drawer.
+Aim at a drawer handle or chest to see **Empty** or **Search** before opening it. An unclaimed key counts as contents. Press **E** to open either one. Click a piece to take it, or select a carried piece to put it away. **Tip onto floor** empties loose contents within reach of your broom. A key stays in the drawer until you select **Take key**, even with a full hand. Press **E** or **Esc** to close the drawer.
 
 Across the 16 ground-level areas, 32 of the 36 compartments begin with debris. Returning a piece to storage puts it back on the cleanup tally. Tipping a drawer leaves the tally unchanged.
 
@@ -94,4 +94,4 @@ Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecratio
 
 Open **project.godot** with Godot 4.8 and allow the first import to finish, then press F5. Open **Blender/Temple.blend**, **Blender/Warden/Warden.blend** or **Blender/Items/Items.blend** in Blender 4.3 for the models. The GLBs in **assets** are ready for the engine. [Build and test notes](Guides/Development.md) cover the original generators, Windows export and the game checks.
 
-The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.3/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.
+The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.4/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.
