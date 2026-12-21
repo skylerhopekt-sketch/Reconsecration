@@ -2,24 +2,33 @@ name: Package the game
 on:
   push:
     branches: [main]
-    paths:
-      - Distribution/version.txt
+    paths: [Distribution/version.txt]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Verify files and assemble downloads
+      - name: Verify the transfer and build release files
         run: python3 Distribution/assemble.py --release
-      - name: Publish game files for this version
+      - name: Make the verified project available to clones
+        run: |
+          set -eu
+          git add -A -- Browser Distribution
+          for path in assets Blender; do
+            if [ -d "$path" ]; then git add -A -- "$path"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Assemble verified game files for direct download'
+            git push origin HEAD:main
+          fi
+      - name: Publish release files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           version=$(cat Distribution/version.txt)
-          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · The First Vigil" --notes-file Distribution/notes.md release/*
+          gh release create "$version" --target "$(git rev-parse HEAD)" --title "Reconsecration · The First Vigil" --notes-file Distribution/notes.md release/*
