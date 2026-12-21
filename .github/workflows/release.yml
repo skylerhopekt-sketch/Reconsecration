@@ -3,7 +3,6 @@ on:
   push:
     branches: [main]
     paths: [Distribution/version.txt]
-  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -17,10 +16,7 @@ jobs:
       - name: Make the verified project available to clones
         run: |
           set -eu
-          git add -A -- Browser Distribution
-          for path in assets Blender; do
-            if [ -d "$path" ]; then git add -A -- "$path"; fi
-          done
+          git add -A -- .
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Assemble verified game files for direct download'
             git push origin HEAD:main
@@ -31,4 +27,6 @@ jobs:
         run: |
           set -eu
           version=$(cat Distribution/version.txt)
+          test -s release/Reconsecration-Windows.zip
+          test -s release/Reconsecration-Project.zip
           gh release create "$version" --target "$(git rev-parse HEAD)" --title "Reconsecration · The First Vigil" --notes-file Distribution/notes.md release/*

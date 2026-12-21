@@ -1,1 +1,23 @@
-[{"path":"Browser/Reconsecration.html","prefix":"browser","sha256":"fd6b20764dc6d077011276e8554c68dd8c59bdd2805cce7058d2477ea2cb8405"}]
+{
+  "browser_sha256": "fd6b20764dc6d077011276e8554c68dd8c59bdd2805cce7058d2477ea2cb8405",
+  "archives": [
+    {
+      "prefix": "models",
+      "sha256": "58d80878b62428bc78a44704981896ad7c40a356327d5f827cba0bcfb5a5ee09",
+      "size": 80528458,
+      "count": 8
+    },
+    {
+      "prefix": "source",
+      "sha256": "91a4a919347c062a4e0fc471be404eb9f70666f14d75f9101b5233a94699c4c0",
+      "size": 42364866,
+      "count": 5
+    },
+    {
+      "prefix": "windows",
+      "sha256": "47b6564463be88c8495cf21fd2acd92d7f49fe1baed92d16af5ea2450c7d814e",
+      "size": 155100044,
+      "count": 15
+    }
+  ]
+}
