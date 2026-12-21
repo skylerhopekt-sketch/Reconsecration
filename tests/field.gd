@@ -26,10 +26,11 @@ func ticks(count: int) -> void:
 func press(code: Key) -> void:
 	var e := InputEventKey.new()
 	e.keycode = code
+	e.physical_keycode = code
 	e.pressed = true
-	game._input(e)
+	root.push_input(e, true)
 	e.pressed = false
-	game._input(e)
+	root.push_input(e, true)
 	await ticks(2)
 
 
@@ -37,10 +38,10 @@ func click(button: MouseButton, hold: int = 0) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = button
 	e.pressed = true
-	game._input(e)
+	root.push_input(e, true)
 	await ticks(hold)
 	e.pressed = false
-	game._input(e)
+	root.push_input(e, true)
 	await ticks(2)
 
 
@@ -115,7 +116,7 @@ func first_pickup() -> void:
 	check(game.guide_warden and not game.near_warden(), "Guidance after hand pickup")
 	await press(KEY_X)
 	check(game.guide_warden and game.guide_distance > 25, "A full hand always points home")
-	await press(KEY_E)
+	await click(MOUSE_BUTTON_LEFT)
 	check(book.gold == 0 and book.trash == 1, "Remote sale rejected")
 	game.player.position = POST
 	face_warden()
@@ -123,7 +124,10 @@ func first_pickup() -> void:
 	await press(KEY_Q)
 	check(book.gold == 0 and book.trash == 1, "Q has no settlement action")
 	await press(KEY_E)
-	check(book.gold == price and book.trash == 0 and not is_instance_valid(game.carried), "E delivers at Warden")
+	check(game.mode == "tools" and book.gold == 0 and book.price() == price, "E opens upgrades with cargo intact")
+	await press(KEY_ESCAPE)
+	await click(MOUSE_BUTTON_LEFT)
+	check(book.gold == price and book.trash == 0 and not is_instance_valid(game.carried), "Left click delivers at Warden")
 	await press(KEY_E)
 	check(game.mode == "tools", "E opens upgrades at the Warden when empty")
 	await press(KEY_ESCAPE)
@@ -246,7 +250,7 @@ func check_departure() -> void:
 				continue
 			var remaining: Array = book.cargo.slice(mini(batch, trip.space()))
 			var expected: int = book.gold + book.price(trip.space())
-			game.sell()
+			await click(MOUSE_BUTTON_LEFT)
 			check(book.gold == expected and book.cargo == remaining, "Partial sale keeps the unsold items")
 			if trip.away():
 				break
@@ -260,7 +264,7 @@ func check_departure() -> void:
 	var gold: int = book.gold
 	var cargo: Array = book.cargo.duplicate()
 	var quote: int = book.price()
-	check(cargo.size() == 7 and trip.seconds == 180.0, "Three pieces accepted, seven still in the bag")
+	check(cargo.size() == 7 and trip.seconds > 179.9 and trip.seconds <= 180.0, "Three pieces accepted, seven still in the bag")
 	var snapshot = game.Ledger.new(slot)
 	check(snapshot.load_game() and snapshot.voyage.away() and snapshot.cargo == cargo and snapshot.gold == gold,
 			"Saved departure preserves exact remainder and payment")
@@ -268,7 +272,7 @@ func check_departure() -> void:
 	check(not game._in_range() and not game.near_warden() and game.focus_kind != "warden",
 			"Warden loses trade focus immediately on departure")
 	await press(KEY_E)
-	game.sell()
+	await click(MOUSE_BUTTON_LEFT)
 	game.buy_hold()
 	check(game.mode == "walk" and book.cargo == cargo and book.gold == gold and trip.rank == 0,
 			"No sale, shop or hold upgrade while away")
@@ -281,7 +285,7 @@ func check_departure() -> void:
 	face_warden()
 	await ticks(3)
 	check(trip.space() == 60 and game.focus_kind == "warden", "Warden returns empty to the original post")
-	await press(KEY_E)
+	await click(MOUSE_BUTTON_LEFT)
 	check(book.cargo.is_empty() and book.gold == gold + quote and trip.load_count == cargo.size(),
 			"Returned Warden pays once for the exact remainder")
 
@@ -345,7 +349,7 @@ func run() -> void:
 	face_warden()
 	await ticks(5)
 	check(game.near_warden() and book.price() == price and book.gold == gold_before, "Rank VI waits for manual delivery")
-	await press(KEY_E)
+	await click(MOUSE_BUTTON_LEFT)
 	check(book.price() == 0 and book.gold == gold_before + price, "Manual settlement at rank VI")
 	check(game.warden.global_transform == returned, "Warden remained fixed during settlement")
 	await check_departure()
@@ -375,5 +379,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not failures:
-		print("PASS | hand, kit, lantern, broom, X, 16 fixed posts, E delivery, split sale, absence and return")
+		print("PASS | hand, kit, lantern, broom, X, 16 fixed posts, E shop, LMB delivery, split sale, absence and return")
 	quit(1 if failures else 0)

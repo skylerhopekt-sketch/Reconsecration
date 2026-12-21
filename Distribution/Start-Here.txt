@@ -9,8 +9,9 @@ Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
 Bag roll     Left click a clump to bag it. Right click a sack to untie it.
 
-Aim at the Warden and press E to sell what fits. With empty hands, E opens his
-shop. A candle sells for 5 gold, enough for the first five-slot bag.
+Aim at the Warden’s armor and left-click to deposit what fits for gold.
+Press E to shop while keeping your cargo. Both work with any tool equipped.
+A candle sells for 5 gold, enough for the first five-slot bag.
 Bag II costs 14 more and unlocks the 20-gold broom. Middle click toggles
 the belt lantern once you have bought it. Press X to find the Warden.
 
@@ -33,7 +34,7 @@ lumber, stone, glass or metal there to reclaim it for repairs. The Warden
 will pay gold for anything you sell instead. If you tied up a material in
 a sack, untie it on the floor first. Parts travel with you automatically.
 
-After unlocking the bench, face the Warden with empty cargo. Press E and
+After unlocking the bench, aim at the Warden. Press E and
 choose Order materials. Mix up to 12 missing pieces at 45 gold each.
 He leaves for three minutes. All trade stops until he returns and delivers
 the supplies to your workbench. Check Tab for the time remaining.
@@ -61,4 +62,4 @@ The restored temple stays open for exploration.
 
 The game saves automatically in
 %APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v6.json
-Earlier versions' saves remain untouched.
+This build shares its save with v0.9.0-playtest.1.

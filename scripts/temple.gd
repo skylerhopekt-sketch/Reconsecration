@@ -55,6 +55,7 @@ var wait := 0.0
 # A short click survives until the next physics tick. Only broom strokes repeat.
 var pressed_button := MOUSE_BUTTON_NONE
 var held_button := MOUSE_BUTTON_NONE
+var deposit_requested := false
 var tap := false
 var jump_requested := false
 var focus_kind := ""
@@ -828,6 +829,7 @@ func _release_actions() -> void:
 	_stop_scrubbing()
 	pressed_button = MOUSE_BUTTON_NONE
 	held_button = MOUSE_BUTTON_NONE
+	deposit_requested = false
 	tap = false
 	jump_requested = false
 
@@ -1162,10 +1164,7 @@ func interact() -> void:
 		"door":
 			doors.interact(focus_index)
 		"warden":
-			if book.price() > 0:
-				sell()
-			else:
-				open("tools")
+			open("tools")
 		"find":
 			if not book.exposed(focus_index):
 				notify("Clear the loose pieces around this find to recover it.", 2.2)
@@ -1289,7 +1288,7 @@ func prompt() -> String:
 			return "%s   ·   %s" % [verb, book.finds[focus_index]["name"]]
 		"warden":
 			if book.price() > 0:
-				return "Warden   ·   Sell %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
+				return "Warden   ·   Deposit %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
 			return "Warden   ·   Equipment and upgrades"
 	if warden.moving and guide_warden:
 		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
@@ -1593,6 +1592,13 @@ func _mouse(event: InputEventMouseButton) -> void:
 	match event.button_index:
 		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
 			if event.pressed:
+				# Only a new click on the Warden can sell cargo. A held or
+				# buffered broom stroke must never turn into a deposit.
+				deposit_requested = event.button_index == MOUSE_BUTTON_LEFT and focus_kind == "warden"
+				if deposit_requested:
+					held_button = MOUSE_BUTTON_NONE
+					pressed_button = MOUSE_BUTTON_NONE
+					return
 				held_button = event.button_index
 				pressed_button = event.button_index
 			elif held_button == event.button_index:
@@ -1610,6 +1616,10 @@ func _use_tool() -> void:
 	if button == MOUSE_BUTTON_NONE and broom_equipped:
 		button = held_button
 	if button == MOUSE_BUTTON_NONE:
+		return
+	# The reticle is on the Warden. Suppress leftover strokes aimed at the floor.
+	if button == MOUSE_BUTTON_LEFT and focus_kind == "warden":
+		pressed_button = MOUSE_BUTTON_NONE
 		return
 	# Queue the most recent stroke until the previous animation finishes.
 	if broom_equipped and wait > 0.0:
@@ -1805,10 +1815,14 @@ func _physics_process(delta: float) -> void:
 		interact()
 		if mode != "walk":
 			return
+	elif deposit_requested:
+		deposit_requested = false
+		if focus_kind == "warden":
+			sell()
 	else:
 		_wash_step(delta)
 		_use_tool()
-	loose.highlight(target, target_slot)
+	loose.highlight(-1 if focus_kind == "warden" else target, target_slot)
 
 	_guide()
 	var offset := guide - here

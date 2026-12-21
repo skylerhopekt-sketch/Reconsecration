@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.1/Reconsecration-Project.zip)**
+**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.2/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.2/Reconsecration-Project.zip)**
 
 Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The temple stands empty.
 
@@ -24,7 +24,7 @@ Pay **120 gold** once at the **east courtyard workbench** to unlock crafting. Ei
 | Floor tile | 2 stone + 1 metal | Nave, courtyard, archive, roof |
 | Woodwork | 2 lumber + 1 metal | Pew, courtyard bench, organ, choir stall |
 
-For missing supplies, unlock the workbench, aim at the Warden with empty cargo and press **E → Order materials**. Mix up to **12 pieces** of lumber, stone, glass and metal at **45 gold each**. The order screen shows how many you still need. Confirm to pay and send him away for **three minutes**. Trading closes until he returns. The supplies go straight into workbench stock. His existing cargo stays aboard.
+For missing supplies, unlock the workbench, aim at the Warden and press **E → Order materials**. Mix up to **12 pieces** of lumber, stone, glass and metal at **45 gold each**. The order screen shows how many you still need. Confirm to pay and send him away for **three minutes**. Trading closes until he returns. The supplies go straight into workbench stock. His existing cargo stays aboard.
 
 The **lemon tree** grows just inside the graveyard gate. Look for the fruit on the ground-floor map. Equip your hand, aim at a ripe lemon and left-click to pick it. Each of the four branches bears another lemon after **two minutes of active play**. The Warden pays **15 gold** apiece. Fruit uses normal carrying space and leaves the reconsecration meter unchanged.
 
@@ -44,11 +44,11 @@ Move with **WASD**, hold **Shift** to run, press **Space** to jump and use the m
 
 Hold either broom button for repeated strokes. A tin skitters over marble. A waterlogged book stops short. The broom can push a pile through a doorway even with a full bag.
 
-**E** interacts with the Warden, doors, searchable furniture and special finds. Once the surrounding debris is gone, aim at a special find and press **E** to recover it. Open **Esc → Finds** to inspect, keep or sell it. A gold pin marks a find awaiting recovery.
+**E** opens the Warden’s shop and interacts with doors, searchable furniture and special finds. Once the surrounding debris is gone, aim at a special find and press **E** to recover it. Open **Esc → Finds** to inspect, keep or sell it. A gold pin marks a find awaiting recovery.
 
 ## Your first delivery
 
-With your hand selected, look down and left-click one piece. Follow the gold arrow to the armored drone. Aim at his armor within trading range and press **E** to sell. Each of the 39 ordinary item types has a distinct base price. A paper cup earns 1 gold, a candle 5 and a pair of spectacles 27. **Tab** shows your hand, equipment, bag, individual prices and total sale value. With empty cargo, aim at the Warden and press **E** to browse his stock. Hover over the model pictures in the menus for a larger view.
+With your hand selected, look down and left-click one piece. Follow the gold arrow to the armored drone. Aim at his armor within trading range and **left-click** to deposit your cargo for gold. This works with any tool equipped. Each click sells as much as his hold can take. Each of the 39 ordinary item types has a distinct base price. A paper cup earns 1 gold, a candle 5 and a pair of spectacles 27. **Tab** shows your hand, equipment, bag, individual prices and total sale value. Press **E** while aiming at the Warden to shop. You keep everything in your hand and bag. Hover over the model pictures in the menus for a larger view.
 
 Spend 5 gold on a bag. Its second rank costs 14 gold, doubles capacity to ten and unlocks the first broom for 20 gold. While targeting the Warden, you can also reach the upgrade tree through **Esc → Upgrades**.
 
@@ -80,16 +80,16 @@ Across the 16 ground-level areas, 32 of the 36 compartments begin with debris. R
 
 **M** shows the keyring, lock states and a clue for the next key. Select an area on the plan to zoom in. The shield marks the Warden’s post. An active bell mark tracks the nearest piece found by your last toll. In the journal, select a room symbol and choose **Show on plan** to see the original site of a rare find.
 
-The Warden buys salvage for the faction that sent him. He waits in the nave. At **Warden II** you acquire a station permit. Stand in a different ground-level area and select **Tab → Assign post** to order him to its fixed post. Once he arrives, he waits for the next order. A full bag points your compass back to him between bell marks. Aim at his armor and press **E** to trade at every rank. Read his orders in **N**.
+The Warden buys salvage for the faction that sent him. He waits in the nave. At **Warden II** you acquire a station permit. Stand in a different ground-level area and select **Tab → Assign post** to order him to its fixed post. Once he arrives, he waits for the next order. A full bag points your compass back to him between bell marks. At every rank, aim at his armor and **left-click** to deliver or press **E** to shop. Read his orders in **N**.
 
 You can revisit the grounds for any unclaimed finds. Autosave remembers your discoveries, keyring, doors, contents of each compartment, equipment and displaced debris.
 
 [Upgrade tree and playstyles](Guides/Upgrades.md) · [Temple plan](Guides/Temple-Plan.png) · [Finds catalogue](Guides/The-25-Finds.png) · [Find locations with spoilers](Guides/Find-Locations-Spoilers.png)
 
-Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v6.json`. This playtest starts a fresh save and leaves older files untouched. The separate browser edition keeps its own local progress.
+Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v6.json`. This playtest shares its save with v0.9.0-playtest.1. The separate browser edition keeps its own local progress.
 
 ## Editing
 
 Open **project.godot** with Godot 4.8 and allow the first import to finish, then press F5. Open **Blender/Temple.blend**, **Blender/Warden/Warden.blend** or **Blender/Items/Items.blend** in Blender 4.3 for the models. The GLBs in **assets** are ready for the engine. [Build and test notes](Guides/Development.md) cover the original generators, Windows export and the game checks.
 
-The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.1/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.
+The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.2/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.

@@ -24,7 +24,7 @@ After you unlock the bench, the Warden can fetch lumber, stone, glass and metal.
 
 A **15-gold lantern** clips to the belt and frees your main hand for the broom or Survey Bell. Middle-click to toggle the flame, or select the belt slot in **Tab → Inventory**. Turn the mouse wheel to cycle through the items you own. The bag holds your load through every switch.
 
-Temple Reconsecration rises with each piece taken into your hand or bag. At 1,336 of 2,672 restoration points the meter reads **50.00%**. Aim at the stationary Warden and press **E** to sell any load. Press **E** with empty cargo to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
+Temple Reconsecration rises with each piece taken into your hand or bag. At 1,336 of 2,672 restoration points the meter reads **50.00%**. Aim at the stationary Warden and **left-click** to deposit your load. Press **E** to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
 
 Equip the bell and left-click to mark the nearest accessible item on the floor or in storage. Right-click to silence it. The ring, plan and compass track the same piece for 12 seconds or until pickup. You can ring again after six seconds. If a piece is inside furniture, follow the compass to the marked handle. The bell skips rooms whose keys you still need. The mark moves with the item, even if your broom sends it into a different room. Each piece counts once toward 100%. After the last accessible piece, the bell locates unfinished washing and repairs. Selling rare finds is optional.
 
@@ -46,7 +46,7 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 
 **For a faster sweep**, put gold into the broom. Ranks increase reach, tempo, pushing force and the width of the stroke. At IV the brass-bound broom catches metal along the sides of its arc. The final broom reaches 6.5 m. The stonework still stops a stroke. Switch to your hand to take a single object within 2.5 m.
 
-**For a shorter walk**, buy Warden I for 54 gold, then Warden II for 110. The second rank includes a station permit. Stand in another accessible ground-level area and choose **Tab → Assign post**. The Warden travels to a fixed post in that area and stays until you issue another order. The assignment persists across saves. Wait for him to arrive, then aim at his armor and press **E** within range to trade. All six ranks extend his trading range.
+**For a shorter walk**, buy Warden I for 54 gold, then Warden II for 110. The second rank includes a station permit. Stand in another accessible ground-level area and choose **Tab → Assign post**. The Warden travels to a fixed post in that area and stays until you issue another order. The assignment persists across saves. Wait for him to arrive, then aim at his armor within range. **Left-click** to deposit or press **E** to shop. All six ranks extend his trading range.
 
 **For directions**, open the plan with **M**. Press **X** to cancel a mark and locate the Warden. After a bell mark expires, a full bag automatically points back to him.
 

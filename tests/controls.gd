@@ -71,6 +71,34 @@ func face_warden() -> void:
 	await physics_frame
 
 
+func trade_with_cargo() -> void:
+	# Face the helm from the nave, keeping the reticle below the visor.
+	await look_from(Vector3(.35, .03, -2.55), game.warden.global_position + Vector3.DOWN * .12)
+	var cargo: Array = game.book.cargo.duplicate()
+	var balance: int = game.book.gold
+	var quote: int = game.book.price()
+	var load_before: int = game.book.voyage.load_count
+	check(game.focus_kind == "warden" and game.prompt().contains("Deposit"), "Aimed cargo deposit prompt")
+	await capture("Reconsecration-Deposit.png")
+	await key(KEY_E)
+	await physics_frame
+	check(game.mode == "tools" and quote > 0 and game.book.cargo == cargo
+			and game.book.gold == balance and game.book.voyage.load_count == load_before,
+			"E opens upgrades and leaves the entire load in the bag")
+	await key(KEY_ESCAPE)
+	var event := InputEventMouseButton.new()
+	event.position = root.get_visible_rect().get_center()
+	event.button_index = MOUSE_BUTTON_LEFT
+	for down in [true, false]:
+		event.pressed = down
+		root.push_input(event, true)
+	await physics_frame
+	await physics_frame
+	check(game.mode == "walk" and game.book.cargo.is_empty() and game.book.gold == balance + quote
+			and game.book.voyage.load_count == load_before + cargo.size(),
+			"Left click delivers and pays for the exact load")
+
+
 func check_portraits() -> void:
 	var studies = game.hud.portraits
 	var names: Array = game.book.Catalog.PRICES.keys()
@@ -170,7 +198,7 @@ func run() -> void:
 	await face_warden()
 	await key(KEY_E)
 	await physics_frame
-	check(game.mode == "tools", "Aim and press E to trade")
+	check(game.mode == "tools", "Aim and press E to open upgrades")
 	await process_frame
 	await process_frame
 	game.book.gold = 280
@@ -265,6 +293,7 @@ func run() -> void:
 	check(game.mode == "walk" and game.broom_equipped and not game.lamp.visible, "Independent belt slot")
 	check(game.held_button == MOUSE_BUTTON_NONE and game.pressed_button == MOUSE_BUTTON_NONE
 			and game.book.total_left() == before and game.wait == 0, "Menu clicks stay in menus")
+	await trade_with_cargo()
 	await look_from(Vector3(4.2,.03,23.4),Vector3(5.65,1.8,18.9))
 	await capture("Reconsecration-Lemon-Tree.png")
 	await lift_menu()

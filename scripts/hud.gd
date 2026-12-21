@@ -972,7 +972,7 @@ func _help_cycle(p: Vector2) -> void:
 	var steps := [
 		["hand", "Pick up", "One piece at a time"],
 		["bag", "Carry", "1 by hand   ·   5+ in a bag"],
-		["warden", "Deliver", "Aim at Warden   ·   E"],
+		["warden", "Deposit", "Left-click the Warden"],
 		["gold", "Earn gold", "See prices in Inventory"],
 		["broom", "Upgrade", "Bag II unlocks the broom"]
 	]
@@ -1003,8 +1003,8 @@ func _controls(at: Vector2) -> void:
 	var columns := [
 		[["walk","WASD","Walk"],["speed","Shift","Run"],["nudge","Space","Jump"],["mouse","Mouse","Look around"],
 		["wheel","Wheel","Cycle owned items"],["middle_mouse","Middle","Toggle lantern"],["map","M","Map and keyring"]],
-		[["warden","E","Aim at Warden to trade"],["door","E","Doors, lift, bench or repairs"],
-		["storage","E","Search or close furniture"],
+		[["warden","LMB","Deposit with the Warden"],["armory","E","Warden’s shop, lift or bench"],
+		["door","E","Doors, storage or repairs"],
 		["find","E","Inspect or recover a find"],["robot","E","Take the robot’s load"],
 		["kit","Tab","Inventory"],["pause","Esc","Pause or go back"]]
 	]

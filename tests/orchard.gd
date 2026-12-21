@@ -79,11 +79,9 @@ func deliver(count: int) -> void:
 	var gold: int = game.book.gold
 	var space: int = game.book.voyage.space()
 	check(game.targeting_warden() and game.book.price() == 15 * count, "One price per lemon")
-	var key := InputEventKey.new()
-	key.keycode = KEY_E
-	await press(key)
+	await click()
 	check(game.book.gold == gold + 15*count and game.book.voyage.space() == space-count
-			and game.book.cargo.is_empty(), "Warden pays and takes exactly %d cargo slots" % count)
+			and game.mode == "walk" and game.book.cargo.is_empty(), "Left click delivers exactly %d lemons" % count)
 
 
 func ripen(seconds: float) -> void:

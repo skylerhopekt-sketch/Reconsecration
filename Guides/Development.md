@@ -53,7 +53,7 @@ A tied sack has one lead ID and up to five other IDs. They stay together until t
 
 ## Equipment and interactions
 
-The controller routes mouse actions through the selected item. The wheel and Equipment cards share one selection path. Menu entry and tool changes release pending clicks. The bag and belt lantern are independent of that selection. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
+A fresh left click on the Warden queues a cargo sale. The next physics tick checks aim and range again. Held broom strokes stay separate from deposits. E opens his shop with the cargo intact. The controller routes other mouse actions through the selected item. The wheel and Equipment cards share one selection path. Menu entry and tool changes release pending clicks. The bag and belt lantern are independent of that selection. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
 
 Doors occupy eight original gallery thresholds. They start closed and locked. The order and the hiding places are in scripts/storage_plan.gd. The navigation graph keeps routes through closed doors so the compass can lead the player up to the threshold. The leaves stop the player, sight lines and moving debris. An assigned Warden can pass a door on his route once the player has the key.
 

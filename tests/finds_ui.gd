@@ -59,6 +59,16 @@ func mouse(button: MouseButton, down: bool) -> void:
 	game._input(event)
 
 
+func left_click() -> void:
+	# Let the new aim register before the button goes down.
+	await physics_frame
+	await physics_frame
+	mouse(MOUSE_BUTTON_LEFT, true)
+	mouse(MOUSE_BUTTON_LEFT, false)
+	await physics_frame
+	await physics_frame
+
+
 func test_broom() -> void:
 	var point: Vector3 = game.loose.spot(1, 0)
 	game.player.position = Vector3(point.x, .01, point.z + 2.85)
@@ -142,10 +152,7 @@ func run() -> void:
 		var id := Vector2i(0, piece)
 		var quote := book.value(id)
 		check(face_piece(id), "Cannot target %s at %s" % [book.title(id), game.loose.spot(0, piece)])
-		mouse(MOUSE_BUTTON_LEFT, true)
-		mouse(MOUSE_BUTTON_LEFT, false)
-		await physics_frame
-		await physics_frame
+		await left_click()
 		check(book.masks[0] == (1 << (piece+1))-1 and book.hand == id and quote > 0 and book.price() == quote,
 				"Individual piece and price for %s" % book.title(id))
 		if piece == units - 1:
@@ -155,10 +162,10 @@ func run() -> void:
 			check(face_piece(Vector2i(0, 1)), "Aim at another piece with a full hand")
 			check(game.collect(0) == 0, "Hand capacity exceeded")
 			stay_out_of_range()
-			await press(KEY_E)
+			await left_click()
 			check(book.gold == 0 and book.price() == quote, "Remote sale accepted")
 		check(meet_warden(), "Could not approach the Warden")
-		await press(KEY_E)
+		await left_click()
 		receipts += quote
 		check(book.price() == 0 and book.gold == receipts, "Hand-carried receipt %d" % piece)
 	check(book.exposed(0) and not book.discovered(0) and book.sell_find(0) == 0,
@@ -182,7 +189,7 @@ func run() -> void:
 	check(book.price() == held and held == book.value(Vector2i(0, units - 1)), "Journal altered the carried item")
 	game.hud._action("finds")
 	check(meet_warden(), "Final first-pile handover")
-	await press(KEY_E)
+	await left_click()
 	var gross := held + earned + value
 	check(book.gold == gross and book.voyage.load_count == loaded + 2, "Ordinary receipt after the journal sale")
 	await press(KEY_E)
