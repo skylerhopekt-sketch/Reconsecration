@@ -1,0 +1,25 @@
+name: Package the game
+on:
+  push:
+    branches: [main]
+    paths:
+      - Distribution/version.txt
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify files and assemble downloads
+        run: python3 Distribution/assemble.py --release
+      - name: Publish game files for this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(cat Distribution/version.txt)
+          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · The First Vigil" --notes-file Distribution/notes.md release/*
