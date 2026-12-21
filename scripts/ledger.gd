@@ -1,7 +1,6 @@
 extends RefCounted
 ## The entire cleanup economy. Room indexes are zero-based, with six piles each.
-## Room access is derived on load. Both previous campaigns remain intact on disk.
-## Imported cleanup in the Drawing Room and Sanctuary can precede the new rooms.
+## Every area tracks cleanup independently. The vigil ends on the final sale.
 
 const CONFIG_PATH := "res://assets/vigil.json"
 const FINDS_PATH := "res://assets/finds.json"
@@ -29,9 +28,9 @@ var hand := Vector2i(-1, -1)
 var trash: int = 0
 var scrap: int = 0
 var levels: Array[int] = [0, 0, 0, 0]
+var station: int = 0
 var left: Array[int] = []
 var masks: Array[int] = []
-var unlocked: int = 0
 var completed: bool = false
 var save_ok: bool = true
 var _path: String
@@ -104,6 +103,7 @@ func _start() -> void:
 	scrap = 0
 	hand = Vector2i(-1, -1)
 	levels.fill(0)
+	station = 0
 	sold.resize(finds.size())
 	sold.fill(false)
 	left.clear()
@@ -112,14 +112,10 @@ func _start() -> void:
 		for _pile in range(PILES):
 			left.append(int(room["units"]))
 			masks.append(0)
-	unlocked = 0
 	completed = false
 
 
 func _refresh() -> void:
-	unlocked = 0
-	while unlocked + 1 < rooms.size() and remaining(unlocked) == 0:
-		unlocked += 1
 	completed = total_left() == 0 and trash + scrap == 0
 
 
@@ -159,6 +155,14 @@ func capacity() -> int:
 
 func warden_radius() -> float:
 	return float(tools[3]["values"][levels[3]])
+
+
+func assign_station(index: int) -> bool:
+	if levels[3] < 2 or index < 0 or index >= rooms.size() or index == station:
+		return false
+	station = index
+	save_game()
+	return true
 
 
 func bonus() -> int:
@@ -205,7 +209,7 @@ func _is_scrap(index: int) -> bool:
 
 
 func clean(index: int, slot: int = -1) -> int:
-	if index < 0 or index >= left.size() or index >= (unlocked + 1) * PILES:
+	if index < 0 or index >= left.size():
 		return 0
 	# Resolve exactly one independently targeted piece, including broom strokes.
 	if left[index] <= 0 or trash + scrap >= capacity():
@@ -310,7 +314,7 @@ func save_game() -> bool:
 		if sold[i]:
 			sold_ids.append(str(finds[i]["id"]))
 	var state: Dictionary = {
-		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap,
+		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap, "station": station,
 		"levels": levels, "left": left, "masks": masks, "hand": [hand.x, hand.y], "legacy": _legacy_progress,
 		"sold_find_ids": sold_ids, "old_levels": _old_levels, "old_load": _old_load
 	}
@@ -446,6 +450,7 @@ func _restore(state: Dictionary, expected: int) -> bool:
 			return false
 		previous.append(int(old_ranks[i]))
 	var new_levels: Array[int] = _starting_ranks(previous)
+	var new_station: int = 0
 	if expected == VERSION:
 		if purchases.size() != tools.size():
 			return false
@@ -460,6 +465,11 @@ func _restore(state: Dictionary, expected: int) -> bool:
 			return false
 		if new_levels[3] > 0 and new_levels[0] < 2:
 			return false
+		if not _within(state.get("station", 0), rooms.size() - 1):
+			return false
+		new_station = int(state.get("station", 0))
+		if new_station != 0 and new_levels[3] < 2:
+			return false
 	var spent: int = _spent(new_levels, previous)
 
 	var new_left: Array[int] = []
@@ -469,21 +479,12 @@ func _restore(state: Dictionary, expected: int) -> bool:
 		return false
 	var collected_trash: int = 0
 	var collected_scrap: int = 0
-	var locked: bool = false
-	var legacy_locked: bool = false
 	for room in range(rooms.size()):
-		# A migrated player may already have reached rooms 7 and 15. Preserve
-		# that work only if all preceding rooms in the old order are clear.
-		var original: bool = LEGACY_ROOMS.has(room)
-		var ahead: bool = legacy and original and not legacy_locked
 		var units: int = int(rooms[room]["units"])
-		var occupied: bool = false
 		for i in range(room * PILES, (room + 1) * PILES):
 			if not _within(piles[i], units):
 				return false
 			var n: int = int(piles[i])
-			if locked and not ahead and n != units:
-				return false
 			# Piles from earlier saves record only counts. Give them a stable
 			# prefix of cleared slots, then track every individual piece.
 			var mask: int = (1 << (units - n)) - 1
@@ -501,14 +502,10 @@ func _restore(state: Dictionary, expected: int) -> bool:
 					return false
 			new_masks.append(mask)
 			new_left.append(n)
-			occupied = occupied or n > 0
 			if _is_scrap(i):
 				collected_scrap += units - n
 			else:
 				collected_trash += units - n
-		locked = locked or occupied
-		if original and occupied:
-			legacy_locked = true
 
 	if not _within(state.get("trash"), collected_trash) or not _within(state.get("scrap"), collected_scrap):
 		return false
@@ -558,6 +555,7 @@ func _restore(state: Dictionary, expected: int) -> bool:
 	_old_levels = previous
 	_old_load = imported_load
 	levels = new_levels
+	station = new_station
 	sold = new_sold
 	left = new_left
 	masks = new_masks

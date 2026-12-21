@@ -11,9 +11,10 @@ const RULE := Color("e6c88c52")
 const INK := Color("090c10")
 const ROMAN := ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI"]
 const STUDIES := [
-	["camp", "Under the pews", "The blanket is dry under the fold. A pair of wire spectacles rests on a book, the arms tucked neatly together."],
-	["nest", "From the eaves", "Twigs, shell, a scatter of small bones. The nest came down with a strip of plaster."],
-	["circle", "At the altar", "The lines cross five times. Wax has settled into the cuts, and the stone is warm."]
+	["warden.png", "The Warden’s orders", "The paper bears the faction’s seal. One line survives beneath the oil. “Let him be defiled.” I asked him what it meant. He weighed my copper and counted out three coins."],
+	["camp.jpg", "Under the pews", "The blanket is dry under the fold. A pair of wire spectacles rests on a book, the arms tucked neatly together."],
+	["nest.jpg", "From the eaves", "Twigs, shell, a scatter of small bones. The nest came down with a strip of plaster."],
+	["circle.jpg", "At the altar", "The lines cross five times. Wax has settled into the cuts, and the stone is warm."]
 ]
 const MAP_SIZE := Vector2(2000, 2690)
 const MAP_ORIGIN := Vector2(1000, 1215)
@@ -38,6 +39,7 @@ var review := false
 var dragging := false
 var zoom := 1.0
 var pan := Vector2.ZERO
+var focused_area := -1
 var pointer := Vector2(-1, -1)
 var beacon_visible := false
 var beacon_wait := 0.0
@@ -141,7 +143,7 @@ func _beacon_position() -> Vector3:
 func _physics_process(delta: float) -> void:
 	# Test the sightline in physics time. The compass still points around walls.
 	if game == null or game.mode != "walk" or game.hidden_ui or game.book == null \
-			or game.book.trash + game.book.scrap == 0 or game.near_warden():
+			or (game.book.trash + game.book.scrap == 0 and not game.guide_warden) or game.near_warden():
 		beacon_visible = false
 		beacon_wait = 0
 		return
@@ -178,16 +180,17 @@ func _beacon() -> void:
 	_center("W A R D E N",at.x,at.y-21,136,13,BRIGHT)
 
 
+func _station_label() -> String:
+	var caption := "Warden   →   %s" if game.warden.moving else "Warden   ·   %s"
+	return caption % book.rooms[book.station].name
+
+
 func _cargo_hint(nearby: bool) -> String:
 	if book.trash + book.scrap == 0:
 		return "Trash  %d g    ·    Scrap  %d g" % [1+book.bonus(),3+book.bonus()]
-	if book.levels[3] >= 6:
-		return "Auto handover   ·   %d gold" % book.price()
 	if nearby:
 		return "Q    Hand over   ·   %d gold" % book.price()
-	if book.levels[3] >= 4 and book.trash + book.scrap >= book.capacity():
-		return "Warden approaching   ·   %d gold" % book.price()
-	return "Take to Warden   ·   %d gold" % book.price()
+	return "%s   ·   %d gold" % [_station_label(), book.price()]
 
 
 func _compass(to_warden: bool) -> void:
@@ -213,6 +216,7 @@ func _draw() -> void:
 		if page == "map":
 			zoom = _fit()
 			pan = Vector2.ZERO
+			focused_area = -1
 	if page == "walk":
 		if not game.hidden_ui:
 			_walk()
@@ -240,7 +244,7 @@ func _walk() -> void:
 	var load_count: int = book.trash + book.scrap
 	var full: bool = load_count >= book.capacity()
 	var handover: bool = load_count > 0 and game.near_warden()
-	var to_warden: bool = game.guide_warden or full
+	var to_warden: bool = game.guide_warden
 	draw_texture_rect(shade, Rect2(0, 0, size.x, 296), false)
 	draw_texture_rect(base_shade, Rect2(0, bottom-220, size.x, 220), false)
 	_label("A R E A    %s   /   XVI" % ROMAN[game.area], 46, 40, 265, 12, GOLD)
@@ -257,7 +261,7 @@ func _walk() -> void:
 	_label("J   FINDS    ·    P   PLAN    ·    ESC   MENU", right - 345, 85, 345, 13, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 	if game.pickup >= 0:
 		_discovery(right, game.pickup)
-	if beacon_visible and load_count > 0 and not handover:
+	if beacon_visible and (load_count > 0 or to_warden) and not handover:
 		_beacon()
 	var center := size * .5
 	if handover:
@@ -297,9 +301,9 @@ func _walk() -> void:
 	elif book.levels[0] == 0:
 		hint = "First broom   ·   %d gold" % book.cost(0)
 	_label(hint, right-300, bottom-66, 300, 15, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
-	var shortcuts := "N   NOTES    ·    H   HIDE HUD"
+	var shortcuts := "X   COMPASS    ·    N   NOTES    ·    H   HIDE HUD"
 	if book.levels[3] >= 2:
-		shortcuts = "X   CALL WARDEN    ·    H   HIDE HUD"
+		shortcuts = "X   COMPASS    ·    R   STATION WARDEN"
 	_label(shortcuts, right-305, bottom-28, 305, 13, PAPER, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
@@ -369,7 +373,7 @@ func _front() -> void:
 	_center("T H E    F I R S T    V I G I L", cx, cy-101, 570, 14, GOLD)
 	_center("Reconsecration", cx, cy-26, 616, 68, IVORY, serif)
 	_rule(cx-177,cy+8,354)
-	_center("Clear the temple. Bring salvage to Warden. Keep what you prize.", cx, cy+53, 598, 20, PAPER, serif)
+	_center("Start anywhere. Bring salvage to the Warden for gold.", cx, cy+53, 598, 20, PAPER, serif)
 	_button(Rect2(cx-174,cy+91,348,54), "Continue the vigil" if book.total_left() < 1632 else "Enter the temple", "walk", -1, true, true)
 	_button(Rect2(cx-174,cy+155,165,40), "How to play", "help")
 	_button(Rect2(cx+9,cy+155,165,40), "Quit", "quit")
@@ -402,7 +406,7 @@ func _pause() -> void:
 
 func _help() -> void:
 	var p := _window("How to play", 820, 752)
-	_copy("Pick up one piece and follow the gold arrow to Warden, the armored drone. Trade salvage for gold. Clear all sixteen areas and deliver the last load to finish the vigil.", p.x+50, p.y+126, 720, 17)
+	_copy("The Warden buys salvage for his faction. He waits in the nave until you buy a station permit and move him. Clear the sixteen areas in any order and deliver your last load.", p.x+50, p.y+126, 720, 17)
 	var controls := [
 		["W A S D  ·  Shift", "Walk or run. Move the mouse to look around."],
 		["E  ·  Left click", "Pick up one piece. At Warden, hand over your load."],
@@ -410,10 +414,10 @@ func _help() -> void:
 		["U   /   1–4", "Buy a 5-slot bag, then a 10-slot bag to unlock the broom."],
 		["Broom", "Right click to equip or stow. Hold left click to sweep. E takes one."],
 		["Broom IV", "The magnetic edge pulls in metal through a wider arc."],
-		["X  ·  Warden II", "Call Warden to your area, even while carrying salvage."],
-		["Warden IV  ·  VI", "IV approaches when your bag fills. VI takes salvage in range."],
+		["X", "Switch the compass between nearby salvage and Warden."],
+		["R  ·  Warden II", "Station the Warden in this area. He stays until ordered away."],
 		["J", "Inspect and sell finds separately. They take up no bag space."],
-		["P", "The gold shield marks Warden. Drag to pan and scroll to zoom."],
+		["P", "Choose any area on the plan. The gold shield marks Warden."],
 		["N  ·  F", "Read field notes or toggle your lamp."],
 		["H  ·  M", "Hide the controls or mute the sound."],
 		["Esc", "Pause or go back."]
@@ -463,12 +467,8 @@ func _tool_detail(index: int, level: int) -> String:
 			return "Warden pays this bonus for each piece of trash or scrap."
 		_:
 			if level < 2:
-				return "Warden II lets you call the drone with X, even with cargo."
-			if level < 4:
-				return "Warden IV approaches automatically when your bag fills."
-			if level < 6:
-				return "Warden VI takes your load automatically within range."
-			return "Automatic handover active   ·   Press X to call Warden."
+				return "Rank II grants a station permit. Press R to assign a post."
+			return "R   Station the Warden here. Trade in person with E or Q."
 
 
 func _tool_glyph(index: int, at: Vector2) -> void:
@@ -548,9 +548,9 @@ func _tools() -> void:
 	_rule(p.x+40, p.y+574, 784)
 	var milestones := [
 		[0,4,"Broom IV   Wider metal sweep"],
-		[3,2,"Warden II   X to call"],
-		[3,4,"IV   Approach when full"],
-		[3,6,"VI   Auto handover"]
+		[3,2,"Warden II   Station permit"],
+		[3,4,"IV   5 m range"],
+		[3,6,"VI   6.5 m range"]
 	]
 	var columns := [44,283,482,676,839]
 	for k in milestones.size():
@@ -589,7 +589,7 @@ func _restart() -> void:
 func _notes() -> void:
 	var entry: Array = STUDIES[note]
 	var p := _window(entry[1], 848, 742)
-	_image("res://assets/stills/%s.jpg" % entry[0], Rect2(p.x+40,p.y+112,768,432))
+	_image("res://assets/stills/%s" % entry[0], Rect2(p.x+40,p.y+112,768,432))
 	_copy(entry[2],p.x+63,p.y+582,722,18)
 	_button(Rect2(p.x+40,p.y+652,190,48), "Previous note", "note", -1)
 	_center("%d  /  %d" % [note+1,STUDIES.size()], size.x*.5,p.y+683,200,17,GOLD)
@@ -674,7 +674,7 @@ func _confirm_sale() -> void:
 
 
 func _view() -> Rect2:
-	return Rect2(36,98,size.x-72,size.y-155)
+	return Rect2(380,98,size.x-416,size.y-155)
 
 
 func _fit() -> float:
@@ -699,6 +699,49 @@ func _map_point(sheet: Rect2, point: Vector2) -> Vector2:
 	return sheet.position + (MAP_ORIGIN + Vector2(point.x,-point.y)*MAP_SCALE)*zoom
 
 
+func _focus_area(index: int) -> void:
+	# Frame all six sites, including the cleared ones, to keep each view stable.
+	focused_area = index
+	var bounds := Rect2(game.points[index*6], Vector2.ZERO)
+	for i in range(index*6+1, index*6+6):
+		bounds = bounds.expand(game.points[i])
+	var extent := bounds.grow(4.5).size*MAP_SCALE
+	var view_size := _view().size
+	zoom = clampf(minf(view_size.x/extent.x,view_size.y/extent.y),_fit(),1.0)
+	var center := bounds.get_center()
+	pan = (MAP_SIZE*.5 - MAP_ORIGIN - Vector2(center.x,-center.y)*MAP_SCALE)*zoom
+	_limit_pan()
+
+
+func _area_list() -> void:
+	var view := _view()
+	draw_rect(Rect2(36,view.position.y,332,view.size.y),Color("101c22"))
+	_label("A R E A",50,view.position.y+24,100,13,GOLD)
+	_label("CLEARED",260,view.position.y+24,93,13,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	var row_height: float = (view.size.y - 70.0)/book.rooms.size()
+	for i in book.rooms.size():
+		var room: Dictionary = book.rooms[i]
+		var total := int(room.units)*6
+		var remaining: int = book.remaining(i)
+		var row := Rect2(36,view.position.y+37+row_height*i,332,row_height)
+		var hover := _hit(row,"area",i)
+		var center := row.get_center().y
+		if hover or focused_area == i:
+			draw_rect(row,Color("dfb66a22") if hover else Color("dfb66a13"))
+		if i == game.area:
+			draw_rect(Rect2(row.position,Vector2(2,row_height)),Color("9ddfd6"))
+		_center(str(i+1),63,center+4,33,14,GOLD)
+		_label(room.name,86,center+4,167,15,BRIGHT if hover or focused_area == i else IVORY)
+		if i == book.station:
+			_shield(Vector2(265,center-1),.63)
+		var progress := "%d / %d" % [total-remaining,total] if remaining else "Clear"
+		_label(progress,277,center+4,76,14,PAPER if remaining else GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+		_rule(86,row.end.y-2,267)
+		if remaining < total:
+			_rule(86,row.end.y-2,267.0*(total-remaining)/total,GOLD)
+	_center("Select any area to zoom in",202,view.end.y-10,320,14,MUTED)
+
+
 func _map() -> void:
 	var view := _view()
 	zoom = maxf(zoom,_fit())
@@ -707,6 +750,7 @@ func _map() -> void:
 	draw_rect(Rect2(20,15,size.x-40,size.y-30),RULE,false)
 	_label("Floor plan",43,57,272,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_label("%s   ·   %s" % [ROMAN[game.area],book.rooms[game.area].name],43,82,386,15,GOLD)
+	_area_list()
 	var x := size.x - 743
 	_button(Rect2(x,36,52,44),"−","smaller")
 	_center("%d%%" % roundi(zoom*100),x+97,65,83,16,GOLD)
@@ -744,7 +788,7 @@ func _map() -> void:
 	draw_circle(Vector2(62,size.y-36),7,Color("9ddfd6"),false,2,true)
 	_label("You",80,size.y-30,81,15,PAPER)
 	_shield(Vector2(167,size.y-36),.8)
-	_label("Warden",187,size.y-30,130,15,GOLD)
+	_label(_station_label(),187,size.y-30,296,15,GOLD)
 	_center("Drag to pan     ·     Scroll to zoom",size.x*.5,size.y-30,460,14,PAPER)
 	_label("Handover within %.1f m" % book.warden_radius(),size.x-357,size.y-30,310,15,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -767,12 +811,15 @@ func _action(action: String, index: int = -1) -> void:
 		"confirm":
 			review = false
 			game.trade(true)
+		"area": _focus_area(index)
 		"smaller": _magnify(1.0/1.5,_view().get_center())
 		"larger": _magnify(1.5,_view().get_center())
 		"fit":
+			focused_area = -1
 			zoom = _fit()
 			pan = Vector2.ZERO
 		"width":
+			focused_area = -1
 			zoom = _view().size.x/MAP_SIZE.x
 			pan = Vector2(0,(MAP_SIZE.y*zoom-_view().size.y)*.5)
 		"actual": _magnify(1.0/zoom,_view().get_center())
@@ -815,6 +862,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		pointer = event.position
 		if dragging and page == "map":
+			focused_area = -1
 			pan += event.relative
 			_limit_pan()
 		queue_redraw()

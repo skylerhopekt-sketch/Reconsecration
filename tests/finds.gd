@@ -47,10 +47,10 @@ func check_route(game: Ledger, path: String) -> void:
 	check(game.sell_find(-1) == 0 and game.sell_find(25) == 0, "sale bounds")
 	check(game.sell_finds() == 0 and game.found_count() == 0, "empty journal")
 
-	# Play the whole route without upgrades so that every gold piece is predictable.
+	# Start in the Sanctuary, clearing each pile by hand and ending in the nave.
 	var found: int = 0
 	var first_sale: int = 0
-	for pile in range(game.left.size()):
+	for pile in range(game.left.size() - 1, -1, -1):
 		var index: int = game.find_at(pile)
 		while game.left[pile] > 0:
 			if game.trash + game.scrap == game.capacity():
@@ -72,6 +72,7 @@ func check_route(game: Ledger, path: String) -> void:
 		check(game.found_count() == found and game.discovered(index), "fully cleared pile reveals the item")
 		check(game.clean(pile) == 0 and game.found_count() == found, "cleared pile cannot reward twice")
 		if found == 1:
+			check(game.finds[index]["id"] == "idol" and game.remaining(0) == 36, "Sanctuary discovery on the first visit")
 			var held: int = game.price()
 			var before_gold: int = game.gold
 			first_sale = int(game.finds[index]["gold"])
@@ -80,6 +81,8 @@ func check_route(game: Ledger, path: String) -> void:
 			check(game.sell_find(index) == 0 and game.sell_finds() == 0, "sale is final")
 			var resumed: Ledger = Ledger.new(path)
 			check(resumed.load_game() and resumed.sold[index], "single receipt restored")
+			check(resumed.hand == game.hand and resumed.hand.x == pile and resumed.price() == held, "first find retains carried object")
+			check(resumed.found_count() == 1 and resumed.remaining(0) == 36, "late find reloads before first-room cleanup")
 			check(resumed.sell_find(index) == 0 and resumed.gold == game.gold, "single receipt cannot pay twice")
 
 	check(game.found_count() == 25 and game.finds_value() == expected - first_sale, "complete journal")
@@ -151,7 +154,7 @@ func check_older_saves(path: String, previous_path: String, old_path: String) ->
 			check(game.discovered(i), "previously cleared legacy pile reveals its find")
 		else:
 			hidden = i
-			check(not game.discovered(i), "new rooms still hidden")
+			check(not game.discovered(i), "finds in untouched piles stay hidden")
 	check(game.found_count() == available and game.finds_value() == available_gold, "legacy appraisal")
 	check(game.sell_finds() == available_gold and game.load_game(), "legacy item sales persist")
 	check(game.sell_finds() == 0 and game.gold == 640 + available_gold, "legacy sales cannot recur")

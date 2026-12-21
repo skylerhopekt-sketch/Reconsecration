@@ -11,6 +11,7 @@ var errors := 0
 var count := 0
 var handovers := 0
 var positions := {}
+var station: Transform3D
 
 
 func _initialize() -> void:
@@ -67,6 +68,7 @@ func reject_remote() -> void:
 
 
 func handover() -> bool:
+	check(game.warden.global_transform == station and not game.warden.moving, "Unexpected change of Warden station")
 	if not find_warden():
 		return false
 	var gold := game.book.gold
@@ -143,10 +145,8 @@ func take(index: int, piece: int) -> bool:
 
 func clear_pile(i: int) -> bool:
 	var book := game.book
-	var station := floori(i / 6.0)
-	if not check(book.unlocked == station, "Incorrect progression at pile %d" % i):
-		return false
-	check(game.area_at(game.points[i]) == station, "Incorrect area name at pile %d" % i)
+	var room := floori(i / 6.0)
+	check(game.area_at(game.points[i]) == room, "Incorrect area name at pile %d" % i)
 	if not approach(i):
 		return false
 	var find_no := book.find_at(i)
@@ -165,7 +165,7 @@ func clear_pile(i: int) -> bool:
 			return false
 		if count == 1:
 			aim(game.loose.spot(i, piece-1))
-			check(game.collect(i) == 0 and book.left[i] == 5, "A second piece fit in the starting hand")
+			check(game.collect(i) == 0 and book.left[i] == piece, "A second piece fit in the starting hand")
 			reject_remote()
 		if count == 6:
 			check(book.capacity() == 5 and book.levels[1] == 1, "First five coins did not buy the bag")
@@ -183,6 +183,7 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	station = game.warden.global_transform
 	for frame in range(12):
 		await physics_frame
 	var book := game.book
@@ -193,15 +194,26 @@ func run() -> void:
 	check(game.player.is_on_floor(), "No floor at the entrance")
 	aim(game.loose.spot(0, 0))
 	check(game.collect(0) == 0, "Out-of-reach cleanup from the entrance")
-	approach(6)
-	aim(game.loose.spot(6, 0))
-	check(game.collect(6) == 0, "Premature cleanup in the West Gallery")
-	for i in range(game.points.size()):
-		if not clear_pile(i):
+	# Clear one cluster in every room before finishing any area. Start in
+	# the Sanctuary and end in the eastern cemetery with the nave in between.
+	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 14]
+	for cluster: int in [0, 5, 2, 1, 3, 4]:
+		for room: int in route:
+			if not clear_pile(room * 6 + cluster):
+				break
+			await physics_frame
+			check(game.warden.global_transform == station and not game.warden.moving, "Warden moved without dispatch")
+			if cluster == 0:
+				check(book.remaining(room) == int(book.rooms[room]["units"]) * 5, "First cluster in %d" % room)
+			if cluster == 4:
+				check(book.remaining(room) == 0, "Incomplete area %d" % room)
+				print("Cleared %s | %d pieces" % [book.rooms[room]["name"], count])
+		if errors:
 			break
-		if i % 6 == 5:
-			await process_frame
-			print("Cleared %s | %d pieces" % [book.rooms[floori(i/6.0)]["name"], count])
+		if cluster == 0:
+			var midway := Temple.Ledger.new(slot)
+			check(midway.load_game() and midway.masks == book.masks and midway.left == book.left,
+					"Mixed partial progress in all 16 areas failed to reload")
 	check(count == 1632 and positions.size() == count and book.total_left() == 0, "Incomplete walkthrough")
 	if errors == 0:
 		check(book.levels[0] >= 2 and book.levels[1] >= 2 and book.levels[2] >= 1 and book.levels[3] >= 1,
@@ -227,5 +239,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if errors == 0:
-		print("PASS | 16 areas | 96 piles | 1,632 targeted pieces | %d Warden sales | 25 finds | upgrades, ending, save and restart" % handovers)
+		print("PASS | 16 areas in mixed order | 96 piles | 1,632 targeted pieces | %d Warden sales | 25 finds | upgrades, ending, save and restart" % handovers)
 	quit(0 if errors == 0 else 1)

@@ -1,11 +1,11 @@
-## The First Vigil · 3D prototype
+## The Open Grounds
 
-**Reconsecration-Windows.zip** is the playable Windows x64 build. Extract the ZIP and run Reconsecration.exe. Press Enter to begin.
+Choose any room, hallway, courtyard or stretch of the graveyard for your first pickup. Leave a room half cleared and come back whenever you like. Press **P** to see all 16 areas and their progress.
 
-**Reconsecration-Project.zip** includes the playable Windows folder, Godot 4.8 project, three Blender models with generation scripts, the map, guides, and the earlier browser game.
+The Warden buys for his faction. He waits in the nave. Press **Q** in person to sell. Warden II gives you a station permit. Press **R** in a different area to send him to its fixed post. He stays there until you issue another order. Press **X** to find his post or nearby salvage, and **N** to read his orders.
 
-Look down and press **E** to take one piece. Carry it to the hovering crusader and press **Q** for gold. Press **U** for upgrades. The first bag costs 5 gold, the second costs 14, and the first broom costs 20. Hold left click to sweep.
+The existing Godot save carries over. Your work, gold, journal and upgrade ranks persist. Previous recall and automatic pickup ranks now provide range, with station assignment from rank II. All sales are manual.
 
-Explore 16 areas, gather 1,632 loose pieces, and choose what to do with 25 unusual finds. Buy 31 upgrades across four tracks. The Warden can eventually fly to you when your bag is full and pay you automatically within range. This build keeps the temple free of spirits.
+**Reconsecration-Windows.zip** includes the unsigned Windows x64 application. Extract the folder, run Reconsecration.exe, and press Enter.
 
-The Windows application is unsigned. The exported game data passed the Godot campaign and input tests on Linux. Native Windows launch remains unverified.
+**Reconsecration-Project.zip** also includes the editable Godot and Blender projects, guides and the original browser archive. Tests run in Godot 4.8 on Linux. Windows launch is unverified.

@@ -18,6 +18,8 @@ var guide_angle := 1.1
 var guide_warden := false
 var broom_equipped := false
 var drone := Vector2(0, 7.5)
+var warden := {"moving": false}
+var points: Array[Vector2] = []
 var target := -1
 var note_time := 4.0
 var toast := "The last pile"
@@ -30,6 +32,9 @@ var eyes := Camera3D.new()
 
 
 func _initialize() -> void:
+	var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/layout.json"))
+	for p: Array in layout.piles:
+		points.append(Vector2(p[0],p[1]))
 	hud = preload("res://scripts/hud.gd").new()
 	hud.size = Vector2(1440,810)
 	hud.game = self
@@ -72,7 +77,7 @@ func trade(all: bool) -> void:
 func prompt() -> String:
 	if book.price() > 0:
 		return "Q   Hand over" if near_warden() else "Follow the arrow to Warden"
-	return "Continue in The Archive"
+	return "Start anywhere"
 
 
 func _show_page(key: String) -> void:
@@ -106,13 +111,15 @@ func _shop_choices() -> Array[int]:
 
 func _practice() -> void:
 	assert(book.capacity() == 1)
-	var picked := book.clean(0,0)
-	assert(picked == 1)
 	guide_warden = true
-	target = 0
 	guide_distance = plan().distance_to(drone)
+	await _show_page("walk")
 	await physics_frame
 	await physics_frame
+	assert(not near_warden() and hud.beacon_visible)
+	var picked := book.clean(90,0)
+	assert(picked == 1 and book.remaining(0) == 36 and book.remaining(15) == 125)
+	target = 90
 	await _show_page("walk")
 	assert(not near_warden() and hud.beacon_visible)
 	assert(hud._cargo_hint(false).contains("Warden"))
@@ -121,7 +128,7 @@ func _practice() -> void:
 	var sheet := Rect2(Vector2.ZERO, hud.MAP_SIZE* hud.zoom)
 	var north: Vector2 = hud._map_point(sheet,drone)-hud._map_point(sheet,plan())
 	assert(is_equal_approx(north.y,-guide_distance*30.0*hud.zoom))
-	drone = plan()+Vector2(.25,0)
+	player.position = Vector3(drone.x+.25,0,-drone.y)
 	await _show_page("map")
 	await _show_page("walk")
 	assert(near_warden() and hud._cargo_hint(true).contains("Q"))
@@ -143,6 +150,14 @@ func _practice() -> void:
 	await _click("buy",2)
 	await _click("buy",3)
 	await _click("buy",3)
+	assert(book.assign_station(14))
+	warden.moving = true
+	assert(hud._station_label().contains("→"))
+	await _show_page("map")
+	drone = points[84]
+	warden.moving = false
+	assert(not hud._station_label().contains("→"))
+	assert(hud._tool_detail(3,2).contains("Station"))
 	await _show_page("walk")
 	broom_equipped = false
 	await _show_page("walk")
@@ -152,7 +167,12 @@ func _practice() -> void:
 			await _click("buy",i)
 	assert(_shop_choices().is_empty())
 	assert(book.total_earned() == 10000)
+	assert(book.clean(84,0) == 1)
+	assert(hud._cargo_hint(false).contains("East Graves"))
+	assert(hud._cargo_hint(true).contains("Q"))
 	book.reset()
+	drone = Vector2(0,7.5)
+	player.position = Vector3(0,0,-2)
 	broom_equipped = false
 
 
@@ -169,6 +189,15 @@ func _run() -> void:
 		await _show_page(screen)
 		assert(not hud.hits.is_empty())
 	await _show_page("map")
+	for i in book.rooms.size():
+		await _click("area",i)
+		assert(hud.focused_area == i)
+		var view: Rect2 = hud._view()
+		var sheet := Rect2(view.get_center()+hud.pan-hud.MAP_SIZE*hud.zoom*.5,hud.MAP_SIZE*hud.zoom)
+		for j in range(i*6,i*6+6):
+			assert(view.has_point(hud._map_point(sheet,points[j])), "Missing site %d on plan" % j)
+	await _click("fit")
+	assert(hud.focused_area == -1 and hud.pan == Vector2.ZERO)
 	for action in ["larger","smaller","width","fit","actual","back"]:
 		await _click(action)
 	assert(mode == "walk")
@@ -193,5 +222,5 @@ func _run() -> void:
 	assert(hud.images.size() == 30)
 	for path in hud.images:
 		assert(hud.images[path] != null, "Missing art " + path)
-	print("HUD checks passed for Warden, bag and broom progression, all upgrade tiers, 16 areas, 25 finds, bulk sales, map and field notes.")
+	print("HUD checks passed for Warden stations, all upgrade tiers, 16 selectable areas, 96 sites, 25 finds, bulk sales, map and field notes.")
 	quit()

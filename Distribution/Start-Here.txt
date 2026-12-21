@@ -1,0 +1,23 @@
+RECONSECRATION    /    The First Vigil    /    @VERSION@
+
+Extract this folder and run Reconsecration.exe. Press Enter to begin.
+Use the mouse to look, WASD to move and Shift to run. F switches the lamp.
+
+Look down at the loose pieces between the pews. Press E to take one.
+Walk back to the armored drone. Press Q nearby to sell the load for gold.
+A bottle brings 1 gold. A tin or a length of pipe brings 3.
+
+Press U to open the upgrade table. Buy a five-slot bag for 5 gold, then a
+ten-slot bag for 14. The first broom costs 20 gold. Hold the left mouse
+button to sweep. Right click stows the broom. E always picks up one.
+
+Every area is open from the first pickup. P shows all 16 areas and progress.
+X switches your compass between salvage and the Warden.
+The Warden stays at his post. After buying Warden II, press R in a different
+area to assign him to its post. He will wait there. Press Q nearby to sell.
+
+J opens the finds journal. Press N to read the Warden’s orders.
+Esc pauses or closes a page. M toggles sound and H hides the display.
+
+Your progress saves automatically after each transaction and pickup in
+%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v3.json

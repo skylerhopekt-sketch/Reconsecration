@@ -15,6 +15,8 @@ func check(ok: bool, label: String) -> void:
 func _initialize() -> void:
 	var path: String = "user://ledger-test-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 	run_checks(path)
+	check_open_map(path)
+	check_station(path)
 	check_upgrades(path, false)
 	check_upgrades(path, true)
 	check_v2(path + ".new", path + ".previous", path + ".old")
@@ -25,7 +27,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("Economy checks passed.")
+		print("Economy checks passed, including mixed-area pickups, station assignments and free-order saves.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -43,7 +45,7 @@ func run_checks(path: String) -> void:
 	check(game.capacity() == 1 and game.power() == 1 and game.bonus() == 0, "starting equipment")
 	check(game.reach() == 2.5 and game.warden_radius() == 2.5, "starting range")
 	check(game.masks.size() == 96 and game.masks.count(0) == 96, "all pieces present")
-	check(game.clean(-1) == 0 and game.clean(6) == 0 and game.clean(96) == 0, "access bounds")
+	check(game.clean(-1) == 0 and game.clean(96) == 0, "access bounds")
 	check(game.clean(0, -2) == 0 and game.clean(0, 6) == 0, "slot bounds")
 	check(game.sell() == 0 and not game.upgrade(0) and not game.upgrade(-1), "empty wallet")
 	check(game.locked(0) and game.locked(2) and game.locked(3), "initial prerequisites")
@@ -78,7 +80,7 @@ func run_checks(path: String) -> void:
 			if game.clean(int(pile)) != 1:
 				check(false, "first broom route stalled")
 				return
-	check(game.unlocked == 1 and game.sell() == 9 and game.gold == 21, "room transition")
+	check(game.remaining(0) == 0 and game.sell() == 9 and game.gold == 21, "Nave cleared")
 	check(game.clean(7) == 1 and game.clean(7) == 1 and game.sell() == 6, "second area")
 	check(game.upgrade(2) and game.gold == 2, "sorting purchase")
 	check(game.clean(7, 8) == 1 and game.clean(6, 5) == 1 and game.price() == 6, "bonus on both items")
@@ -86,7 +88,7 @@ func run_checks(path: String) -> void:
 	var resumed: Ledger = Ledger.new(path)
 	check(resumed.load_game(), "resume")
 	check(resumed.levels == game.levels and resumed.left == game.left, "stock and upgrades persist")
-	check(resumed.gold == 2 and resumed.price() == 6 and resumed.unlocked == 1, "inventory persists")
+	check(resumed.gold == 2 and resumed.price() == 6 and resumed.remaining(1) == 50, "inventory persists")
 	check(resumed.masks == game.masks and resumed.clean(7, 8) == 0, "duplicate slot refused on reload")
 
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -123,23 +125,18 @@ func run_checks(path: String) -> void:
 	check(write_fixture(path, earlier) and resumed.load_game(), "old counts-only save")
 	check(resumed.masks[7] == 7 and resumed.masks[6] == 1, "legacy counts become a cleared prefix")
 
-	# Finish with one partial bag, then sell the last load.
-	for pile in range(6, 96):
-		if pile == 36:
-			check(resumed.unlocked == 6 and resumed.clean(42) == 0, "East Passage before Drawing Room")
-		if pile == 42:
-			check(resumed.unlocked == 7 and resumed.remaining(6) == 0, "East Passage cleared")
-		if pile >= 66 and pile % 6 == 0:
-			check(resumed.unlocked * 6 == pile, "outdoor route back to the Sanctuary")
-			if pile < 90:
-				check(resumed.clean(90) == 0, "Sanctuary waits for the grounds")
+	# Clear the Sanctuary first. Finish the vigil in the West Gallery.
+	for pile in range(95, 5, -1):
+		if pile == 89:
+			check(resumed.remaining(15) == 0 and resumed.remaining(1) == 50, "Sanctuary before galleries")
+			check(resumed.load_game() and not resumed.completed, "intermediate room completion persists")
 		while resumed.left[pile] > 0:
 			if resumed.trash + resumed.scrap == resumed.capacity():
 				resumed.sell()
 			if resumed.clean(pile) <= 0:
-				check(false, "all piles accessible in order")
+				check(false, "all piles accessible in reverse order")
 				return
-	check(resumed.total_left() == 0 and resumed.unlocked == 15, "full route")
+	check(resumed.total_left() == 0 and resumed.remaining(1) == 0, "full route")
 	check(not resumed.completed and resumed.price() > 0, "last sale still required")
 	resumed.sell()
 	# 1088 trash, 544 scrap, 1594 sorted units, 64 gold spent.
@@ -150,8 +147,62 @@ func run_checks(path: String) -> void:
 	check(game.cost(2) == -1 and not game.upgrade(2) and game.bonus() == 7, "max tier")
 	game.reset()
 	check(resumed.load_game() and resumed.total_left() == 1632, "reset saved")
-	check(resumed.gold == 0 and resumed.unlocked == 0 and not resumed.completed, "reset progress")
+	check(resumed.gold == 0 and not resumed.completed, "reset progress")
 	check(resumed.masks.count(0) == 96 and resumed.capacity() == 1, "reset hand and cleared slots")
+
+
+func check_open_map(path: String) -> void:
+	var game: Ledger = Ledger.new(path)
+	check(game.clean(85, 23) == 1 and game.price() == 3, "start in the East Graves with one free hand")
+	check(game.clean(0) == 0 and game.load_game(), "hand capacity applies across rooms")
+	check(game.hand == Vector2i(85, 23) and game.masks[85] == 1 << 23, "exact held scrap restored")
+	check(game.sell() == 3 and game.clean(67, 0) == 1 and game.sell() == 3, "courtyard second")
+	check(game.upgrade(1), "first bag from two outdoor sales")
+	for pile in [95, 7, 42, 80, 88]:
+		check(game.clean(pile, 2) == 1, "mixed-area load at %d" % pile)
+	check(game.remaining(0) == 36 and game.total_left() == 1625, "Nave remains untouched")
+	check(game.price() == 9 and game.clean(14) == 0, "mixed-area value and bag capacity")
+	var resumed: Ledger = Ledger.new(path)
+	check(resumed.load_game() and resumed.masks == game.masks and resumed.left == game.left, "mixed-area restore")
+	check(resumed.sell() == 9 and resumed.gold == 10, "exact mixed-area sale")
+	check(resumed.clean(88, 2) == 0 and resumed.clean(88, 1) == 1, "revisit partially cleared graves")
+	var bad: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	bad["masks"][85] = 1 << 24
+	check(write_fixture(path, bad) and not resumed.load_game(), "reject an out-of-range graveyard slot")
+	check(resumed.masks[85] == 1 << 23 and resumed.gold == 10, "failed free-order load is atomic")
+	resumed.reset()
+
+
+func check_station(path: String) -> void:
+	var game: Ledger = Ledger.new(path)
+	check(game.station == 0 and not game.assign_station(15), "station starts in the nave")
+	# A Sanctuary find funds the bag, broom and dispatch unlock.
+	for slot in range(game.left[95]):
+		check(game.clean(95, slot) == 1 and game.sell() == 1, "hand delivery before dispatch")
+	check(game.sell_find(game.find_at(95)) == 300, "station equipment funds")
+	for tool in [1, 1, 0, 0, 3]:
+		check(game.upgrade(tool), "dispatch prerequisite")
+	check(not game.assign_station(11) and game.station == 0, "Warden I stays at the nave")
+	var early: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	early["station"] = 11
+	check(write_fixture(path, early) and not game.load_game(), "reject early station in save")
+	check(game.upgrade(3) and game.clean(85, 23) == 1, "Warden II and unpaid scrap")
+	var balance: int = game.gold
+	check(game.assign_station(15) and game.station == 15, "dispatch to Sanctuary at Warden II")
+	check(not game.assign_station(15) and not game.assign_station(-1) and not game.assign_station(16), "invalid or repeated dispatch")
+	var resumed: Ledger = Ledger.new(path)
+	check(resumed.load_game() and resumed.station == 15, "dispatch persists immediately")
+	check(resumed.gold == balance and resumed.price() == 3, "dispatch preserves gold and cargo")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for invalid in [-1, 16, 2.5, "2", true, null]:
+		state["station"] = invalid
+		check(write_fixture(path, state) and not resumed.load_game() and resumed.station == 15, "reject invalid station atomically")
+	state.erase("station")
+	check(write_fixture(path, state) and resumed.load_game() and resumed.station == 0, "v3 without a station defaults to nave")
+	check(resumed.assign_station(11) and resumed.sell() == 3 and resumed.station == 11, "manual sale preserves dispatch")
+	check(resumed.assign_station(0) and resumed.assign_station(14), "return to nave and reassign")
+	resumed.reset()
+	check(game.load_game() and game.station == 0, "reset restores nave station")
 
 
 func check_upgrades(path: String, with_finds: bool) -> void:
@@ -189,7 +240,7 @@ func check_upgrades(path: String, with_finds: bool) -> void:
 				if purchases == 31 and first_max < 0:
 					first_max = floori(pile / 6.0)
 	check(pieces == 1632 and game.completed, "single piece per target at every rank")
-	check(first_max >= 0 and first_max < 15, "all upgrades affordable before Sanctuary")
+	check(first_max >= 0 and first_max < 15, "all upgrades affordable before final area on this route")
 	check(game.power() == 16 and game.capacity() == 140 and game.bonus() == 7, "maximum tiers")
 	check(game.reach() == 6.5 and game.warden_radius() == 6.5, "maximum ranges")
 	check(game.load_game() and game.levels == [9, 9, 7, 6], "all upgrades restored")
@@ -231,10 +282,10 @@ func check_migration(path: String, old_path: String, stage: int) -> void:
 	var game: Ledger = Ledger.new(path, old_path)
 	if stage == 3:
 		var invalid: Dictionary = state.duplicate(true)
-		invalid["left"][24] = 20
+		invalid["left"][24] = 22
 		if not write_fixture(old_path, invalid):
 			return
-		check(not game.load_game() and not FileAccess.file_exists(path), "old order validated")
+		check(not game.load_game() and not FileAccess.file_exists(path), "old pile capacity validated")
 	if not write_fixture(old_path, state):
 		return
 	var original: String = FileAccess.get_file_as_string(old_path)
@@ -242,21 +293,24 @@ func check_migration(path: String, old_path: String, stage: int) -> void:
 		check(false, "migrate stage %d" % stage)
 		return
 	check(game.gold == coins and game.levels == [1, 2, 1, 0], "preserve gold, grant required bag")
+	check(game.station == 0, "v1 station defaults to nave")
 	check(game.trash == int(state["trash"]) and game.scrap == int(state["scrap"]), "preserve sack")
-	check(game.unlocked == 3 and game.remaining(3) == 84, "start in the Archive")
-	check(game.clean(42) == 0 and game.clean(90) == 0, "defer old areas")
+	check(game.remaining(3) == 84, "Archive starts untouched")
 	for old_room in range(5):
 		var new_room: int = int([0, 1, 2, 7, 15][old_room])
 		for slot in range(6):
 			check(game.left[new_room * 6 + slot] == old_piles[old_room * 6 + slot], "remap each pile")
 	var resumed: Ledger = Ledger.new(path, old_path)
 	check(resumed.load_game() and resumed.left == game.left and resumed.save_ok, "expanded save reload")
+	if stage < 5:
+		check(resumed.clean(90) == 1 and resumed.clean(66) == 1, "visit Sanctuary and courtyard after migration")
+		check(resumed.load_game() and resumed.remaining(3) == 84, "free-order migration survives reload")
 	if stage == 5:
 		check(resumed.total_left() == 1248 and not resumed.completed, "new work after old ending")
 		while resumed.total_left() > 0:
 			if resumed.trash + resumed.scrap == resumed.capacity():
 				resumed.sell()
-			var pile: int = resumed.unlocked * 6
+			var pile: int = 0
 			while pile < resumed.left.size() and resumed.left[pile] == 0:
 				pile += 1
 			if resumed.clean(pile) == 0:
@@ -285,6 +339,7 @@ func check_v2(path: String, previous_path: String, old_path: String) -> void:
 	}
 	check(write_fixture(old_path, {}) and write_fixture(previous_path, previous), "old campaign fixtures")
 	check(game.load_game() and game.gold == 80 and game.total_earned() == 105, "v2 precedes v1")
+	check(game.station == 0, "v2 station defaults to nave")
 	check(game.levels == [1, 2, 1, 0] and game.masks[7] == 1, "retroactive prerequisites and slots")
 	check(game.sale_total() == 45 and game.sell_find(0) == 0, "old treasure receipt")
 	check(game.load_game() and game.trash == 9 and game.scrap == 1, "carried goods remain unpaid")

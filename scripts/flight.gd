@@ -6,8 +6,6 @@ const FRAME: PackedScene = preload("res://assets/warden.glb")
 const START := Vector2(1.40, 4.20)
 const HEIGHT := 1.43
 const SPEED := 6.0
-const STOP := 1.60
-const REPATH := 0.23
 
 var _game
 var _grid: AStarGrid2D
@@ -16,13 +14,7 @@ var _visor: OmniLight3D
 var _jets: OmniLight3D
 var _route := PackedVector2Array()
 var _next := 0
-var _station := 0
-var _destination := Vector2i.ZERO
-var _retry := 0.0
-var _phase := 0.0
 var _flash := 0.0
-var _thrust := 0.0
-var recalling := false
 var moving: bool:
 	get:
 		return _next < _route.size()
@@ -50,38 +42,41 @@ func _lamp(offset: Vector3, tint: Color, radius: float) -> OmniLight3D:
 	return light
 
 
+# A contract specifies a fixed post. The route is chosen once per order.
+# Neither the player's location nor their cargo can change it in flight.
 func reset() -> void:
-	_station = 0
-	_phase = 0.0
+	_route.clear()
+	_next = 0
 	_flash = 0.0
-	_thrust = 0.0
-	_idle()
-	global_position = Vector3(START.x, HEIGHT, -START.y)
-	var facing: Vector2 = _game.plan() - START
-	rotation = Vector3(0, atan2(facing.x, -facing.y), 0)
-	_frame.rotation = Vector3.ZERO
+	_take_post()
 	_visor.light_energy = .095
 	_jets.light_energy = .67
 
 
-func _here() -> Vector2:
-	return Vector2(global_position.x, -global_position.z)
+func _post(room: int) -> Vector2:
+	if room == 0:
+		return START
+	return _grid.get_point_position(_station_cell(room))
 
 
-func _idle() -> void:
-	recalling = false
-	_route.clear()
+func _take_post() -> void:
+	var room: int = _game.book.station
+	var seat := _post(room)
+	global_position = Vector3(seat.x, HEIGHT, -seat.y)
+	var face: Vector2 = (Vector2(0, 2) if room == 0 else _game.points[room * 6]) - seat
+	rotation = Vector3(0, atan2(face.x, -face.y), 0)
+
+
+func dispatch(room: int) -> bool:
+	if moving or room < 0 or room >= _game.book.rooms.size() or room == _game.book.station:
+		return false
+	var here := Vector2(global_position.x, -global_position.z)
+	var route := _grid.get_point_path(_game._nearest_cell(here), _game._nearest_cell(_post(room)))
+	if route.is_empty() or not _game.book.assign_station(room):
+		return false
+	_route = route
 	_next = 0
-	_retry = 0.0
-
-
-func _path_to(cell: Vector2i) -> void:
-	_destination = cell
-	var start: Vector2i = _game._nearest_cell(_here())
-	_route = _grid.get_point_path(start, cell)
-	# During pursuit, avoid stepping backwards to the rounded start cell.
-	_next = 1 if _route.size() > 1 else 0
-	_retry = REPATH
+	return true
 
 
 func _clear(cell: Vector2i) -> bool:
@@ -110,6 +105,8 @@ func _station_cell(room: int) -> Vector2i:
 		if not passage:
 			continue
 		var point := _grid.get_point_position(cell)
+		if _game.area_at(point) != room:
+			continue
 		var clearance := 1.55
 		for k in range(first, mini(first + 6, _game.points.size())):
 			clearance = minf(clearance, point.distance_to(_game.points[k]))
@@ -123,36 +120,13 @@ func _station_cell(room: int) -> Vector2i:
 	return best
 
 
-func _near(p: Vector2, distance: float) -> bool:
-	var at := _here()
-	if at.distance_squared_to(p) > distance * distance:
-		return false
-	# A station through a wall is still a flight away.
-	var steps := ceili(at.distance_to(p) / .125)
-	for j in range(1, steps - 2):
-		var aim := at.lerp(p, float(j) / steps)
-		var cell := Vector2i(((aim - _grid.offset) / _grid.cell_size).round())
-		if not _clear(cell):
-			return false
-	return true
-
-
-func recall() -> void:
-	var player: Vector2 = _game.plan()
-	if _near(player, STOP):
-		_idle()
-		return
-	recalling = true
-	_path_to(_game._nearest_cell(player))
-
-
 func paid() -> void:
 	_flash = 1.0
 
 
 func _advance(delta: float) -> void:
 	var budget := delta * SPEED
-	var position_2d := _here()
+	var position_2d := Vector2(global_position.x, -global_position.z)
 	while moving and budget > 0.0:
 		var target := _route[_next]
 		var length := position_2d.distance_to(target)
@@ -162,42 +136,17 @@ func _advance(delta: float) -> void:
 		position_2d = target
 		budget -= length
 		_next += 1
-	global_position = Vector3(position_2d.x, HEIGHT, -position_2d.y)
+	if moving:
+		var direction := _route[_next] - position_2d
+		global_position = Vector3(position_2d.x, HEIGHT, -position_2d.y)
+		rotation.y = lerp_angle(rotation.y, atan2(direction.x, -direction.y), 1.0 - exp(-9.0 * delta))
+	else:
+		_take_post()
 
 
 func tick(delta: float) -> void:
-	var player: Vector2 = _game.plan()
-	var cargo: int = _game.book.trash + _game.book.scrap
-	var unlocked: int = _game.book.unlocked
-	_retry = maxf(0.0, _retry - delta)
-	# Keep the previous station accessible until the last load is settled.
-	if unlocked != _station and cargo == 0 and _retry == 0.0:
-		_idle()
-		_path_to(_station_cell(unlocked))
-		if not _route.is_empty():
-			_station = unlocked
-	var full: bool = _game.book.levels[3] >= 4 and cargo >= _game.book.capacity()
-	if full and not recalling and not _near(player, STOP + .23):
-		recall()
-	if recalling:
-		if _near(player, STOP):
-			_idle()
-		elif _retry == 0.0:
-			var goal: Vector2i = _game._nearest_cell(player)
-			if not moving or goal != _destination:
-				_path_to(goal)
-			else:
-				_retry = REPATH
-	_advance(delta)
-	_phase += delta
+	if moving:
+		_advance(delta)
 	_flash = maxf(0.0, _flash - delta * 2.1)
-	var pulse := _flash * _flash
-	_thrust = lerpf(_thrust, 1.0 if moving else 0.0, 1.0 - exp(-6.0 * delta))
-	global_position.y = HEIGHT + .039 * sin(2.24 * _phase) + .009 * sin(4.65 * _phase)
-	var facing := player - _here()
-	if facing.length_squared() > .025:
-		rotation.y = lerp_angle(rotation.y, atan2(facing.x, -facing.y), 1.0 - exp(-7.0 * delta))
-	_frame.rotation.x = .013 * sin(1.95 * _phase) + .046 * _thrust
-	_frame.rotation.z = .018 * sin(1.69 * _phase)
-	_visor.light_energy = .095 + 2.6 * pulse + .015 * sin(2.4 * _phase)
-	_jets.light_energy = .67 + .31 * _thrust + .83 * pulse + .047 * sin(8.7 * _phase)
+	_visor.light_energy = .095 + 2.6 * _flash * _flash
+	_jets.light_energy = .98 if moving else .67
