@@ -1,8 +1,9 @@
-# Custom scroll order, roaming vacuums and washable walls
+# Choose your wheel tools and steady the temple view
 
 Extract **Reconsecration-Windows.zip** and open **Reconsecration.exe**. Press **Enter** to start. This unsigned playtest runs offline on Windows x64. The v0.9.0 playtests share a save.
 
-- Open **Tab → Inventory**. Use the arrows beside the five main-hand items to set the order for your mouse wheel. The game saves your order and skips unavailable tools. **Reset order** restores the defaults.
+- Open **Tab → Inventory** and set **Wheel** to **On** or **Skip** beside each main-hand item. Skipped tools remain available through their cards. The arrows set your preferred order. The game saves both choices. **Reset order** preserves your switches.
+- The camera now uses a fixed sampling pattern at rest and smooth movement between physics updates. Wall textures use anisotropic filtering, and the overlapping stone and plaster seams around the nave and passage doors have been separated.
 - Vacuum robots sweep the current room first, then take open paths to other rooms on that floor. Look at the bin or check **Tab** for activity. Press **E** to unload a full robot. Use **Call here** to move one between floors.
 - Scrub an exposed wall with the sponge to remove raised streaks and reveal clean plaster or stone. The ten new wall tasks share credit with the floor marks in those rooms. The robot and bell unlocks stay at 25% and 50%.
 - Aim at a drawer, chest or trunk to see **Empty** before opening it. **Search** means something remains, even if it’s just a key. Press **E** to open empty storage and put items away.

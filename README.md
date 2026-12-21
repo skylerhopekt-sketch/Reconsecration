@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.5/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.5/Reconsecration-Project.zip)**
+**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.6/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.6/Reconsecration-Project.zip)**
 
 Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The temple stands empty.
 
@@ -34,9 +34,11 @@ The **lemon tree** grows just inside the graveyard gate. Look for the fruit on t
 
 **Esc** pauses walking and displays the controls. The Warden’s return clock keeps running while you use the menus. The tabs across the pause menu also work as shortcuts during play. **X** tracks the Warden, **N** opens field notes, and **M** opens the map. Press the same key again to return from the notes or map.
 
-Move with **WASD**, hold **Shift** to run, press **Space** to jump and use the mouse to look around. Scroll the **wheel** to cycle through owned items, or open **Tab → Inventory** and select a card. The two slots at the bottom right show what you carry in your hand and on your belt. The bag works automatically.
+Move with **WASD**, hold **Shift** to run, press **Space** to jump and use the mouse to look around. Scroll the **wheel** to cycle through selected tools, or open **Tab → Inventory** and select a card. The two slots at the bottom right show what you carry in your hand and on your belt. The bag works automatically.
 
-Use the **up and down arrows** beside the five main-hand cards to set your **scroll order**. The wheel moves down the list or back up, wrapping at either end. Locked tools and empty rolls keep their place until available. Changes save immediately. **Reset order** restores the original sequence. The belt lantern stays in its own slot.
+Use the **up and down arrows** beside the five main-hand cards to set your **scroll order**. Set **Wheel** to **Skip** beside any item you rarely use. You can still click its card to equip it. Set it back to **On** to include it again. For example, leave only Hand and Broom on for quick switches while sweeping. With every item set to Skip, the wheel leaves your current tool in hand.
+
+The wheel wraps in either direction. Locked tools and empty rolls keep their place until available. Your preferences save immediately and stay with the item when you move it. **Reset order** restores the original sequence and keeps your switches as set. The belt lantern stays in its own slot.
 
 | In hand | Left click | Right click |
 | --- | --- | --- |
@@ -98,4 +100,4 @@ Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecratio
 
 Open **project.godot** with Godot 4.8 and allow the first import to finish, then press F5. Open **Blender/Temple.blend**, **Blender/Warden/Warden.blend** or **Blender/Items/Items.blend** in Blender 4.3 for the models. The GLBs in **assets** are ready for the engine. [Build and test notes](Guides/Development.md) cover the original generators, Windows export and the game checks.
 
-The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.5/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.
+The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.6/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.

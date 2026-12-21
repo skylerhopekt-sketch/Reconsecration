@@ -11,6 +11,7 @@ The following commands use a Godot 4.8 executable named godot. Run them in the d
 ```sh
 godot --headless --editor --import
 godot --headless --script res://tests/controls.gd
+godot --headless --fixed-fps 120 --script res://tests/wall_stability.gd
 godot --headless --script res://tests/warden_aim.gd
 godot --headless --script res://tests/jump.gd
 godot --headless --script res://tests/upper.gd
@@ -32,6 +33,8 @@ godot --headless --script res://tests/finds_ui.gd
 godot --headless --script res://tests/hud.gd
 godot --headless --export-release "Windows Desktop" ../build/Reconsecration.exe
 ```
+
+The wall stability test checks 120 Hz movement against 60 Hz physics and samples all 14 wall locations before and after washing. For the rendered comparison, run `godot --resolution 640x360 --fixed-fps 60 --script res://tests/wall_stability.gd -- --pixels` with a Forward+ display. The test compares consecutive frames on two walls with temporal sampling enabled and disabled. The game uses FXAA and keeps its projection stationary.
 
 Controls drives the pause tabs and equipment cards through the viewport. Storage follows all eight key locations with the starting hand, moves items between rooms and verifies two reloads. Doors tests both faces of each of the eight paired doors, obstruction, player and debris collision and passage of the Warden. The field test begins in the cemetery and exercises controls, dispatch and all 16 fixed stations. Motion checks contact between boots and litter, momentum transfer, walls, passage through a doorway, persistence and collection. Survey checks the halfway threshold, purchase at the Warden, tracking a moving piece and expiry. Smoke plays through the areas in mixed order, aims at individual objects and checks transactions, saves, journal, free exploration at 100% and restart. Explore uses simulated movement keys and the real collision capsule to walk to all 114 clusters. The economy and finds tests cover current saves, prices and completion. The Windows executable embeds its game data. Include Licenses with redistributions.
 
@@ -55,7 +58,7 @@ A tied sack has one lead ID and up to five other IDs. They stay together until t
 
 ## Equipment and interactions
 
-A fresh left click on the Warden queues a cargo sale. The next physics tick checks aim and range again. Held broom strokes stay separate from deposits. E opens his shop with the cargo intact. The controller routes other mouse actions through the selected item. The wheel and inventory cards use the same saved list of five tool IDs. Scrolling skips unavailable entries. Menu entry and tool changes release pending clicks. The bag and belt lantern are independent of that selection. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
+A fresh left click on the Warden queues a cargo sale. The next physics tick checks aim and range again. Held broom strokes stay separate from deposits. E opens his shop with the cargo intact. The controller routes other mouse actions through the selected item. The wheel and inventory cards use the same saved list of five tool IDs. The saved wheel filter uses one bit per tool ID. Scrolling skips unavailable and excluded entries, while direct selection still checks ownership. Menu entry and tool changes release pending clicks. The bag and belt lantern are independent of that selection. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
 
 Doors occupy eight original gallery thresholds. They start closed and locked. The order and the hiding places are in scripts/storage_plan.gd. The navigation graph keeps routes through closed doors so the compass can lead the player up to the threshold. The leaves stop the player, sight lines and moving debris. An assigned Warden can pass a door on his route once the player has the key.
 

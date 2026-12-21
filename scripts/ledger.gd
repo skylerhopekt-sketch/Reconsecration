@@ -72,6 +72,7 @@ var lantern: bool = false
 var lantern_lit: bool = false
 var equipped: int = HAND
 var tool_order: Array[int] = []
+var _wheel_skipped := 0
 var left: Array[int] = []
 var masks: Array[int] = []
 # Original pile and slot stay fixed even when a piece crosses into another room.
@@ -174,6 +175,7 @@ func _start() -> void:
 	lantern_lit = false
 	equipped = HAND
 	tool_order.assign(DEFAULT_TOOL_ORDER)
+	_wheel_skipped = 0
 	_claimed.resize(finds.size())
 	_claimed.fill(false)
 	sold.resize(finds.size())
@@ -372,6 +374,18 @@ func can_equip(index: int) -> bool:
 
 # Store tool IDs independently of the equipped item. A spent roll keeps
 # its place for the next purchase, and the lantern stays on the belt.
+func tool_in_wheel(index: int) -> bool:
+	return index in DEFAULT_TOOL_ORDER and (_wheel_skipped & (1 << index)) == 0
+
+
+func toggle_wheel_tool(index: int) -> bool:
+	if index not in DEFAULT_TOOL_ORDER:
+		return false
+	_wheel_skipped ^= 1 << index
+	save_game()
+	return true
+
+
 func move_tool(index: int, direction: int) -> bool:
 	var from := tool_order.find(index)
 	var to := from + direction
@@ -945,7 +959,8 @@ func save_game() -> bool:
 		"fruit_time": fruit_time, "harvested": harvested,
 		"robots": robots, "rolls_bought": rolls_bought, "bags_left": bags_left, "sack_heads": sacks,
 		"poses": moved, "bell": bell,
-		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped, "tool_order": tool_order,
+		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped,
+		"tool_order": tool_order, "wheel_skipped": _wheel_skipped,
 		"claimed_find_ids": claimed_ids,
 		"levels": levels, "left": left, "masks": masks, "most_picked": _most_picked,
 		"sold_find_ids": sold_ids, "keys_held": keys_held, "opened": opened,
@@ -1337,6 +1352,8 @@ func _restore(state: Dictionary) -> bool:
 	lantern_lit = new_lantern_lit
 	equipped = new_equipped
 	_read_tool_order(state.get("tool_order"))
+	var skipped: Variant = state.get("wheel_skipped", 0)
+	_wheel_skipped = int(skipped) if _within(skipped, (1 << DEFAULT_TOOL_ORDER.size()) - 1) else 0
 	_claimed = new_claimed
 	sold = new_sold
 	left = new_left

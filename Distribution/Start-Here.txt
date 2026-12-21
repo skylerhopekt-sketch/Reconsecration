@@ -17,8 +17,10 @@ the belt lantern once you have bought it. Press X to find the Warden.
 New items appear in his shop as you unlock them.
 
 In Tab, use the arrows beside each main-hand tool to change the scroll
-order. Your changes save immediately. The wheel skips unavailable tools.
-Select Reset order to put the tools back in their original positions.
+order. Set Wheel to Skip for tools you rarely use. Click a card to equip
+it at any time. Set Wheel to On to include it again. Setting every tool
+to Skip disables wheel switching. Changes save immediately. Reset order
+restores the original positions and keeps your On and Skip choices.
 
 A roll costs 12 gold for 12 bags after Bag I. Collect the tied sack by
 hand or broom. Its contents take one slot and retain their full value.

@@ -22,7 +22,7 @@ After you unlock the bench, the Warden can fetch lumber, stone, glass and metal.
 
 ## Light and sound
 
-A **15-gold lantern** clips to the belt and frees your main hand for the broom or Survey Bell. Middle-click to toggle the flame, or select the belt slot in **Tab → Inventory**. Use the up and down arrows in Inventory to set the scroll order. Turn the mouse wheel to cycle through the available items. The bag holds your load through every switch.
+A **15-gold lantern** clips to the belt and frees your main hand for the broom or Survey Bell. Middle-click to toggle the flame, or select the belt slot in **Tab → Inventory**. Use the up and down arrows in Inventory to set the scroll order. Set **Wheel** to **Skip** beside any item you prefer to select by hand. The wheel cycles through available items marked **On**. The bag holds your load through every switch.
 
 Temple Reconsecration rises with each piece taken into your hand or bag. At 1,336 of 2,672 restoration points the meter reads **50.00%**. Aim at the stationary Warden and **left-click** to deposit your load. Press **E** to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
 

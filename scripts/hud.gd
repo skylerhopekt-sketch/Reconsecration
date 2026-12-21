@@ -774,6 +774,23 @@ func _storage() -> void:
 	_button(Rect2(p.x+252,p.y+689,200,43),"Close","back",-1,true,true)
 
 
+func _wheel_switch(at: Vector2, index: int) -> void:
+	var enabled: bool = book.tool_in_wheel(index)
+	var rect := Rect2(at,Vector2(56,68))
+	var hover := _hit(rect,"tool_toggle",index)
+	var ink := BRIGHT if hover else GOLD if enabled else MUTED
+	draw_rect(rect,Color("382e20") if hover else Color("191f21") if enabled else Color("111518"))
+	draw_rect(rect,ink if hover else RULE,false)
+	var center := at+Vector2(28,24)
+	var track := PackedVector2Array([center+Vector2(-9,0),center+Vector2(9,0)])
+	var color := Color("655031") if enabled else Color("383e41")
+	draw_line(track[0],track[1],color,18)
+	for end in track:
+		draw_circle(end,9,color,true,-1,true)
+	draw_circle(track[1 if enabled else 0],6.5,ink,true,-1,true)
+	_center("On" if enabled else "Skip",center.x,at.y+54,52,14,ink)
+
+
 func _order_arrow(at: Vector2, index: int, up: bool, enabled: bool) -> void:
 	var rect := Rect2(at,Vector2(38,33))
 	var hover := enabled and _hit(rect,"tool_up" if up else "tool_down",index)
@@ -789,7 +806,7 @@ func _kit_card(at: Vector2, index: int) -> void:
 	var lamp := index == MAIN_ITEMS.size()
 	var owned: bool = book.lantern if lamp else book.can_equip(index)
 	var active: bool = book.lantern_lit if lamp else book.equipped == index
-	var card := Rect2(at,Vector2(427 if lamp else 383,68))
+	var card := Rect2(at,Vector2(491 if lamp else 383,68))
 	var hover := owned and _hit(card,"lantern" if lamp else "equip",index)
 	var tint := BRIGHT if hover or active else GOLD if owned else MUTED
 	draw_rect(card,Color("382e20") if hover else Color("2d261c") if active else Color("191f21") if owned else Color("101316"))
@@ -929,38 +946,40 @@ func _inventory_load(at: Vector2) -> void:
 
 
 func _kit() -> void:
-	var p := _window("Inventory",1220,762)
+	var p := _window("Inventory",1284,762)
 	_badge("gold",p+Vector2(77,69),26,GOLD)
 	_label("Gold",p.x+118,p.y+57,186,15,PAPER)
 	_label(str(book.gold),p.x+117,p.y+87,126,28,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_icon("journey" if book.voyage.away() else "hold",p+Vector2(269,69),32,GOLD)
 	_label(book.voyage.status(),p.x+297,p.y+75,205,16,IVORY)
-	var ring := Rect2(p+Vector2(908,39),Vector2(223,61))
+	var ring := Rect2(p+Vector2(972,39),Vector2(223,61))
 	var hover := _hit(ring,"map")
-	_icon("keyring",p+Vector2(940,69),40,BRIGHT if hover else GOLD)
-	_label("Keyring   ·   %d / %d" % [book.keys_held.count(true),Plan.ORDER.size()],p.x+974,p.y+62,143,16,BRIGHT if hover else IVORY)
+	_icon("keyring",p+Vector2(1004,69),40,BRIGHT if hover else GOLD)
+	_label("Keyring   ·   %d / %d" % [book.keys_held.count(true),Plan.ORDER.size()],p.x+1038,p.y+62,143,16,BRIGHT if hover else IVORY)
 	for i in Plan.ORDER.size():
-		_diamond(p+Vector2(980+18*i,83),5,GOLD if book.keys_held[Plan.ORDER[i]] else Color("625a4a"))
-	_icon("arrow",p+Vector2(1124,68),19,BRIGHT if hover else MUTED)
-	_rule(p.x+48,p.y+113,1124)
+		_diamond(p+Vector2(1044+18*i,83),5,GOLD if book.keys_held[Plan.ORDER[i]] else Color("625a4a"))
+	_icon("arrow",p+Vector2(1188,68),19,BRIGHT if hover else MUTED)
+	_rule(p.x+48,p.y+113,1188)
 	_label("Main hand",p.x+48,p.y+150,401,23,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	draw_line(p+Vector2(500,137),p+Vector2(500,588),RULE)
-	_icon("wheel",p+Vector2(207,142),22,GOLD)
-	_label("Scroll order",p.x+225,p.y+147,112,15,PAPER)
+	draw_line(p+Vector2(564,137),p+Vector2(564,588),RULE)
+	_icon("wheel",p+Vector2(213,141),22,GOLD)
+	_label("Scroll order",p.x+231,p.y+147,100,15,PAPER)
+	_center("Wheel",p.x+467,p.y+147,60,15,PAPER)
 	if book.tool_order != book.DEFAULT_TOOL_ORDER:
-		var reset := Rect2(p+Vector2(351,121),Vector2(124,34))
+		var reset := Rect2(p+Vector2(292,121),Vector2(124,34))
 		var highlight := _hit(reset,"tool_reset")
 		_label("Reset order",reset.position.x,reset.position.y+26,123,15,BRIGHT if highlight else GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 	for row in book.tool_order.size():
 		var tool: int = book.tool_order[row]
 		var at := p+Vector2(48,159+72*row)
 		_kit_card(at,tool)
-		_order_arrow(at+Vector2(389,0),tool,true,row > 0)
-		_order_arrow(at+Vector2(389,35),tool,false,row+1 < book.tool_order.size())
-	_rule(p.x+48,p.y+517,427)
+		_wheel_switch(at+Vector2(391,0),tool)
+		_order_arrow(at+Vector2(453,0),tool,true,row > 0)
+		_order_arrow(at+Vector2(453,35),tool,false,row+1 < book.tool_order.size())
+	_rule(p.x+48,p.y+517,491)
 	_kit_card(p+Vector2(48,522),MAIN_ITEMS.size())
-	_inventory_load(p+Vector2(528,142))
-	_rule(p.x+48,p.y+606,1124)
+	_inventory_load(p+Vector2(592,142))
+	_rule(p.x+48,p.y+606,1188)
 	var entries := [
 		["Upgrades","tools"],["Finds","finds"],["Documents","documents"],["Floor plan","map"],
 		["Field notes","notes"],["Compass","guide"],
@@ -976,17 +995,17 @@ func _kit() -> void:
 				available = _at_warden()
 				if not available and game.near_warden():
 					entry[0] = "Aim at Warden"
-		var box := Rect2(p.x+48+162*i,p.y+624,152,44)
+		var box := Rect2(p.x+48+171*i,p.y+624,162,44)
 		_button(box,entry[0],entry[1],-1,available)
 		if entry[1] == "documents" and book.archive.unread_count() > 0:
-			draw_circle(box.position+Vector2(143,8),3.5,BRIGHT)
+			draw_circle(box.position+Vector2(153,8),3.5,BRIGHT)
 	_icon("robot",p+Vector2(72,711),36,GOLD if book.robots else MUTED)
 	_label(game.robots.status() if book.robots else "Salvage robots",p.x+105,p.y+716,335,15,PAPER)
 	if book.robots:
-		_button(Rect2(p.x+950,p.y+688,222,46),"Call here","call_robot")
+		_button(Rect2(p.x+1014,p.y+688,222,46),"Call here","call_robot")
 	else:
-		_label("Visit the Warden" if book.robot_unlocked() else "Available at 25%",p.x+835,p.y+716,337,15,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
-	_button(Rect2(p.x+464,p.y+688,292,46),"Return to the temple","walk",-1,true,true)
+		_label("Visit the Warden" if book.robot_unlocked() else "Available at 25%",p.x+899,p.y+716,337,15,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
+	_button(Rect2(p.x+496,p.y+688,292,46),"Return to the temple","walk",-1,true,true)
 
 
 func _help_cycle(p: Vector2) -> void:
@@ -1023,7 +1042,7 @@ func _help_cycle(p: Vector2) -> void:
 func _controls(at: Vector2) -> void:
 	var columns := [
 		[["walk","WASD","Walk"],["speed","Shift","Run"],["nudge","Space","Jump"],["mouse","Mouse","Look around"],
-		["wheel","Wheel","Cycle owned items"],["middle_mouse","Middle","Toggle lantern"],["map","M","Map and keyring"]],
+		["wheel","Wheel","Cycle enabled tools"],["middle_mouse","Middle","Toggle lantern"],["map","M","Map and keyring"]],
 		[["warden","LMB","Deposit with the Warden"],["armory","E","Warden’s shop, lift or bench"],
 		["door","E","Doors, storage or repairs"],
 		["find","E","Recover a special find"],["robot","E","Take the robot’s load"],
@@ -1936,6 +1955,7 @@ func _action(action: String, index: int = -1) -> void:
 		"buy_robot": game.buy_robot()
 		"call_robot": game.call_robot()
 		"buy_lantern": game.buy_lantern()
+		"tool_toggle": book.toggle_wheel_tool(index)
 		"tool_up": book.move_tool(index,-1)
 		"tool_down": book.move_tool(index,1)
 		"tool_reset": book.reset_tool_order()

@@ -71,14 +71,23 @@ func check_tool_order() -> void:
 	var book = game.book
 	var original := [book.HAND, book.BROOM, book.SURVEY_BELL, book.ROLL, book.WASH]
 	check(book.tool_order == original and book.equipped == book.BROOM, "Initial main hand order")
+	for tool in original:
+		check(book.tool_in_wheel(tool) and action_box("tool_toggle", tool).has_area(),
+				"Tool %d starts enabled for scrolling" % tool)
 	var second_row := action_box("equip", book.BROOM).get_center().y
 	var belt := action_box("lantern")
+	check(belt.has_area() and not action_box("tool_toggle", original.size()).has_area(),
+			"The belt lantern has no wheel toggle")
 	# Reserve a different slot for the bell before buying it.
+	await click("tool_toggle", book.SURVEY_BELL)
 	await click("tool_down", book.SURVEY_BELL)
 	check(book.tool_order == [book.HAND, book.BROOM, book.ROLL, book.SURVEY_BELL, book.WASH]
 			and not action_box("equip", book.SURVEY_BELL).has_area(), "Move an unowned item without unlocking it")
+	check(not book.tool_in_wheel(book.SURVEY_BELL) and book.tool_in_wheel(book.ROLL),
+			"Wheel preferences follow the unowned bell when it moves")
 	await click("tool_up", book.SURVEY_BELL)
-	check(book.tool_order == original, "Return the unowned bell to its slot")
+	await click("tool_toggle", book.SURVEY_BELL)
+	check(book.tool_order == original and book.tool_in_wheel(book.SURVEY_BELL), "Restore the unowned bell")
 	for row in [3, 2, 1]:
 		await click("tool_up", book.WASH)
 		check(game.mode == "kit" and book.equipped == book.BROOM and book.tool_order[row] == book.WASH,
@@ -96,12 +105,43 @@ func check_tool_order() -> void:
 	book.bell = true
 	await key(KEY_TAB)
 	check(action_box("equip", book.SURVEY_BELL).has_area(), "Owned bell appears in the reordered inventory")
+	await click("tool_toggle", book.SURVEY_BELL)
+	await click("tool_toggle", book.ROLL)
+	check(game.mode == "kit" and book.equipped == book.BROOM and not book.tool_in_wheel(book.SURVEY_BELL)
+			and not book.tool_in_wheel(book.ROLL), "Exclude two owned tools without equipping them")
 	await capture("Reconsecration-Inventory.png")
+	await key(KEY_TAB)
+	await wheel(MOUSE_BUTTON_WHEEL_DOWN, book.HAND)
+	await wheel(MOUSE_BUTTON_WHEEL_UP, book.BROOM)
+	await key(KEY_TAB)
+	await click("equip", book.SURVEY_BELL)
+	check(game.mode == "walk" and book.equipped == book.SURVEY_BELL and not book.tool_in_wheel(book.SURVEY_BELL),
+			"Equip an excluded tool by hand without returning it to the wheel")
+	await wheel(MOUSE_BUTTON_WHEEL_UP, book.BROOM)
+	await key(KEY_TAB)
 	await click("tool_down", book.WASH)
 	check(book.tool_order[2] == book.WASH and book.equipped == book.BROOM, "Move the wash kit back down")
 	await click("tool_reset")
 	check(game.mode == "kit" and book.tool_order == original and book.equipped == book.BROOM
 			and not action_box("tool_reset").has_area(), "Reset restores the default order and hides the link")
+	check(not book.tool_in_wheel(book.SURVEY_BELL) and not book.tool_in_wheel(book.ROLL),
+			"Reset order preserves the excluded tools")
+	await click("tool_toggle", book.HAND)
+	await click("tool_toggle", book.WASH)
+	# With only the equipped broom enabled, then with none, scrolling keeps the broom in hand.
+	for count in [1, 0]:
+		if count == 0:
+			await click("tool_toggle", book.BROOM)
+		check(original.filter(book.tool_in_wheel).size() == count and book.equipped == book.BROOM
+				and game.mode == "kit", "Keep the broom equipped with %d tools enabled" % count)
+		await key(KEY_TAB)
+		await wheel(MOUSE_BUTTON_WHEEL_DOWN, book.BROOM)
+		await wheel(MOUSE_BUTTON_WHEEL_UP, book.BROOM)
+		await key(KEY_TAB)
+	for tool in original:
+		await click("tool_toggle", tool)
+	check(original.all(book.tool_in_wheel) and book.tool_order == original and book.equipped == book.BROOM
+			and game.lamp.visible and action_box("lantern") == belt, "Restore the default wheel and lit lantern")
 
 
 func capture(file: String) -> void:
@@ -422,5 +462,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not errors:
-		print("PASS | Esc tabs, keyboard and click navigation, inventory order, wheel, lantern, 72 model portraits, lift and shop progression")
+		print("PASS | Esc tabs, keyboard and click navigation, inventory order, wheel toggles, lantern, 72 model portraits, lift and shop progression")
 	quit(1 if errors else 0)

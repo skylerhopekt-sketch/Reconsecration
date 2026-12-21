@@ -21,6 +21,8 @@ const RING_INTERVAL := 6.0
 
 @onready var player: CharacterBody3D = $Player
 @onready var eyes: Camera3D = $Player/Eyes
+@onready var _eye_mount: Vector3 = eyes.position
+@onready var _last_feet: Vector3 = player.position
 @onready var lamp: SpotLight3D = $Player/Eyes/Lamp
 @onready var hud = $Canvas/HUD
 @onready var ambience: AudioStreamPlayer = $Ambience
@@ -806,6 +808,8 @@ func restart() -> void:
 		size_pile(i, false)
 	level = 0
 	player.position = START
+	_last_feet = player.position
+	eyes.position = _eye_mount
 	player.velocity = Vector3.ZERO
 	player.rotation = Vector3.ZERO
 	eyes.rotation.x = -.085
@@ -853,10 +857,12 @@ func equip(index: int) -> void:
 
 func cycle_tool(direction: int) -> void:
 	var row := book.tool_order.find(book.equipped)
-	for _step in book.tool_order.size():
+	# Never re-equip the current item when the wheel has no alternative.
+	# A skipped item is still usable through its inventory card.
+	for _step in range(book.tool_order.size() - 1):
 		row = posmod(row + direction, book.tool_order.size())
 		var choice := book.tool_order[row]
-		if book.can_equip(choice):
+		if book.tool_in_wheel(choice) and book.can_equip(choice):
 			equip(choice)
 			return
 
@@ -1742,6 +1748,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Aim and collisions always use the current simulation position.
+	eyes.position = _eye_mount
+	_last_feet = player.position
 	# A round trip continues while the player reads, inventories or shops.
 	# Tick flight and doors together so the drone can clear each threshold.
 	if mode != "front" and book.voyage.away():
@@ -1782,6 +1791,7 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	if player.position.y < Levels.HEIGHTS[level] - 2.0:
 		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)
+		_last_feet = player.position
 		player.velocity = Vector3.ZERO
 	var here := plan()
 	doors.tick(delta)
@@ -1841,6 +1851,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Interpolate translation between fixed ticks, keeping mouse look immediate.
+	# Snap to the mount at rest, on a teleport or while a menu is open.
+	var back := _last_feet - player.position
+	if mode in ["walk", "ride"] and not back.is_zero_approx() and back.length_squared() < .09:
+		eyes.position = _eye_mount + player.basis.inverse() * back * (1.0 - Engine.get_physics_interpolation_fraction())
+	else:
+		eyes.position = _eye_mount
 	if mode == "walk":
 		if lamp.visible:
 			var t := Time.get_ticks_msec() * .001

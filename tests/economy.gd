@@ -568,19 +568,39 @@ func check_equipment(path: String) -> void:
 	check(current >= 15 and not resumed.buy_lantern() and resumed.gold == current and not resumed.lantern_lit, "single purchase")
 	check(resumed.toggle_lantern() and resumed.lantern_lit, "relight")
 	check(resumed.tool_order == Ledger.DEFAULT_TOOL_ORDER, "Default scroll order")
+	check(resumed.tool_order.all(resumed.tool_in_wheel), "New wheels include every tool")
+	for invalid in [-1,5,64]:
+		check(not resumed.toggle_wheel_tool(invalid) and not resumed.tool_in_wheel(invalid),
+				"Only main-hand tools can join the wheel")
+	check(resumed.toggle_wheel_tool(Ledger.HAND) and resumed.toggle_wheel_tool(Ledger.WASH)
+			and resumed.can_equip(Ledger.HAND) and not resumed.can_equip(Ledger.WASH),
+			"Skipping tools leaves their availability alone")
 	check(not resumed.move_tool(0,-1) and not resumed.move_tool(4,1) and not resumed.move_tool(5,1)
 			and not resumed.move_tool(0,2), "Bounded single-step changes")
 	check(resumed.move_tool(4,-1) and resumed.move_tool(0,1), "Reorder owned and future tools")
 	var changed := Ledger.new(path)
 	check(changed.load_game() and changed.tool_order == [1,0,2,4,3] and changed.lantern_lit
 			and changed.equipped == Ledger.HAND and changed.gold == current, "Saved wheel order keeps belt, hand and gold")
+	check(not changed.tool_in_wheel(Ledger.HAND) and not changed.tool_in_wheel(Ledger.WASH)
+			and changed.tool_in_wheel(Ledger.BROOM), "Wheel preferences survive reorder and reload")
 	var custom: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for invalid in [null,-1,32,0.5,true,"3",[]]:
+		var fixture := custom.duplicate()
+		fixture.wheel_skipped = invalid
+		check(write_fixture(path,fixture) and changed.load_game() and changed.tool_order == resumed.tool_order
+				and changed.tool_order.all(changed.tool_in_wheel), "Malformed wheel filter keeps the saved order")
 	for invalid in [null, "hand", [0,1], [1,1,2,3,4], [0,1,2,3,5], [0,1.5,2,3,4]]:
 		custom.tool_order = invalid
 		check(write_fixture(path,custom) and changed.load_game() and changed.tool_order == Ledger.DEFAULT_TOOL_ORDER
 				and changed.lantern_lit, "Malformed preferences reset independently")
 	resumed.reset_tool_order()
 	check(changed.load_game() and changed.tool_order == Ledger.DEFAULT_TOOL_ORDER, "Reset tool order persists")
+	check(not changed.tool_in_wheel(Ledger.HAND) and not changed.tool_in_wheel(Ledger.WASH),
+			"Resetting the order leaves the filters intact")
+	var previous := custom.duplicate()
+	previous.erase("wheel_skipped")
+	check(write_fixture(path,previous) and changed.load_game() and changed.tool_order == resumed.tool_order
+			and changed.tool_order.all(changed.tool_in_wheel), "Existing order defaults to all tools enabled")
 	for field in ["lantern", "lantern_lit", "equipped"]:
 		var invalid_values: Array = [1, "true", null] if field != "equipped" else [-1, 1, 2, 3, 4, 5, 1.5, true, "0", null]
 		for invalid in invalid_values:

@@ -6,6 +6,33 @@ on:
 permissions:
   contents: write
 jobs:
+  walls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Godot and a software Vulkan renderer
+        run: |
+          set -eu
+          bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine" --editor-only
+          if ! compgen -G '/usr/share/vulkan/icd.d/lvp*.json' > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y mesa-vulkan-drivers
+          fi
+      - name: Compare stationary Forward+ frames on dirty and washed walls
+        run: |
+          set -eu
+          engine="$RUNNER_TEMP/engine/godot"
+          "$engine" --headless --editor --import
+          drivers=(/usr/share/vulkan/icd.d/lvp*.json)
+          export VK_DRIVER_FILES="${drivers[0]}"
+          timeout 420 xvfb-run -a "$engine" --display-driver x11 --rendering-driver vulkan \
+            --rendering-method forward_plus --audio-driver Dummy --resolution 640x360 \
+            --fixed-fps 60 --script res://tests/wall_stability.gd -- --pixels
   release:
     runs-on: ubuntu-latest
     outputs:
@@ -23,6 +50,7 @@ jobs:
           set -eu
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
+          timeout 90 "$engine" --headless --fixed-fps 120 --script res://tests/wall_stability.gd
           for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore; do
             set -o pipefail
             timeout 180 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"

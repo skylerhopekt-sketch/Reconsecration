@@ -1,7 +1,7 @@
 extends RefCounted
 ## The GLB batches each room by material. A single surface can contain a
-## floor, a wainscot and a patch of loose plaster. Keep the authored mesh
-## for reset and prepare the clean surfaces while the temple loads.
+## floor, a wainscot and a patch of loose plaster. Prepare both states
+## on local copies so the imported meshes and their materials stay intact.
 
 const WEST := 2
 const EAST := 3
@@ -48,11 +48,49 @@ func setup(architecture: Node, finishes) -> void:
 	_nodes[EAST] = architecture.get_node("East lancets")
 	for mark: int in ROOMS:
 		_nodes[mark] = architecture.get_node(ROOMS[mark][0])
+	var filtered := {}
 	for mark in _nodes:
-		_original[mark] = _nodes[mark].mesh
+		var mesh := _nodes[mark].mesh.duplicate() as ArrayMesh
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat.resource_name not in FINISHES and not SPALL.has(mat.resource_name):
+				continue
+			if not filtered.has(mat):
+				var local := mat.duplicate() as BaseMaterial3D
+				local.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				filtered[mat] = local
+			mesh.surface_set_material(i, filtered[mat])
+		if mark in [NAVE, 24, 29]:
+			_separate_joints(mesh, mark == NAVE)
+		_original[mark] = mesh
+		_nodes[mark].mesh = mesh
 		_states[mark] = 0
 		if mark != NAVE:
 			_clean[mark] = _washed_mesh(mark, 1)
+
+
+static func _separate_joints(mesh: ArrayMesh, nave: bool) -> void:
+	# The passage ceiling and side walls end flush with the parlor wall.
+	# Bury their caps 4 mm inside its 20 cm slab. At the nave entrances
+	# the stone lintel overlaps the limestone by 25 mm at each shoulder.
+	# Give that block a 4 mm reveal on both faces. Leave the trim intact.
+	var key := "stone2" if nave else "plaster"
+	var i := mesh.surface_find_by_name(key)
+	var arrays := mesh.surface_get_arrays(i)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	for j in points.size():
+		var p := points[j]
+		if nave:
+			if absf(absf(p.z + 17.5) - 1.575) < .001 and p.y > 3.7:
+				p.x = signf(p.x) * (7.951 if absf(p.x) < 8.155 else 8.359)
+		elif absf(absf(p.x) - HALL.y) < .001:
+			p.x = signf(p.x) * (HALL.y - .004)
+		points[j] = p
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var material := mesh.surface_get_material(i)
+	mesh.shadow_mesh = null
+	mesh.surface_remove(i)
+	_add(mesh, arrays, arrays[Mesh.ARRAY_INDEX], material, key)
 
 
 func refresh(washed: Array[bool]) -> void:
