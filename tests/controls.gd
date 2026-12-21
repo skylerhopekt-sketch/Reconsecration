@@ -32,12 +32,15 @@ func key(code: Key) -> void:
 	await process_frame
 
 
-func click(action: String, index: int = -1) -> void:
-	var box := Rect2()
+func action_box(action: String, index: int = -1) -> Rect2:
 	for entry in game.hud.hits:
 		if entry.action == action and (index < 0 or entry.index == index):
-			box = entry.box
-			break
+			return entry.box
+	return Rect2()
+
+
+func click(action: String, index: int = -1) -> void:
+	var box := action_box(action, index)
 	if not box.has_area():
 		check(false, "Missing " + action)
 		return
@@ -171,6 +174,54 @@ func lift_menu() -> void:
 	await capture("Reconsecration-Roof.png")
 
 
+func shop_progression() -> void:
+	# Start a separate progression in the disposable profile after the tour.
+	game.restart()
+	var book = game.book
+	book.gold = 680
+	await face_warden()
+	await key(KEY_E)
+	await physics_frame
+	await process_frame
+	await click("buy", 1)
+	check(action_box("buy_roll").has_area() and not action_box("buy", 0).has_area(),
+			"Bag I offers rolls and keeps the broom locked")
+	await click("buy", 1)
+	check(book.levels[1] == 2 and action_box("buy", 0).has_area() and action_box("buy_roll").has_area(),
+			"Bag II offers the broom and rolls")
+	check(not action_box("buy", 2).has_area() and not action_box("buy", 3).has_area()
+			and not action_box("buy_robot").has_area() and not action_box("buy_bell").has_area(),
+			"Sorting, range, robots and the bell still require progress")
+	await capture("Reconsecration-Shop-Mid.png")
+	await click("buy", 0)
+	check(action_box("buy", 2).has_area() and not action_box("buy", 3).has_area(),
+			"Broom I unlocks sorting")
+	await click("buy", 0)
+	check(book.levels[0] == 2 and action_box("buy", 3).has_area(), "Broom II unlocks Warden range")
+	await key(KEY_ESCAPE)
+
+	# Stage the halfway point for this menu preview. The economy and smoke
+	# suites exercise the full route one pickup at a time.
+	var remaining := ceili(book.total_work() * .5)
+	for pile in range(book.left.size() - 1, -1, -1):
+		var count := mini(remaining, book.left[pile])
+		book.left[pile] -= count
+		remaining -= count
+		if remaining == 0:
+			break
+	book._refresh()
+	book.gold = 1640
+	check(book.unlock_bench(), "Pay for the workbench before previewing the full shop")
+	await key(KEY_E)
+	await physics_frame
+	await process_frame
+	for i in 4:
+		check(action_box("buy", i).has_area(), "Available upgrade branch %d" % i)
+	for action in ["buy_robot", "buy_bell", "buy_hold", "buy_roll", "buy_kit", "buy_lantern", "orders"]:
+		check(action_box(action).has_area(), "Available shop action " + action)
+	await capture("Reconsecration-Shop-Full.png")
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
@@ -204,6 +255,9 @@ func run() -> void:
 	game.book.gold = 280
 	await process_frame
 	await process_frame
+	check(action_box("buy", 1).has_area() and not action_box("buy", 0).has_area()
+			and not action_box("buy_roll").has_area(), "The first bag is available at the start")
+	check(not action_box("orders").has_area(), "Orders stay hidden until the workbench is paid for")
 	await capture("Reconsecration-Shop.png")
 	await click("buy_kit")
 	check(game.book.restore.kit and game.book.gold == 220, "Paid wash kit through shop")
@@ -222,6 +276,7 @@ func run() -> void:
 	await key(KEY_E)
 	await physics_frame
 	await process_frame
+	check(action_box("orders").has_area(), "The unlocked workbench enables material orders")
 	await click("orders")
 	await click("order_more",0)
 	await click("order_more",3)
@@ -297,9 +352,10 @@ func run() -> void:
 	await look_from(Vector3(4.2,.03,23.4),Vector3(5.65,1.8,18.9))
 	await capture("Reconsecration-Lemon-Tree.png")
 	await lift_menu()
+	await shop_progression()
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not errors:
-		print("PASS | Esc tabs, keyboard and click navigation, main slot, lantern, 72 model portraits and lift menu")
+		print("PASS | Esc tabs, keyboard and click navigation, main slot, lantern, 72 model portraits, lift and shop progression")
 	quit(1 if errors else 0)

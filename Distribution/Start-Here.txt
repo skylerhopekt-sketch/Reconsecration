@@ -14,6 +14,7 @@ Press E to shop while keeping your cargo. Both work with any tool equipped.
 A candle sells for 5 gold, enough for the first five-slot bag.
 Bag II costs 14 more and unlocks the 20-gold broom. Middle click toggles
 the belt lantern once you have bought it. Press X to find the Warden.
+New items appear in his shop as you unlock them.
 
 A roll costs 12 gold for 12 bags after Bag I. Collect the tied sack by
 hand or broom. Its contents take one slot and retain their full value.
@@ -55,11 +56,12 @@ Select Take key even with a full hand. Press E or Esc to close the drawer.
 Press E at a matching door. The next key is somewhere beyond it.
 
 Press N for field notes. Esc opens the journal through Finds. The
-Documents tab is reserved for future pages. After clearing a special
-find, press E to recover it. Sell any of the 25 finds from the journal.
+Documents tab is reserved for future pages. Aim at a special find and
+press E to take it immediately, even with a full bag and trash all around
+it. Keep or sell any of the 25 finds from the journal.
 All 2,288 pieces, 24 washable marks and 12 repairs count toward 100%.
 The restored temple stays open for exploration.
 
 The game saves automatically in
 %APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v6.json
-This build shares its save with v0.9.0-playtest.1.
+The v0.9.0 playtests share this save.

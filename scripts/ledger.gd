@@ -675,9 +675,6 @@ func deposit(bin: int, id: Vector2i) -> bool:
 		return false
 	if bin >= ROBOT_BIN and sack_heads.has(id):
 		return false
-	# An exposed find must stay visible and eligible for its single claim.
-	if exposed(find_at(id.x)):
-		return false
 	cargo.erase(id)
 	_store(bin, id)
 	masks[id.x] &= ~(1 << id.y)
@@ -813,7 +810,7 @@ func sell(limit: int = -1) -> int:
 	return gain
 
 
-# Clearing a pile reveals a find. Picking it up records a separate journal entry.
+# A pile identifies the find's location. Clearing it only adds a journal hint.
 func find_at(pile: int) -> int:
 	return int(_find_by_pile.get(pile, -1))
 
@@ -823,7 +820,7 @@ func exposed(index: int) -> bool:
 
 
 func claim_find(index: int) -> bool:
-	if not exposed(index) or _claimed[index]:
+	if index < 0 or index >= finds.size() or _claimed[index]:
 		return false
 	_claimed[index] = true
 	save_game()
@@ -1261,8 +1258,6 @@ func _restore(state: Dictionary) -> bool:
 		return false
 	var find_gold := 0
 	for i in range(finds.size()):
-		if new_claimed[i] and new_left[int(finds[i]["pile"])] != 0:
-			return false
 		if new_sold[i]:
 			if not new_claimed[i]:
 				return false

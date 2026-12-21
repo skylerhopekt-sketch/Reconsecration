@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.2/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.2/Reconsecration-Project.zip)**
+**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.3/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.3/Reconsecration-Project.zip)**
 
 Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The temple stands empty.
 
@@ -44,11 +44,13 @@ Move with **WASD**, hold **Shift** to run, press **Space** to jump and use the m
 
 Hold either broom button for repeated strokes. A tin skitters over marble. A waterlogged book stops short. The broom can push a pile through a doorway even with a full bag.
 
-**E** opens the Warden’s shop and interacts with doors, searchable furniture and special finds. Once the surrounding debris is gone, aim at a special find and press **E** to recover it. Open **Esc → Finds** to inspect, keep or sell it. A gold pin marks a find awaiting recovery.
+**E** opens the Warden’s shop and interacts with doors, searchable furniture and special finds. Aim at any of the 25 special finds and press **E** as soon as you reach it. A find goes straight into the journal, even when your hands are full. The debris around it stays where it lies. Open **Esc → Finds** to inspect, keep or sell it. If you clear a pile and miss a find, a gold pin marks it in the journal.
 
 ## Your first delivery
 
 With your hand selected, look down and left-click one piece. Follow the gold arrow to the armored drone. Aim at his armor within trading range and **left-click** to deposit your cargo for gold. This works with any tool equipped. Each click sells as much as his hold can take. Each of the 39 ordinary item types has a distinct base price. A paper cup earns 1 gold, a candle 5 and a pair of spectacles 27. **Tab** shows your hand, equipment, bag, individual prices and total sale value. Press **E** while aiming at the Warden to shop. You keep everything in your hand and bag. Hover over the model pictures in the menus for a larger view.
+
+At first the shop shows the bag, lantern, wash kit and Warden cargo hold. New items and branches appear as you unlock them. The price stays visible while you save up.
 
 Spend 5 gold on a bag. Its second rank costs 14 gold, doubles capacity to ten and unlocks the first broom for 20 gold. While targeting the Warden, you can also reach the upgrade tree through **Esc → Upgrades**.
 
@@ -86,10 +88,10 @@ You can revisit the grounds for any unclaimed finds. Autosave remembers your dis
 
 [Upgrade tree and playstyles](Guides/Upgrades.md) · [Temple plan](Guides/Temple-Plan.png) · [Finds catalogue](Guides/The-25-Finds.png) · [Find locations with spoilers](Guides/Find-Locations-Spoilers.png)
 
-Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v6.json`. This playtest shares its save with v0.9.0-playtest.1. The separate browser edition keeps its own local progress.
+Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v6.json`. The v0.9.0 playtests share this save. The separate browser edition keeps its own local progress.
 
 ## Editing
 
 Open **project.godot** with Godot 4.8 and allow the first import to finish, then press F5. Open **Blender/Temple.blend**, **Blender/Warden/Warden.blend** or **Blender/Items/Items.blend** in Blender 4.3 for the models. The GLBs in **assets** are ready for the engine. [Build and test notes](Guides/Development.md) cover the original generators, Windows export and the game checks.
 
-The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.2/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.
+The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.3/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.

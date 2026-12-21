@@ -2,7 +2,7 @@
 
 The Warden is the faction’s buyer. His first post is in the nave. The amber visor marks the place to turn in your first load. Start by the left pews for ordinary refuse, or pick up scrap on the right. A candle alone buys the first bag. Prices appear under the reticle and in Inventory.
 
-The connecting lines show which ranks open the next branch. A lock marks a prerequisite. The diamonds record purchased ranks. A plus beside the price means you have enough gold. Aim at the Warden and open **Esc → Upgrades** and click a seal to buy a rank. The Warden offers the lantern and Survey Bell in person.
+The shop opens with the bag, lantern, wash kit and Warden cargo hold. Each new branch appears when you meet its requirements. The connecting lines trace your purchases. The diamonds record purchased ranks. A plus beside the price means you have enough gold. Aim at the Warden and open **Esc → Upgrades** and click a seal to buy a rank. The Warden offers the lantern and Survey Bell in person.
 
 ## First purchases
 
@@ -52,7 +52,7 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 
 **For a stronger return**, take sorting after the straw broom. The first rank raises the price of a bottle from 4 to 5 gold. A 10-slot bag of bottles then pays 50 gold. At full sorting, ten food tins bring 160 gold.
 
-**For a complete collection**, clear the debris surrounding each rare find and press **E** to recover it. Open **Esc → Finds** to see each entry. Selling all 25 brings an extra 2,500 gold. The journal keeps a record of each sale. Investing in sorting early helps fund the tool tree and extra cargo space, even if you keep the entire collection. The upgrade tree remains available after the final delivery.
+**For a complete collection**, aim at each rare find and press **E**. You can recover it immediately, even in a heap of trash. The journal has room for all 25 finds. Open **Esc → Finds** to see each entry. Selling all 25 brings an extra 2,500 gold. The journal keeps a record of each sale. Investing in sorting early helps fund the tool tree and extra cargo space, even if you keep the entire collection. The upgrade tree remains available after the final delivery.
 
 ## Design references
 

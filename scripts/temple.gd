@@ -715,8 +715,11 @@ func open(page: String) -> void:
 		if not targeting_warden():
 			return
 		focus_kind = "warden"
-	if page == "orders" and page != mode:
-		basket.fill(0)
+	if page == "orders":
+		if not book.restore.unlocked:
+			return
+		if page != mode:
+			basket.fill(0)
 	if page == "walk":
 		history.clear()
 	elif page == mode:
@@ -1166,9 +1169,6 @@ func interact() -> void:
 		"warden":
 			open("tools")
 		"find":
-			if not book.exposed(focus_index):
-				notify("Clear the loose pieces around this find to recover it.", 2.2)
-				return
 			if book.claim_find(focus_index):
 				find_models[focus_index].hide()
 				selected = focus_index
@@ -1284,8 +1284,7 @@ func prompt() -> String:
 				return "Locked   ·   " + book.door_name(focus_index)
 			return "Close doors" if doors.is_open(focus_index) else "Open doors"
 		"find":
-			var verb := "Recover" if book.exposed(focus_index) else "Examine"
-			return "%s   ·   %s" % [verb, book.finds[focus_index]["name"]]
+			return "Recover   ·   " + str(book.finds[focus_index]["name"])
 		"warden":
 			if book.price() > 0:
 				return "Warden   ·   Deposit %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
@@ -1446,8 +1445,8 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 		size_pile(i)
 		if book.left[i] == 0:
 			var found := book.find_at(i)
-			if found >= 0:
-				notify("Uncovered   ·   " + str(book.finds[found]["name"]), 3.5)
+			if found >= 0 and not book.discovered(found):
+				notify("Nearby   ·   " + str(book.finds[found]["name"]), 3.5)
 				marker.position = find_points[found] + Vector3.UP * .38
 				marker.visible = true
 				marker_fade = .82

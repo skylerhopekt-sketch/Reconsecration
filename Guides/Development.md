@@ -59,7 +59,11 @@ Doors occupy eight original gallery thresholds. They start closed and locked. Th
 
 Each compartment holds up to eight pieces. scripts/storage.gd places the cabinets and chests before floor scattering. The ledger assigns 179 of the original 1,632 IDs to 32 compartments. A stored piece is excluded from the floor simulation. Tipping a compartment gives each piece a safe floor position and keeps its ID. The Survey Bell checks the current room and follows a stored piece to its handle.
 
-A cleared site exposes a special item. Its journal claim and subsequent sale use separate persistent IDs. This build uses a separate version 6 save. The lantern, flame state, main item and Survey Bell are saved separately.
+A special find can be claimed on sight within reach. Its journal claim and subsequent sale use separate persistent IDs. Clearing the associated pile gives a journal hint if the player missed it. Moving items in and out of storage leaves those receipts intact. This build uses a separate version 6 save. The lantern, flame state, main item and Survey Bell are saved separately.
+
+## Shop visibility
+
+The HUD builds the visible upgrade branches and equipment list from the ledger on each redraw. Prerequisites control which cards, connectors and tooltips appear. Affordability controls purchase buttons. The workbench unlock adds the order button. The HUD test checks exact item lists, purchase targets, progress thresholds and reset.
 
 ## Item portraits
 

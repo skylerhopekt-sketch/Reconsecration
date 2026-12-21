@@ -1,7 +1,9 @@
-# Warden deposits
+# Special finds and the Warden’s shop
 
-Extract **Reconsecration-Windows.zip** and open **Reconsecration.exe**. Press **Enter** to start. This unsigned playtest runs offline on Windows x64. It uses the same save as v0.9.0-playtest.1.
+Extract **Reconsecration-Windows.zip** and open **Reconsecration.exe**. Press **Enter** to start. This unsigned playtest runs offline on Windows x64. The v0.9.0 playtests share a save.
 
+- Aim at any of the **25 special finds** and press **E** to take it straight to the journal. A full hand, a full bag and surrounding debris can all wait.
+- The Warden shows new items as you unlock them. Your starting choices are the bag, lantern, wash kit and cargo hold. The order button appears after you unlock the bench.
 - Aim at the Warden’s armor and **left-click** to deposit cargo for gold. Any equipped tool works. If his hold fills, the surplus stays with you.
 - Press **E** to shop while keeping your cargo. Look down to collect debris at his feet. A held broom stroke can safely pass across his armor.
 - The **west courtyard lift** serves the Choir Gallery, Vestry Archive and Nave Roof. Look at its gate and press **E**. The three levels share a single reconsecration meter.

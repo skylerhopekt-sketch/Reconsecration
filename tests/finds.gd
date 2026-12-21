@@ -18,6 +18,7 @@ func _initialize() -> void:
 	var game: Ledger = Ledger.new(path)
 	check(game.finds.size() == 25 and game.sold.size() == 25, "catalogue size")
 	if failures == 0:
+		check_early_finds(game, path)
 		check_route(game, path)
 		check_find_purchases(game, path)
 		check_receipts(path)
@@ -26,8 +27,30 @@ func _initialize() -> void:
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("All 25 manual claims, sale receipts, ordinary sales and save checks passed.")
+		print("All 25 early and late claims, sale receipts, storage transfers and save checks passed.")
 	quit(0 if failures == 0 else 1)
+
+
+func check_early_finds(game: Ledger, path: String) -> void:
+	var stock := game.left.duplicate()
+	var stored := game.bins.duplicate(true)
+	for i in game.finds.size():
+		check(not game.exposed(i) and not game.discovered(i), "fresh site has no hint or journal entry")
+		check(game.claim_find(i) and not game.claim_find(i), "claim find %d once before clearing debris" % i)
+		check(game.discovered(i) and not game.exposed(i) and game.found_count() == i + 1,
+				"early discovery is independent of its map hint")
+	check(game.gold == 0 and game.finds_value() == 2500 and game.cargo.is_empty() and game.work_done() == 0,
+			"all early discoveries leave cargo, coins and restoration untouched")
+	var resumed := Ledger.new(path)
+	check(resumed.load_game() and resumed.found_count() == 25 and resumed.finds_value() == 2500, "reload all early claims")
+	check(resumed.sell_find(0) == 45 and resumed.sell_finds() == 2455, "early individual and bulk sale")
+	check(game.load_game() and game.gold == 2500 and game.sale_total() == 2500 and game.finds_value() == 0,
+			"all early receipts survive reload")
+	check(game.left == stock and game.bins == stored and game.masks.count(0) == game.masks.size()
+			and game.work_done() == 0 and game.total_left() == game.total_pieces(), "ordinary debris stays intact")
+	for i in game.finds.size():
+		check(game.sold[i] and not game.claim_find(i) and game.sell_find(i) == 0, "no duplicate early sale %d" % i)
+	game.reset()
 
 
 func check_route(game: Ledger, path: String) -> void:
@@ -39,8 +62,7 @@ func check_route(game: Ledger, path: String) -> void:
 	for i in range(game.finds.size()):
 		var item: Dictionary = game.finds[i]
 		check(game.find_at(int(item["pile"])) == i, "unique pile for " + str(item["id"]))
-		check(not game.exposed(i) and not game.discovered(i) and not game.sold[i], "starts hidden")
-		check(not game.claim_find(i), "cannot claim before exposure")
+		check(not game.exposed(i) and not game.discovered(i) and not game.sold[i], "starts unclaimed")
 		check(game.sell_find(i) == 0, "cannot sell before discovery")
 		expected += int(item["gold"])
 		prices[item["gold"]] = true
@@ -52,6 +74,8 @@ func check_route(game: Ledger, path: String) -> void:
 	check(mapped == 25, "exactly one pile per item")
 	check(expected == 2500 and prices.size() == 25, "distinct catalogue prices and total")
 	check(game.find_at(-1) == -1 and game.find_at(game.left.size()) == -1, "pile bounds")
+	check(not game.exposed(-1) and not game.exposed(25) and not game.discovered(-1) and not game.discovered(25),
+			"hint and discovery bounds")
 	check(not game.claim_find(-1) and not game.claim_find(25), "claim bounds")
 	check(game.sell_find(-1) == 0 and game.sell_find(25) == 0, "sale bounds")
 	check(game.sell_finds() == 0 and game.found_count() == 0, "empty journal")
@@ -69,7 +93,7 @@ func check_route(game: Ledger, path: String) -> void:
 				check(game.sell() == amount, "ordinary price")
 				check(game.sale_total() == receipts and game.finds_value() == pending, "ordinary sale leaves finds intact")
 			if index >= 0:
-				check(not game.exposed(index) and not game.claim_find(index), "partial pile remains hidden")
+				check(not game.exposed(index) and not game.discovered(index), "partial clearing gives no map hint or automatic claim")
 			var before: int = game.trash + game.scrap
 			if game.clean(pile) != 1:
 				check(false, "cleanup route stalled")
@@ -77,7 +101,7 @@ func check_route(game: Ledger, path: String) -> void:
 			check(game.trash + game.scrap == before + 1, "only ordinary items consume carrying space")
 		if index < 0:
 			continue
-		check(game.exposed(index) and not game.discovered(index), "empty pile exposes an unclaimed find")
+		check(game.exposed(index) and not game.discovered(index), "empty pile gives a hint for an unclaimed find")
 		check(game.sell_find(index) == 0 and game.found_count() == found, "exposure alone gives no credit")
 		if pile == 0:
 			continue # Leave the painting in the nave until after the final handover.
@@ -134,15 +158,23 @@ func check_find_purchases(game: Ledger, path: String) -> void:
 		var amount := game.value(Vector2i(0, slot))
 		balance += amount
 		check(game.clean(0) == 1 and game.sell() == amount, "single handover")
-	check(game.upgrade(1) and game.clean(0) == 1 and game.trash == 1, "uncover painting")
-	check(not game.deposit(5, Vector2i(0, 5)) and game.exposed(game.find_at(0)), "deposit cannot bury exposed find")
-	check(game.sell_finds() == 0 and game.claim_find(game.find_at(0)), "bulk sale excludes unclaimed painting")
+	var painting := game.find_at(0)
+	var last_piece := Vector2i(0, 5)
+	check(game.upgrade(1) and game.clean(0) == 1 and game.exposed(painting), "clearing the last item enables the hint")
+	check(game.deposit(5, last_piece) and not game.exposed(painting) and game.stored(last_piece) == 5,
+			"last pickup can go back into storage before claiming the painting")
+	check(game.sell_finds() == 0 and game.claim_find(painting) and game.load_game() and game.discovered(painting),
+			"claim painting while debris remains in a drawer")
+	check(game.clean(0,5) == 1 and game.exposed(painting) and not game.claim_find(painting), "clearing again cannot duplicate the find")
 	check(game.sell_finds() == 45 and game.upgrade(1) and game.upgrade(0), "spend proceeds on equipment")
-	check(not game.deposit(5, Vector2i(0, 5)), "deposit cannot invalidate a sale")
+	check(game.deposit(5,last_piece) and not game.exposed(painting) and game.sold[painting], "deposit preserves the sale")
 	balance += 45 - 5 - 14 - 20
-	check(game.gold == balance and game.trash == 1 and game.sale_total() == 45, "spending keeps sale history")
+	check(game.gold == balance and game.trash == 0 and game.sale_total() == 45, "spending keeps sale history")
 	var resumed: Ledger = Ledger.new(path)
-	check(resumed.load_game() and resumed.gold == balance and resumed.capacity() == 10, "purchase reloads")
+	check(resumed.load_game() and resumed.gold == balance and resumed.capacity() == 10
+			and resumed.stored(last_piece) == 5 and resumed.sold[painting] and resumed.sell_find(painting) == 0,
+			"purchase and stored debris reload independently")
+	check(resumed.clean(0,5) == 1 and resumed.exposed(painting) and not resumed.claim_find(painting), "retrieve after sale")
 	var last := game.value(Vector2i(0, 5))
 	check(resumed.sell() == last, "ordinary receipt unaffected")
 	balance += last
@@ -191,7 +223,7 @@ func check_receipts(path: String) -> void:
 			8: bad["claimed_find_ids"] = null
 			9: bad["claimed_find_ids"] = []
 			10: bad["claimed_find_ids"] = [1]
-			11: bad["claimed_find_ids"] = [key, game.finds[game.find_at(4)]["id"]]
+			11: bad["claimed_find_ids"] = [game.finds[game.find_at(4)]["id"]]
 		fixture(path, bad)
 		check(not game.load_game(), "invalid receipt, claim or amount %d" % issue)
 		check(game.sold[index] and game.gold == ordinary + value and game.found_count() == 1, "invalid restore is atomic")

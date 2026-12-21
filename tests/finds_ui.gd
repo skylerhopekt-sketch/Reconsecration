@@ -116,13 +116,57 @@ func face_piece(id: Vector2i) -> bool:
 	return false
 
 
-func run() -> void:
+func load_scene(slot: String) -> void:
+	if is_instance_valid(game):
+		game.queue_free()
+		await process_frame
 	game = Scene.instantiate() as Temple
-	game.save_path = "user://journal-%d.json" % Time.get_ticks_usec()
+	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
 	for frame in range(12):
 		await physics_frame
+
+
+func recover_painting(id: Vector2i) -> void:
+	var book := game.book
+	var held := book.price()
+	var left := book.total_left()
+	var earned := book.gold
+	var value := int(book.finds[0]["gold"])
+	var loaded := book.voyage.load_count
+	await face_find()
+	check(not book.exposed(0) and book.left[0] > 0 and not book.discovered(0),
+			"The painting is targetable while debris remains")
+	await press(KEY_E)
+	check(game.pickup == 0 and book.found_count() == 1 and not game.find_models[0].visible,
+			"E recovers the painting with a full hand")
+	check(book.hand == id and book.price() == held and book.total_left() == left and book.work_done() == 1,
+			"Taking the painting preserves the held piece, its value and all remaining debris")
+	await press(KEY_E)
+	check(book.found_count() == 1 and not book.claim_find(0), "The painting can only be claimed once")
+	stay_out_of_range()
+	game.hud._action("finds")
+	check(game.selected == 0 and game.pickup == -1, "Show latest discovery")
+	game.trade(false)
+	game.trade(false)
+	game.trade(true)
+	check(book.gold == earned + value and book.sold[0] and book.sale_total() == value, "Journal receipt or duplicate sale")
+	check(book.voyage.load_count == loaded + 1, "One journal sale occupies exactly one hold slot")
+	check(book.hand == id and book.price() == held, "Journal preserves the carried item")
+	game.hud._action("finds")
+	check(game.mode == "walk", "Closing the journal returns to play")
+	await load_scene(game.save_path)
+	book = game.book
+	check(book.discovered(0) and book.sold[0] and not book.exposed(0) and not game.find_models[0].visible
+			and book.voyage.load_count == loaded + 1 and book.gold == earned + value and book.sell_find(0) == 0,
+			"The sold painting stays gone on reload while its pile remains")
+	check(book.hand == id and book.price() == held and book.total_left() == left,
+			"Reload preserves the hand and the unfinished cleanup")
+
+
+func run() -> void:
+	await load_scene("user://journal-%d.json" % Time.get_ticks_usec())
 	var book := game.book
 	check(game.hud.game == game, "HUD binding")
 	await press(KEY_ESCAPE)
@@ -143,11 +187,11 @@ func run() -> void:
 	await press(KEY_ESCAPE)
 	check(book.capacity() == 1 and book.found_count() == 0, "Empty hands at spawn")
 	await face_find()
-	await press(KEY_E)
 	check(not book.exposed(0) and not book.discovered(0) and book.total_left() == book.total_pieces(),
-			"Inspecting the painting took something")
+			"Aiming alone leaves the painting and debris in place")
 	var units := book.units(0)
 	var receipts := 0
+	var value := int(book.finds[0]["gold"])
 	for piece in range(units):
 		var id := Vector2i(0, piece)
 		var quote := book.value(id)
@@ -155,43 +199,24 @@ func run() -> void:
 		await left_click()
 		check(book.masks[0] == (1 << (piece+1))-1 and book.hand == id and quote > 0 and book.price() == quote,
 				"Individual piece and price for %s" % book.title(id))
-		if piece == units - 1:
-			break
-		check(not book.discovered(0), "Discovery before the last pickup")
 		if piece == 0:
 			check(face_piece(Vector2i(0, 1)), "Aim at another piece with a full hand")
 			check(game.collect(0) == 0, "Hand capacity exceeded")
 			stay_out_of_range()
 			await left_click()
 			check(book.gold == 0 and book.price() == quote, "Remote sale accepted")
+			await recover_painting(id)
+			book = game.book
+		if piece == units - 1:
+			check(book.exposed(0) and book.discovered(0) and not game.find_models[0].visible
+					and game.pickup == -1 and not game.marker.visible and not game.toast.contains(book.finds[0]["name"]),
+					"Clearing the pile leaves the recovered painting hidden without another hint")
 		check(meet_warden(), "Could not approach the Warden")
 		await left_click()
 		receipts += quote
-		check(book.price() == 0 and book.gold == receipts, "Hand-carried receipt %d" % piece)
-	check(book.exposed(0) and not book.discovered(0) and book.sell_find(0) == 0,
-			"Painting must remain in place until recovered")
-	await face_find()
-	await press(KEY_E)
-	check(game.pickup == 0 and book.found_count() == 1 and not game.find_models[0].visible,
-			"E recovers the painting while the hand is full")
-	stay_out_of_range()
-	game.hud._action("finds")
-	check(game.selected == 0 and game.pickup == -1, "Show latest discovery")
-	var held := book.price()
-	var earned := book.gold
-	var value := int(book.finds[0]["gold"])
-	var loaded := book.voyage.load_count
-	game.trade(false)
-	game.trade(false)
-	game.trade(true)
-	check(book.gold == earned + value and book.sold[0] and book.sale_total() == value, "Journal receipt or duplicate sale")
-	check(book.voyage.load_count == loaded + 1, "One journal sale occupies exactly one hold slot")
-	check(book.price() == held and held == book.value(Vector2i(0, units - 1)), "Journal altered the carried item")
-	game.hud._action("finds")
-	check(meet_warden(), "Final first-pile handover")
-	await left_click()
-	var gross := held + earned + value
-	check(book.gold == gross and book.voyage.load_count == loaded + 2, "Ordinary receipt after the journal sale")
+		check(book.price() == 0 and book.gold == receipts + value and book.voyage.load_count == piece + 2,
+				"Hand-carried receipt %d after the journal sale" % piece)
+	var gross := receipts + value
 	await press(KEY_E)
 	check(game.mode == "tools", "Warden opens shop")
 	game.hud._action("buy", 0)

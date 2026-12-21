@@ -315,8 +315,7 @@ func take(index: int, piece: int) -> bool:
 
 
 func recover_find(index: int) -> bool:
-	# Use world targeting and the same recovery path as E. Check all 25
-	# authored placements against the actual walls, pews and door colliders.
+	# Check every placement against the actual walls, pews and door colliders.
 	var point := game.find_points[index]
 	for angle in range(16):
 		var around := Vector2(point.x, -point.z) + Vector2.RIGHT.rotated(angle*TAU/16)*1.18
@@ -325,9 +324,42 @@ func recover_find(index: int) -> bool:
 		game._focus_interaction()
 		if game.focus_kind == "find" and game.focus_index == index:
 			var cargo := game.book.price()
-			game.interact()
-			return check(game.book.price() == cargo and game.book.discovered(index), "Recover find %d" % index)
+			var work := game.book.work_done()
+			var key := InputEventKey.new()
+			key.keycode = KEY_E
+			for down in [true, false]:
+				key.pressed = down
+				game._input(key)
+			await physics_frame
+			await physics_frame
+			return check(game.book.price() == cargo and game.book.work_done() == work
+					and game.book.discovered(index) and game.pickup == index and not game.find_models[index].visible,
+					"E recovers find %d independently of cleanup" % index)
 	return check(false, "No interaction angle for find %d at %s" % [index, point])
+
+
+func open_doors() -> void:
+	# Doors and storage exercise the key route separately.
+	for bin: int in Temple.Plan.KEYS:
+		check(game.book.claim_key(bin), "Claim key from %s" % bin)
+		check(game.book.set_door(Temple.Plan.key_in(bin), true), "Open matching door")
+	game.doors.reset()
+	await physics_frame
+
+
+func recover_before_cleanup() -> void:
+	await open_doors()
+	for index in game.book.finds.size():
+		check(not game.book.exposed(index) and game.find_models[index].visible,
+				"Find %d is present before touching its pile" % index)
+		if not await recover_find(index):
+			break
+	var saved := Temple.Ledger.new(slot)
+	check(saved.load_game() and saved.found_count() == 25 and saved.finds_value() == 2500
+			and saved.total_left() == saved.total_pieces() and saved.work_done() == 0 and saved.cargo.is_empty(),
+			"All 25 finds persist with every piece of debris still present")
+	# Exercise the opposite order in the full cleanup run.
+	game.restart()
 
 
 func clear_pile(i: int) -> bool:
@@ -358,12 +390,12 @@ func clear_pile(i: int) -> bool:
 			check(game.collect(i) == 0 and book.left[i] == piece, "A second piece fit in the starting hand")
 			reject_remote()
 		if find_no >= 0 and piece > 0:
-			check(not book.discovered(find_no), "Premature discovery at pile %d" % i)
+			check(not book.discovered(find_no), "Cleanup alone claimed the find at pile %d" % i)
 	check(book.left[i] == 0, "Debris still present in pile %d" % i)
 	if find_no >= 0:
 		check(book.exposed(find_no) and not book.discovered(find_no) and game.find_models[find_no].visible,
 				"Find %d should wait for interaction" % find_no)
-		if not recover_find(find_no):
+		if not await recover_find(find_no):
 			return false
 		check(game.pickup == find_no and book.discovered(find_no), "Missing discovery %d" % find_no)
 		check(game.find_models[find_no] != null and not game.find_models[find_no].visible, "Visible find %d" % find_no)
@@ -392,13 +424,8 @@ func run() -> void:
 	check(game.player.is_on_floor(), "No floor at the entrance")
 	aim(game.loose.spot(0, 0))
 	check(game.collect(0) == 0, "Out-of-reach cleanup from the entrance")
-	# Doors and storage exercise the key route separately. Open all eight
-	# here so the cleanup run can cross between areas in arbitrary order.
-	for bin: int in Temple.Plan.KEYS:
-		check(book.claim_key(bin), "Claim key from %s" % bin)
-		check(book.set_door(Temple.Plan.key_in(bin), true), "Open matching door")
-	game.doors.reset()
-	await physics_frame
+	await recover_before_cleanup()
+	await open_doors()
 	target_stack()
 	# Clear one cluster in every room before finishing any area. Start in
 	# the Sanctuary and end in the eastern cemetery with the nave in between.

@@ -785,7 +785,7 @@ func check_bell(path: String) -> void:
 	early["bell"] = true
 	early["gold"] = balance - Ledger.BELL_PRICE
 	check(write_fixture(path, early) and not game.load_game() and not game.bell, "reject premature bell receipt")
-	while game.left[pile] == 0 or game.find_at(pile) >= 0:
+	while game.left[pile] == 0:
 		pile += 1
 	check(game.clean(pile) == 1 and game.progress() >= 0.5, "held item counts")
 	if game.total_work() % 2 == 0:
@@ -824,13 +824,13 @@ func check_bell(path: String) -> void:
 func check_station(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(game.station == 0 and not game.assign_station(15), "station starts in the nave")
-	# A Sanctuary find funds the bag, broom and dispatch unlock.
-	for slot in range(game.left[95]):
-		check(game.clean(95, slot) == 1 and game.sell() == game.value(Vector2i(95, slot)), "hand delivery before dispatch")
-	check(game.claim_find(game.find_at(95)), "claim Sanctuary idol")
+	# An early Sanctuary find funds the bag, broom and dispatch unlock.
+	check(game.claim_find(game.find_at(95)) and not game.exposed(game.find_at(95)), "claim Sanctuary idol before cleanup")
 	check(game.sell_find(game.find_at(95)) == int(game.finds[game.find_at(95)]["gold"]), "station equipment funds")
 	for tool in [1, 1, 0, 0, 3]:
 		check(game.upgrade(tool), "dispatch prerequisite")
+	check(game.work_done() == 0 and game.load_game() and game.sold[game.find_at(95)],
+			"early find funds purchases without clearing debris")
 	check(not game.assign_station(11) and game.station == 0, "Warden I stays at the nave")
 	var early: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	early["station"] = 11

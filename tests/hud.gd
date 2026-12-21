@@ -57,6 +57,7 @@ var selected := 0
 var document_id := ""
 var muted := false
 var sales := ""
+var basket: Array[int] = [0,0,0,0]
 var player := CharacterBody3D.new()
 var eyes := Camera3D.new()
 
@@ -163,6 +164,10 @@ func buy_lantern() -> void:
 	assert(near_warden() and book.buy_lantern())
 
 
+func buy_kit() -> void:
+	assert(near_warden() and book.take_kit())
+
+
 func toggle_lantern() -> void:
 	assert(book.toggle_lantern())
 	mode = "walk"
@@ -249,7 +254,133 @@ func _shop_choices() -> Array[int]:
 	for hit in hud.hits:
 		if hit.action == "buy":
 			options.append(hit.index)
+	options.sort()
 	return options
+
+
+func _check_shop(branches: Array, offers: Array, orders := false) -> void:
+	var stock: Dictionary = hud._shop_stock()
+	assert(stock.branches == branches and stock.offers == offers and stock.orders == orders,
+			"Unexpected Warden stock at %d work points: %s" % [book.work_done(), stock])
+	# The ledger unlocks a card independently of the current gold balance.
+	# Compare the entire set of live buttons to catch leftover or duplicate hits.
+	var expected: Array[String] = []
+	var prices := {
+		"hold":book.voyage.cost(), "roll":book.ROLL_PRICE, "robot":book.robot_cost(),
+		"lantern":-1 if book.lantern else book.LANTERN_PRICE,
+		"kit":-1 if book.restore.kit else book.KIT_PRICE, "bell":-1 if book.bell else book.BELL_PRICE,
+	}
+	if orders:
+		expected.append("orders")
+	for index in branches:
+		if book.can_spend(book.cost(index)):
+			expected.append("buy%d" % index)
+	for item in offers + ["hold"]:
+		if book.can_spend(prices[item]):
+			expected.append("buy_" + item)
+	var actual: Array[String] = []
+	var boxes: Array[Rect2] = []
+	for hit in hud.hits:
+		if hit.action == "back":
+			continue
+		var box: Rect2 = hit.box
+		assert(box.has_area() and Rect2(Vector2.ZERO,hud.size).encloses(box), "Offscreen shop control")
+		for other in boxes:
+			assert(not other.intersects(box), "Overlapping shop controls")
+		boxes.append(box)
+		actual.append("buy%d" % hit.index if hit.action == "buy" else hit.action)
+	expected.sort()
+	actual.sort()
+	assert(actual == expected, "Expected Warden actions %s, found %s" % [expected,actual])
+
+
+func _earn_to(work: int) -> void:
+	for pile in book.left.size():
+		while book.left[pile] > 0 and book.work_done() < work:
+			assert(book.clean(pile) == 1, "Unable to fund Warden purchases")
+			if book.cargo.size() == book.capacity() or book.work_done() == work:
+				assert(book.sell() > 0)
+		if book.work_done() == work:
+			return
+	assert(false, "Could not reach %d work points" % work)
+
+
+func _progressive_shop() -> void:
+	player.position = Vector3(drone.x,0,-drone.y)
+	focus_kind = "warden"
+	var initial := ["lantern","kit"]
+	var with_roll := initial + ["roll"]
+	var with_robot := with_roll + ["robot"]
+	var all_offers := with_robot + ["bell"]
+	var all_branches := [1,0,2,3]
+	await _show_page("tools")
+	_check_shop([1],initial)
+	# Each lemon buys one rank and leaves too little for the new card.
+	assert(book.pick_lemon(0) and book.sell() == 15)
+	await _show_page("tools")
+	await _click("buy",1)
+	assert(book.gold == 10)
+	_check_shop([1],with_roll)
+	assert(book.pick_lemon(1) and book.sell() == 15)
+	await _show_page("tools")
+	await _click("buy",1)
+	assert(book.gold == 11)
+	_check_shop([1,0],with_roll)
+	assert(book.pick_lemon(2) and book.sell() == 15)
+	await _show_page("tools")
+	await _click("buy",0)
+	assert(book.gold == 6)
+	_check_shop([1,0,2],with_roll)
+
+	# Plenty of money cannot bypass bag, broom, progress or bench gates.
+	book.reset()
+	_earn_to(100)
+	await _show_page("tools")
+	_check_shop([1],initial)
+	var balance := book.gold
+	assert(balance >= book.robot_cost())
+	for i in [0,2,3]:
+		hud._action("buy",i)
+	for action in ["buy_roll","buy_robot","buy_bell","orders"]:
+		hud._action(action)
+	assert(book.gold == balance and mode == "tools" and book.levels == [0,0,0,0])
+	await _click("buy",1)
+	_check_shop([1],with_roll)
+	await _click("buy",1)
+	_check_shop([1,0],with_roll)
+	await _click("buy",0)
+	_check_shop([1,0,2],with_roll)
+	await _click("buy",0)
+	_check_shop(all_branches,with_roll)
+	assert(book.unlock_bench())
+	await _show_page("tools")
+	_check_shop(all_branches,with_roll,true)
+	await _click("orders")
+	assert(mode == "orders")
+
+	var quarter := ceili(book.total_work() / 4.0)
+	var half := ceili(book.total_work() / 2.0)
+	_earn_to(quarter - 1)
+	await _show_page("tools")
+	_check_shop(all_branches,with_roll,true)
+	_earn_to(quarter)
+	await _show_page("tools")
+	_check_shop(all_branches,with_robot,true)
+	_earn_to(half - 1)
+	await _show_page("tools")
+	_check_shop(all_branches,with_robot,true)
+	_earn_to(half)
+	await _show_page("tools")
+	_check_shop(all_branches,all_offers,true)
+	for item in ["lantern","kit","robot","robot","bell"]:
+		await _click("buy_" + item)
+		_check_shop(all_branches,all_offers,true)
+	# Redraw at the same location with a fresh ledger to catch stale targets.
+	book.reset()
+	await _show_page("tools")
+	_check_shop([1],initial)
+	player.position = Vector3(0,0,-2)
+	focus_kind = ""
 
 
 func _clickable(action: String, index: int = -1) -> bool:
@@ -683,6 +814,7 @@ func _run() -> void:
 	await _show_page("front")
 	await _search_furniture()
 	await _equipment()
+	await _progressive_shop()
 	await _practice()
 	await _inventory()
 	await _voyage()
