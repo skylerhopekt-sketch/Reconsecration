@@ -99,12 +99,15 @@ func target(id: Vector2i) -> bool:
 
 
 func click(button: MouseButton) -> void:
+	# Aiming at a sack after shopping must update both the floor target
+	# and the Warden reticle before the button goes down.
+	await ticks(2)
 	var event := InputEventMouseButton.new()
 	event.button_index = button
 	for down in [true, false]:
 		event.pressed = down
-		game._input(event)
-	game._use_tool()
+		root.push_input(event, true)
+	await ticks(2)
 
 
 func find_group() -> bool:
@@ -158,7 +161,7 @@ func tie() -> bool:
 	if not find_group():
 		return false
 	var before: int = game.book.bags_left
-	click(MOUSE_BUTTON_LEFT)
+	await click(MOUSE_BUTTON_LEFT)
 	check(game.book.bags_left == before-1, "LMB consumes one liner")
 	check(game.book.cargo.is_empty() and game.book.total_left() == left, "Tying leaves the sack on the floor")
 	return check_sack(true)
@@ -168,7 +171,7 @@ func untie() -> void:
 	await ticks(45)
 	var before: int = game.book.bags_left
 	check(target(head), "Aim at the tied sack")
-	click(MOUSE_BUTTON_RIGHT)
+	await click(MOUSE_BUTTON_RIGHT)
 	check(game.book.sack_heads.is_empty() and game.book.bags_left == before, "RMB releases contents without refund")
 	for id in items:
 		var piece: MeshInstance3D = game.loose.piece(id.x,id.y)
@@ -199,7 +202,7 @@ func haul() -> void:
 	game.equip(Ledger.HAND)
 	check(not game.roll.is_visible_in_tree(), "Hand tool puts away the roll")
 	check(target(head), "Sack still targetable on resume")
-	click(MOUSE_BUTTON_LEFT)
+	await click(MOUSE_BUTTON_LEFT)
 	check_load()
 	await open_drawer()
 	game.deposit(head)
@@ -215,7 +218,7 @@ func haul() -> void:
 	await resume_game()
 	check_load()
 	await visit_warden()
-	game.sell()
+	await click(MOUSE_BUTTON_LEFT)
 	check(game.book.gold == balance+value and game.book.price() == 0, "Warden pays the original total")
 	await resume_game()
 	check(game.book.gold == balance+value and game.book.total_left() == left-items.size(), "Sale survived reload")
@@ -228,9 +231,9 @@ func haul() -> void:
 func run() -> void:
 	await resume_game()
 	await provision()
-	if tie():
+	if await tie():
 		await untie()
-		if tie():
+		if await tie():
 			await haul()
 	game.queue_free()
 	await process_frame
