@@ -16,9 +16,12 @@ func _initialize() -> void:
 	var path: String = "user://ledger-test-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 	run_checks(path)
 	check_open_map(path)
+	check_floor_poses(path)
+	check_bell(path)
 	check_station(path)
-	check_upgrades(path, false)
-	check_upgrades(path, true)
+	for buy_bell in [false, true]:
+		check_upgrades(path, false, buy_bell)
+		check_upgrades(path, true, buy_bell)
 	check_v2(path + ".new", path + ".previous", path + ".old")
 	for stage in [3, 4, 5]:
 		check_migration(path + ".new", path + ".old", int(stage))
@@ -27,7 +30,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("Economy checks passed, including mixed-area pickups, station assignments and free-order saves.")
+		print("Economy checks passed, including cleanup progress, Survey Bell, floor movement, station assignments and free-order saves.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -137,6 +140,7 @@ func run_checks(path: String) -> void:
 				check(false, "all piles accessible in reverse order")
 				return
 	check(resumed.total_left() == 0 and resumed.remaining(1) == 0, "full route")
+	check(resumed.progress() == 1.0 and resumed.progress_text() == "100.00%", "last pickup completes cleanup")
 	check(not resumed.completed and resumed.price() > 0, "last sale still required")
 	resumed.sell()
 	# 1088 trash, 544 scrap, 1594 sorted units, 64 gold spent.
@@ -173,6 +177,84 @@ func check_open_map(path: String) -> void:
 	resumed.reset()
 
 
+func check_floor_poses(path: String) -> void:
+	var game: Ledger = Ledger.new(path)
+	var resumed: Ledger = Ledger.new(path)
+	var scrap := Vector2i(85, 23)
+	var trash := Vector2i(0, 5)
+	game.poses[scrap] = Vector3(-3.25, 10.5, 1.125)
+	game.poses[trash] = Vector3(4.75, -22.5, -2.375)
+	check(game.save_game() and resumed.load_game() and resumed.poses == game.poses, "floor poses round trip")
+	check(resumed.gold == 0 and resumed.price() == 0 and resumed.progress() == 0.0, "pushing earns no credit")
+	check(resumed.masks.count(0) == 96 and resumed.found_count() == 0, "pushing leaves piles uncleared")
+	check(resumed.clean(scrap.x, scrap.y) == 1 and not resumed.poses.has(scrap), "pickup removes its pose")
+	check(resumed.clean(trash.x, trash.y) == 0 and resumed.poses.has(trash), "full hand preserves floor pose")
+	check(game.load_game() and game.poses == resumed.poses and game.hand == scrap, "pickup autosaves floor and hand")
+
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	state["poses"].append_array([
+		null, {}, [0], [85, 23, 1, 2, 3], [-1, 0, 1, 2, 3], [96, 0, 1, 2, 3],
+		[0, 6, 1, 2, 3], [0, 2.5, 1, 2, 3], [0, 0, true, 2, 3], [0, 1, 1, null, 3],
+		[0, 2, 1, 2, "3"], [0, 3, -35, 2, 3], [0, 4, 1, -48, 3], [2, 1, 1, 35, 3],
+		[3, 2, 1, 2, 1e50]
+	])
+	check(write_fixture(path, state) and game.load_game(), "ignore malformed and collected positions")
+	check(game.poses == resumed.poses and game.price() == 3 and game.hand == scrap, "keep valid poses and cargo")
+	state["poses"] = "damaged"
+	check(write_fixture(path, state) and game.load_game() and game.poses.is_empty(), "ignore malformed pose list")
+	state.erase("poses")
+	check(write_fixture(path, state) and game.load_game() and game.sell() == 3, "load v3 before floor movement")
+
+	game.reset()
+	for pile in range(game.left.size()):
+		for slot in range(game.left[pile]):
+			game.poses[Vector2i(pile, slot)] = Vector3(pile * 0.314, slot * -1.875, 0.9375)
+	check(game.save_game() and resumed.load_game() and resumed.poses.size() == 1632, "all pieces can move")
+	resumed.reset()
+	check(resumed.poses.is_empty() and game.load_game() and game.poses.is_empty(), "reset restores original spawns")
+
+
+func check_bell(path: String) -> void:
+	var game: Ledger = Ledger.new(path)
+	check(game.total_pieces() == 1632 and game.progress_text() == "0.00%", "global cleanup starts empty")
+	check(not game.bell and not game.bell_unlocked() and not game.buy_bell(), "bell starts locked")
+	# Keep the base hand and sorting rate so the gold on the receipt is exact.
+	var pile := 0
+	for _i in range(815):
+		if game.left[pile] == 0:
+			pile += 1
+		if game.clean(pile) != 1 or game.sell() <= 0:
+			check(false, "hand route to halfway stalled")
+			return
+	var balance := game.gold
+	check(game.progress_text() == "49.93%" and not game.bell_unlocked(), "one piece short of halfway")
+	check(balance > Ledger.BELL_PRICE and not game.buy_bell() and game.gold == balance, "early purchase refused")
+	var early: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	early["bell"] = true
+	early["gold"] = balance - Ledger.BELL_PRICE
+	check(write_fixture(path, early) and not game.load_game() and not game.bell, "reject premature bell receipt")
+	check(game.clean(pile) == 1 and game.progress() == 0.5 and game.progress_text() == "50.00%", "held item counts")
+	check(game.bell_unlocked() and game.price() > 0, "bell unlocks before handover")
+	game.gold = Ledger.BELL_PRICE - 1
+	check(not game.buy_bell() and not game.bell and game.gold == 239, "insufficient bell funds")
+	game.gold = balance
+	check(game.buy_bell() and game.bell and game.gold == balance - 240, "buy Survey Bell")
+	check(not game.buy_bell() and game.gold == balance - 240 and game.total_earned() == balance, "single receipt")
+	var resumed: Ledger = Ledger.new(path)
+	check(resumed.load_game() and resumed.bell and resumed.hand == game.hand, "bell and held item persist")
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	state["gold"] = balance
+	check(write_fixture(path, state) and not resumed.load_game(), "reject unpaid bell")
+	for invalid in ["true", 1, null]:
+		state["bell"] = invalid
+		check(write_fixture(path, state) and not resumed.load_game() and resumed.bell, "reject malformed bell atomically")
+	state.erase("bell")
+	check(write_fixture(path, state) and resumed.load_game() and not resumed.bell, "v3 without bell receipt")
+	check(resumed.bell_unlocked() and resumed.buy_bell(), "existing campaign can purchase bell")
+	resumed.reset()
+	check(game.load_game() and not game.bell and not game.bell_unlocked(), "reset clears bell")
+
+
 func check_station(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(game.station == 0 and not game.assign_station(15), "station starts in the nave")
@@ -205,9 +287,10 @@ func check_station(path: String) -> void:
 	check(game.load_game() and game.station == 0, "reset restores nave station")
 
 
-func check_upgrades(path: String, with_finds: bool) -> void:
+func check_upgrades(path: String, with_finds: bool, buy_bell: bool) -> void:
 	# Sell at capacity and every area boundary. Buy one available rank per line,
-	# prioritizing sorting. All ranks must be affordable before the last area.
+	# prioritizing sorting. Buying the bell without selling finds requires one
+	# extra handover in the Sanctuary to afford the last rank before the ending.
 	var game: Ledger = Ledger.new(path)
 	var purchases: int = 0
 	var trips: int = 0
@@ -220,17 +303,22 @@ func check_upgrades(path: String, with_finds: bool) -> void:
 				check(false, "upgrade route stalled")
 				return
 			pieces += 1
+			if pieces == 1631:
+				check(game.progress_text() == "99.93%", "last floor piece keeps percentage below 100")
 			check(game.clean(pile, slot) == 0, "duplicate at every equipment rank")
 			if slot == 23:
 				check(game.masks[pile] == 8388608 and game.load_game(), "highest slot preserved")
 			var full: bool = game.trash + game.scrap == game.capacity()
-			if full or (pile % 6 == 5 and game.left[pile] == 0):
+			var extra_trip := buy_bell and not with_finds and pile == 92 and game.left[pile] == 0
+			if full or extra_trip or (pile % 6 == 5 and game.left[pile] == 0):
 				trips += 1
 				game.sell()
 				if with_finds:
 					game.sell_finds()
 				if game.total_left() == 0:
 					continue
+				if buy_bell and not game.bell and game.bell_unlocked() and game.gold >= Ledger.BELL_PRICE:
+					check(game.buy_bell(), "buy bell on first affordable handover")
 				for tool in [2, 1, 0, 3]:
 					var i: int = int(tool)
 					if game.locked(i):
@@ -240,15 +328,18 @@ func check_upgrades(path: String, with_finds: bool) -> void:
 				if purchases == 31 and first_max < 0:
 					first_max = floori(pile / 6.0)
 	check(pieces == 1632 and game.completed, "single piece per target at every rank")
-	check(first_max >= 0 and first_max < 15, "all upgrades affordable before final area on this route")
+	var latest_area := 15 if buy_bell and not with_finds else 14
+	check(first_max >= 0 and first_max <= latest_area, "all upgrades affordable before final handover")
 	check(game.power() == 16 and game.capacity() == 140 and game.bonus() == 7, "maximum tiers")
 	check(game.reach() == 6.5 and game.warden_radius() == 6.5, "maximum ranges")
 	check(game.load_game() and game.levels == [9, 9, 7, 6], "all upgrades restored")
-	check(game.total_earned() == game.gold + 9254, "full upgrade receipts")
+	var spent := 9254 + (Ledger.BELL_PRICE if buy_bell else 0)
+	check(game.bell == buy_bell and game.total_earned() == game.gold + spent, "full upgrade and bell receipts")
 	check(game.sale_total() == (2500 if with_finds else 0), "optional finds")
 	for i in range(4):
 		check(game.cost(i) == -1 and not game.upgrade(i), "maximum tier")
-	print("Route | finds sold %s | %d handovers | all ranks in area %d | %d gold left" % [with_finds, trips, first_max + 1, game.gold])
+	print("Route | finds sold %s | bell %s | %d handovers | all ranks in area %d | %d gold left" % [
+		with_finds, buy_bell, trips, first_max + 1, game.gold])
 
 
 func write_fixture(path: String, state: Dictionary) -> bool:
@@ -293,7 +384,7 @@ func check_migration(path: String, old_path: String, stage: int) -> void:
 		check(false, "migrate stage %d" % stage)
 		return
 	check(game.gold == coins and game.levels == [1, 2, 1, 0], "preserve gold, grant required bag")
-	check(game.station == 0, "v1 station defaults to nave")
+	check(game.station == 0 and not game.bell, "v1 defaults to nave without bell")
 	check(game.trash == int(state["trash"]) and game.scrap == int(state["scrap"]), "preserve sack")
 	check(game.remaining(3) == 84, "Archive starts untouched")
 	for old_room in range(5):
@@ -339,7 +430,7 @@ func check_v2(path: String, previous_path: String, old_path: String) -> void:
 	}
 	check(write_fixture(old_path, {}) and write_fixture(previous_path, previous), "old campaign fixtures")
 	check(game.load_game() and game.gold == 80 and game.total_earned() == 105, "v2 precedes v1")
-	check(game.station == 0, "v2 station defaults to nave")
+	check(game.station == 0 and not game.bell, "v2 defaults to nave without bell")
 	check(game.levels == [1, 2, 1, 0] and game.masks[7] == 1, "retroactive prerequisites and slots")
 	check(game.sale_total() == 45 and game.sell_find(0) == 0, "old treasure receipt")
 	check(game.load_game() and game.trash == 9 and game.scrap == 1, "carried goods remain unpaid")

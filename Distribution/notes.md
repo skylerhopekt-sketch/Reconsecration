@@ -1,13 +1,13 @@
-## Signs of the Vigil
+## The Survey Bell
 
-The new Godot interface uses 56 brass and ivory symbols. The six bars below the area name track individual cleanup sites. The inventory shows how much fits, what you carry and what the Warden will pay.
+A tin caught under your boot can roll through a doorway. Sweep it ahead of you, gather the pile, then carry it to the Warden for gold.
 
-- **U** opens a branching upgrade tree. Follow the lines to see prerequisites and click a seal to buy a rank.
-- **P** opens the plan. Select an area for six site markers and hover to check remaining work.
-- **J** opens the journal. Choose an undiscovered find, then **Show on plan**.
-- **N** opens the illustrated field notes. Click the row of symbols to switch pages.
-- **Esc** opens the menu. **How to play** illustrates the trade loop and controls.
+- **Walk or run** through loose trash and scrap. The pieces slide, turn, strike one another and come to rest. Their positions save between visits.
+- **Hold left click** with the broom to push a pile down a hall, even with a full bag. **B** switches between Push and Gather. **E** still picks up a single piece.
+- **Temple Reconsecration** counts all 1,632 pickups across the building, courtyard and graves. The last pickup brings it to 100%. Hand over the final load to finish the vigil.
+- At **50%**, visit the Warden with **240 gold**. Open **U** and buy the **Survey Bell** with **5** or its shop button. Press **G** to track the nearest loose piece for 12 seconds. The mark follows it if it moves. The bell can ring again after six seconds.
+- **X** points the compass to the Warden. **P** shows the grounds and any active bell mark.
 
-All 16 areas remain open. The Warden waits at his assigned post. Trading is manual. Existing saves carry over.
+Existing Godot saves carry over. All 16 areas are open from the first step.
 
-**Reconsecration-Windows.zip** is the unsigned Windows x64 game. Extract the ZIP and run Reconsecration.exe. **Reconsecration-Project.zip** also includes the Godot project, editable Blender models, guides and original browser archive. Tested with Godot 4.8 on Linux. Native Windows launch remains unverified.
+**Reconsecration-Windows.zip** contains the unsigned Windows x64 game. Extract it and run Reconsecration.exe. **Reconsecration-Project.zip** adds the Godot project, editable Blender models, guides and earlier browser edition. Tested in Godot 4.8 on Linux. Native Windows launch remains unverified.

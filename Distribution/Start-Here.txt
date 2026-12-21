@@ -3,25 +3,30 @@ RECONSECRATION    /    The First Vigil    /    @VERSION@
 Extract this folder and run Reconsecration.exe. Press Enter to begin.
 Use the mouse to look, WASD to move and Shift to run. F switches the lamp.
 
-The six bars under the area name track its six cleanup sites.
-A tied sack means trash, a hex nut means scrap and a coin shows load value.
-
-Look down at the loose pieces between the pews. Press E to take one.
-Walk back to the armored drone. Press Q nearby to sell the load for gold.
+Your boots can kick a tin across the aisle. Look down and press E to take
+one piece. Walk back to the armored drone. Press Q nearby to sell the load.
 A bottle brings 1 gold. A tin or a length of pipe brings 3.
 
-Press U to open the upgrade table. Buy a five-slot bag for 5 gold, then a
-ten-slot bag for 14. The first broom costs 20 gold. Hold the left mouse
-button to sweep. Right click stows the broom. E always picks up one.
+U opens the upgrade table. Buy a five-slot bag for 5 gold, then a ten-slot
+bag for 14. The first broom costs 20 gold. Hold the left mouse button to
+push loose debris along the floor, even with a full bag. Press B to switch
+between Push and Gather. Gather fills the bag. Right click stows the broom.
 
-Every area is open from the first pickup. P shows all 16 areas and progress.
-X switches your compass between salvage and the Warden.
-The Warden stays at his post. After buying Warden II, press R in a different
-area to assign him to its post. He will wait there. Press Q nearby to sell.
+Temple Reconsecration spans all 1,632 pieces, including the courtyard and
+graves. Picking up a piece moves the percentage forward. At 100%, return
+to the Warden and hand over the last load to end the vigil.
+
+At 50% the Warden offers a Survey Bell for 240 gold. Approach him, press U,
+then 5. Press G to sound the bell. For 12 seconds the compass and a gold
+ring trace the nearest loose piece. Ring again after six seconds.
+
+P opens the plan. X points the compass back to the Warden. The Warden waits
+at his post. After buying Warden II, press R in a different area to assign
+him to its post. Press Q in person to trade.
 
 J opens the finds journal. Select a room symbol and choose Show on plan.
 Press N to read the Warden’s orders. Click the symbols to change notes.
 Esc pauses or closes a page. M toggles sound and H hides the display.
 
-Your progress saves automatically after each transaction and pickup in
+Your progress and the positions of displaced pieces save automatically in
 %APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v3.json

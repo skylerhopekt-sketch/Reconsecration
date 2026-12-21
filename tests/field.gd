@@ -59,7 +59,7 @@ func run() -> void:
 	game.eyes.rotation.x = -.82
 	await physics_frame
 	check(game.area == 12 and game.target == 72, "Fresh campaign targets distant cemetery salvage")
-	check(not game.guide_warden and game.guide_distance < 3, "Compass prioritizes nearby salvage")
+	check(not game.guide_warden and game.guide_distance == 0, "Fresh vigil starts without a salvage guide")
 	key(KEY_R)
 	await physics_frame
 	key(KEY_R, false)
@@ -71,7 +71,7 @@ func run() -> void:
 	key(KEY_X)
 	await physics_frame
 	key(KEY_X, false)
-	check(not game.guide_warden and game.guide_distance < 3, "Compass returns to nearby salvage")
+	check(not game.guide_warden and game.guide_distance == 0, "X switches off the Warden guide")
 	key(KEY_E)
 	for t in range(4):
 		await physics_frame
@@ -107,7 +107,10 @@ func run() -> void:
 	check(book.trash == 1 and book.capacity() == 5, "Holding E takes exactly one piece")
 	game.buy(1)
 	game.buy(0)
-	check(game.broom_equipped, "Equip on purchase")
+	check(game.broom_equipped and game.push_mode, "New broom starts in push mode")
+	key(KEY_B)
+	key(KEY_B, false)
+	check(not game.push_mode, "B selects gather mode")
 	mouse(MOUSE_BUTTON_LEFT, true)
 	mouse(MOUSE_BUTTON_LEFT, false)
 	await physics_frame
@@ -119,6 +122,9 @@ func run() -> void:
 	await physics_frame
 	check(book.trash == 4, "Birch broom takes two")
 	check(book.remaining(0) == 36 and book.remaining(12) == 127, "Brooms work outside before cleaning the nave")
+	key(KEY_B)
+	key(KEY_B, false)
+	check(game.push_mode, "B returns to push mode")
 	var saved_mask = book.masks.duplicate()
 	mouse(MOUSE_BUTTON_RIGHT, true)
 	check(not game.broom_equipped and book.masks == saved_mask, "Stowing preserves the floor")
@@ -133,7 +139,7 @@ func run() -> void:
 	key(KEY_X)
 	await physics_frame
 	key(KEY_X, false)
-	check(not game.guide_warden, "Partial bag can return to the salvage compass")
+	check(not game.guide_warden and game.guide_distance == 0, "Partial bag allows switching off the guide")
 	game.player.position = Vector3(0, .02, -23)
 	await physics_frame
 	await dispatch(15)
@@ -190,7 +196,7 @@ func run() -> void:
 	game.restart()
 	check(game.loose.piece(73, 0).visible and not game.broom_equipped and book.capacity() == 1, "Fresh vigil")
 	check(game.warden.global_transform.is_equal_approx(station) and book.station == 0, "Nave station after restart")
-	check(not game.guide_warden, "Salvage compass after restart")
+	check(not game.guide_warden and game.guide_distance == 0, "Guide off after restart")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))

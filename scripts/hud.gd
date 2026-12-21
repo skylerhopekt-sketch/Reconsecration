@@ -52,9 +52,10 @@ const MARKS := [
 	"armory","magnet","reach","station","speed","lock","check","plus",
 	"compass","map","journal","notes","lamp","find","eye","arrow",
 	"walk","mouse","left_mouse","right_mouse","pause","mute","sound","help",
-	"gate","quit","restart","save","warning","back","trade","cross",
+	"gate","quit","restart","save","warning","back","trade","push",
 	"nave","hall","council","archive","vestry","laundry","music","bell",
-	"font","court","graves","altar","drawing","minus","fit","close"
+	"font","court","graves","altar","drawing","minus","fit","close",
+	"survey","landmark"
 ]
 const AREAS := [
 	"nave", "hall", "council", "archive", "vestry", "laundry", "hall", "drawing",
@@ -75,7 +76,7 @@ func _icon(id: String, center: Vector2, diameter: float, tint: Color = GOLD) -> 
 	assert(index >= 0, "Missing symbol " + id)
 	if index < 0:
 		return
-	var cell := SYMBOLS.get_size() / Vector2(8,7)
+	var cell := SYMBOLS.get_size() / Vector2(8,8)
 	var source := Rect2(Vector2(index % 8, floori(index / 8.0)) * cell,cell)
 	var dest := Rect2((center - Vector2.ONE * diameter * .5).round(),Vector2.ONE * diameter)
 	if page == "walk":
@@ -114,16 +115,9 @@ func _shortcut(at: Vector2, symbol: String, key: String, ink: Color = GOLD) -> v
 	_key(at+Vector2(31,0),key,42 if key.length()>1 else 24)
 
 
-func _progress_rays(at: Vector2, room: int) -> void:
-	# The six little panes correspond to the six actual sites on the plan.
-	var units := float(book.rooms[room].units)
-	for site in 6:
-		var origin := at + Vector2(site*33,0)
-		var amount := 1.0 - float(book.left[room*6+site])/units
-		draw_rect(Rect2(origin,Vector2(29,5)),Color("494641"))
-		if amount > 0.0:
-			draw_rect(Rect2(origin,Vector2(29*amount,5)),VERDIGRIS if amount >= 1.0 else GOLD)
-		draw_rect(Rect2(origin,Vector2(29,5)),RULE,false)
+func _reconsecration(at: Vector2) -> void:
+	_label("Temple Reconsecration",at.x,at.y,182,16,PAPER)
+	_label(book.progress_text(),at.x+188,at.y,78,17,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _inventory(at: Vector2, count: int, full: bool, handover: bool) -> void:
@@ -156,7 +150,29 @@ func _inventory(at: Vector2, count: int, full: bool, handover: bool) -> void:
 		_label("Trash  %d g     ·     Scrap  %d g" % [1+book.bonus(),3+book.bonus()],at.x,at.y+111,270,14,PAPER)
 
 
+func _bell_hint(at: Vector2) -> void:
+	if book.total_left() == 0:
+		return
+	if book.bell:
+		var hint := "Survey Bell"
+		var ink := GOLD
+		if game.ping_time > 0:
+			hint = "Tracking   ·   %d s" % ceili(game.ping_time)
+			ink = BRIGHT
+		elif game.ping_wait > 0:
+			hint = "Ready in %d s" % ceili(game.ping_wait)
+			ink = MUTED
+		_icon("survey",at+Vector2(-15,0),29,ink)
+		_key(at+Vector2(-194,0),"G",26,ink)
+		_label(hint,at.x-170,at.y+5,126,15,ink,HORIZONTAL_ALIGNMENT_RIGHT)
+	elif book.bell_unlocked() and book.total_left() > 0 and game.near_warden():
+		_icon("survey",at+Vector2(-15,0),29,GOLD)
+		_key(at+Vector2(-194,0),"5")
+		_label("Survey Bell   ·   %d g" % book.BELL_PRICE,at.x-172,at.y+5,133,14,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+
+
 func _equipment(at: Vector2) -> void:
+	_bell_hint(at+Vector2(0,-35))
 	var upgrades := 0
 	for i in book.tools.size():
 		if not book.locked(i) and book.cost(i) >= 0 and book.cost(i) <= book.gold and not book.completed:
@@ -178,7 +194,10 @@ func _equipment(at: Vector2) -> void:
 		_icon("gold",at+Vector2(-108,32),20,GOLD)
 		_label(str(book.cost(i)),at.x-93,at.y+37,38,15,BRIGHT)
 	else:
-		_icon("broom" if game.broom_equipped else "hand",at+Vector2(-193,33),25,GOLD)
+		var tool := "hand"
+		if game.broom_equipped:
+			tool = "push" if game.push_mode else "broom"
+		_icon(tool,at+Vector2(-193,33),25,GOLD)
 		_label("%.1f m" % (book.reach() if game.broom_equipped else 2.5),at.x-173,at.y+38,64,15,PAPER)
 		_icon("magnet" if book.levels[0] >= 4 else "reach",at+Vector2(-108,33),21,GOLD)
 		_label("×%d" % (book.power() if game.broom_equipped else 1),at.x-92,at.y+38,42,15,PAPER)
@@ -197,12 +216,22 @@ func _field_keys(at: Vector2) -> void:
 		_icon("speed",at+Vector2(-23,0),24,PAPER)
 		_key(at+Vector2(23,0),"Shift",51)
 		_shortcut(at+Vector2(107,0),"lamp","F")
+	elif game.broom_equipped:
+		var pushing: bool = game.push_mode
+		_shortcut(at+Vector2(-215,0),"hand","E")
+		_icon("left_mouse",at+Vector2(-121,0),24,BRIGHT)
+		_icon("push" if pushing else "bag",at+Vector2(-91,0),25,BRIGHT)
+		_label("Push" if pushing else "Gather",at.x-71,at.y+5,65,15,BRIGHT)
+		_key(at+Vector2(19,0),"B")
+		_label("Gather" if pushing else "Push",at.x+40,at.y+5,64,14,IVORY)
+		_icon("right_mouse",at+Vector2(141,0),24,PAPER)
+		_label("Stow",at.x+160,at.y+5,58,14,IVORY)
 	else:
 		_shortcut(at+Vector2(-143,0),"hand","E")
 		_icon("right_mouse",at+Vector2(-25,0),24,PAPER)
-		_label("Stow" if game.broom_equipped else "Equip",at.x-5,at.y+5,69,14,IVORY)
+		_label("Equip",at.x-5,at.y+5,69,14,IVORY)
 		_icon("left_mouse",at+Vector2(90,0),24,PAPER)
-		_label("Sweep" if game.broom_equipped else "Take",at.x+108,at.y+5,59,14,IVORY)
+		_label("Take",at.x+108,at.y+5,59,14,IVORY)
 
 
 func _ready() -> void:
@@ -324,6 +353,21 @@ func _beacon() -> void:
 	_center("W A R D E N",at.x,at.y-21,136,13,BRIGHT)
 
 
+func _bell_marker() -> void:
+	var camera: Camera3D = game.eyes
+	var point: Vector3 = game.ping_point() + Vector3.UP*.32
+	if camera.is_position_behind(point):
+		return
+	var at := camera.unproject_position(point)
+	if not Rect2(Vector2.ZERO,size).has_point(at):
+		return
+	at = at.clamp(Vector2(27,28),size-Vector2(27,82))
+	if absf(at.x-size.x*.5) < 45 and absf(at.y-size.y*.5) < 50:
+		at.y = size.y*.5-51
+	_badge("survey",at,17,BRIGHT)
+	_diamond(at+Vector2(0,24),4,BRIGHT)
+
+
 func _station_label() -> String:
 	var caption := "Warden   →   %s" if game.warden.moving else "Warden   ·   %s"
 	return caption % book.rooms[book.station].name
@@ -341,10 +385,10 @@ func _compass(to_warden: bool) -> void:
 	var point := Vector2(size.x*.5, size.y-108)
 	var axis := Vector2.UP.rotated(game.guide_angle)
 	draw_circle(point,19,Color("090c10c9"))
-	draw_circle(point,19,GOLD if to_warden else RULE,false,1.0,true)
+	draw_circle(point,19,GOLD,false,1.0,true)
 	draw_colored_polygon(PackedVector2Array([point+axis*13,point-axis.rotated(.68)*11,
 			point-axis*3,point-axis.rotated(-.68)*11]),BRIGHT)
-	_icon("warden" if to_warden else "trash",point-Vector2(47,0),29,BRIGHT if to_warden else PAPER)
+	_icon("warden" if to_warden else "survey",point-Vector2(47,0),29,BRIGHT)
 	_label("%.1f m" % game.guide_distance,point.x+28,point.y+5,122,15,PAPER)
 
 
@@ -387,18 +431,15 @@ func _walk() -> void:
 	var bottom := size.y
 	var right := size.x - 46
 	var room: Dictionary = book.rooms[game.area]
-	var total := int(room.units) * 6
-	var left: int = book.remaining(game.area)
 	var load_count: int = book.trash + book.scrap
 	var full: bool = load_count >= book.capacity()
 	var handover: bool = load_count > 0 and game.near_warden()
 	var to_warden: bool = game.guide_warden
 	draw_texture_rect(shade, Rect2(0, 0, size.x, 296), false)
 	draw_texture_rect(base_shade, Rect2(0, bottom-220, size.x, 220), false)
-	_badge(AREAS[game.area],Vector2(66,59),30,VERDIGRIS if not left else GOLD)
+	_badge(AREAS[game.area],Vector2(66,59),30,GOLD)
 	_label(room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_progress_rays(Vector2(114,71),game.area)
-	_label("%d / %d" % [total-left,total] if left else "Clear",323,80,102,15,PAPER)
+	_reconsecration(Vector2(112,82))
 	if game.note_time > 0.0:
 		var alpha := minf(1.0, game.note_time * 2.0)
 		_copy(room.note,40,124,353,17,false,Color(PAPER,alpha))
@@ -411,8 +452,13 @@ func _walk() -> void:
 		_discovery(right, game.pickup)
 	if beacon_visible and (load_count > 0 or to_warden) and not handover:
 		_beacon()
+	if game.ping_time > 0:
+		_bell_marker()
 	var center := size * .5
-	if handover:
+	if game.target >= 0 and game.broom_equipped and game.push_mode:
+		draw_circle(center, 14, Color("040509a0"))
+		_icon("push",center,21,BRIGHT)
+	elif handover:
 		_shield(center, .85)
 	elif game.target >= 0 and not full:
 		draw_circle(center, 9, Color("040509a0"))
@@ -424,7 +470,8 @@ func _walk() -> void:
 	if not game.toast.is_empty():
 		_center(game.toast, mid, bottom - 157, 670, 20, BRIGHT, serif)
 	_inventory(Vector2(42,bottom-141),load_count,full,handover)
-	if game.guide_distance > .05 and not handover and (to_warden or game.target < 0):
+	var guiding: bool = not handover if to_warden else game.ping_time > 0
+	if guiding and game.guide_distance > .05:
 		_compass(to_warden)
 	_center(game.prompt(),mid,bottom-60,656,22,BRIGHT if game.target >= 0 or handover or full else IVORY,serif)
 	_field_keys(Vector2(mid,bottom-29))
@@ -529,7 +576,7 @@ func _front() -> void:
 			_icon("arrow",pt-Vector2(51.5,0),21,GOLD)
 		_badge(["hand","warden","gold","broom"][i],pt,25)
 		_center(["Gather","Deliver","Earn","Upgrade"][i],pt.x,cy+84,101,15,PAPER)
-	_button(Rect2(cx-174,cy+107,348,51), "Continue the vigil" if book.total_left() < 1632 else "Enter the temple", "walk", -1, true, true)
+	_button(Rect2(cx-174,cy+107,348,51), "Continue the vigil" if book.progress() > 0 else "Enter the temple", "walk", -1, true, true)
 	_button(Rect2(cx-174,cy+170,165,40), "How to play", "help")
 	_button(Rect2(cx+9,cy+170,165,40), "Quit", "quit")
 	_icon("gate",Vector2(cx-88,cy+236),21,PAPER)
@@ -597,7 +644,7 @@ func _help_keys(p: Vector2, title: String, rows: Array) -> void:
 	_rule(p.x,p.y+13,310)
 	for i in rows.size():
 		var row: Array = rows[i]
-		var c := p + Vector2(0,39 + 40*i)
+		var c := p + Vector2(0,39 + (35 if rows.size() > 6 else 40)*i)
 		_icon(row[0], c+Vector2(14,0), 25, GOLD)
 		var key_text: String = row[1]
 		var key_width := clampf(16 + 8*key_text.length(),28,86)
@@ -607,28 +654,31 @@ func _help_keys(p: Vector2, title: String, rows: Array) -> void:
 
 func _help() -> void:
 	var p := _window("How to play", 1080, 745)
-	_center("Clear all sixteen areas in any order. Deliver your last load to finish the vigil.", p.x+540, p.y+119, 974, 17, PAPER)
+	_center("Every piece you pick up helps reconsecrate the temple. Deliver your last load to finish the vigil.", p.x+540, p.y+119, 974, 17, PAPER)
 	_help_cycle(p + Vector2(0,172))
 	for x in [369,711]:
 		draw_line(p+Vector2(x,288),p+Vector2(x,551),RULE)
 	_help_keys(p+Vector2(43,299), "Movement & cleanup", [
-		["walk", "WASD", "Walk"],
+		["walk", "WASD", "Walk · nudge debris"],
 		["speed", "Shift", "Run"],
 		["mouse", "Mouse", "Look around"],
 		["hand", "E / Space", "Take one piece"],
 		["left_mouse", "Left click", "Take or hold to sweep"],
+		["push", "B", "Switch Push / Gather"],
 		["right_mouse", "Right click", "Equip or stow broom"]
 	])
 	_help_keys(p+Vector2(385,299), "Trade & equipment", [
 		["warden", "E / Q", "Hand over your load"],
 		["station", "R", "Assign post · Warden II"],
-		["compass", "X", "Track salvage or Warden"],
+		["compass", "X", "Track the Warden"],
 		["armory", "U / Tab", "Open upgrades"],
 		["gold", "1–4", "Buy a rank"],
+		["survey", "5", "Buy Survey Bell at 50%"],
 		["journal", "J", "Inspect or sell finds"]
 	])
 	_help_keys(p+Vector2(727,299), "Exploration & display", [
 		["map", "P", "Inspect the plan"],
+		["survey", "G", "Track nearest piece"],
 		["notes", "N", "Read field notes"],
 		["lamp", "F", "Toggle the lamp"],
 		["eye", "H", "Hide or show controls"],
@@ -636,12 +686,12 @@ func _help() -> void:
 		["pause", "Esc", "Pause or go back"]
 	])
 	_rule(p.x+43,p.y+571,994)
-	_icon("station",p+Vector2(63,612),36,GOLD)
-	_label("The Warden stays in the nave until you assign a post.",p.x+97,p.y+607,425,16,IVORY, HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_label("Trade in clear sight after arrival. See his shield on the plan.",p.x+97,p.y+629,425,14,PAPER)
-	_icon("magnet",p+Vector2(570,612),36,GOLD)
-	_label("Broom IV draws metal in a wider arc.",p.x+604,p.y+607,433,16,IVORY, HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_label("Rare finds go straight to your journal and leave bag slots free.",p.x+604,p.y+629,433,14,PAPER)
+	_icon("survey",p+Vector2(63,612),36,GOLD)
+	_label("At 50%, buy the brass Survey Bell from the Warden.",p.x+97,p.y+607,425,16,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("%d gold   ·   Tracks one piece for up to 12 s   ·   6 s cooldown" % book.BELL_PRICE,p.x+97,p.y+629,425,14,PAPER)
+	_icon("push",p+Vector2(570,612),36,GOLD)
+	_label("Push slides debris along the floor, even with a full bag.",p.x+604,p.y+607,433,16,IVORY, HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("Gather fills your bag. Rare finds go straight to your journal.",p.x+604,p.y+629,433,14,PAPER)
 	_button(Rect2(p.x+400,p.y+663,280,47), "Return to the temple", "walk", -1, true, true)
 
 
@@ -665,10 +715,10 @@ func _tool_detail(index: int, level: int) -> String:
 	match index:
 		0:
 			if level == 0:
-				return "Hold left click to sweep. Right click to stow."
+				return "Hold left click to push. Press B to gather into your bag."
 			if level == 1:
-				return "Broom II opens the Warden branch."
-			return "Pieces per sweep   ×   reach in metres"
+				return "Broom II opens the Warden branch.     ·     B   Switch Push / Gather"
+			return "Pieces per sweep   ×   reach in metres     ·     B   Switch Push / Gather"
 		1:
 			if level < 2:
 				return "Bag II holds ten pieces and opens the broom branch."
@@ -793,6 +843,41 @@ func _tree_award(pos: Vector2, symbol: String, title: String, text: String, acti
 	_label(text,pos.x+45,pos.y+20,232,14,PAPER if active else MUTED)
 
 
+func _bell_offer(at: Vector2, clear: bool) -> void:
+	var box := Rect2(at,Vector2(734,89))
+	var available: bool = not clear and not book.bell and book.bell_unlocked() and game.near_warden() and book.gold >= book.BELL_PRICE
+	var hover := available and _hit(box,"buy_bell")
+	var ink := BRIGHT if available else GOLD
+	draw_rect(box,Color("362c1d") if hover else Color("1e2020"))
+	draw_rect(box,ink if available else RULE,false)
+	_corners(box,ink if available else RULE)
+	_badge("survey",at+Vector2(55,45),30,ink)
+	_label("Brass Survey Bell",at.x+104,at.y+36,211,22,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_key(at+Vector2(337,29),"G",26,ink)
+	_label("Track the nearest piece",at.x+362,at.y+34,181,15,PAPER)
+	_label("Until collected or 12 s   ·   6 s cooldown",at.x+320,at.y+62,243,14,MUTED)
+	var status := "Buy from the Warden"
+	if book.bell:
+		status = "Ring with G"
+	elif clear:
+		status = "Temple reconsecrated"
+	elif not book.bell_unlocked():
+		status = "Warden   ·   Unlocks at 50%"
+	elif not game.near_warden():
+		status = "Visit the Warden to buy"
+	elif not available:
+		status = "%d more gold needed" % (book.BELL_PRICE-book.gold)
+	_label(status,at.x+104,at.y+62,205,15,ink)
+	draw_line(at+Vector2(572,14),at+Vector2(572,75),RULE)
+	if book.bell:
+		_icon("check",at+Vector2(612,44),22,VERDIGRIS)
+		_label("Owned",at.x+632,at.y+50,74,17,VERDIGRIS)
+	else:
+		_key(at+Vector2(613,44),"5",28,ink if available else MUTED)
+		_icon("gold",at+Vector2(650,44),25,ink)
+		_label(str(book.BELL_PRICE),at.x+669,at.y+51,49,21,ink,HORIZONTAL_ALIGNMENT_LEFT,serif)
+
+
 func _tools() -> void:
 	var p := _window("Upgrades",1160,746)
 	var clear: bool = book.total_left() == 0
@@ -813,14 +898,15 @@ func _tools() -> void:
 			focus = i
 	var hint := "Select a seal or press its number to buy a rank." if ranks < limit else "All ranks purchased."
 	if clear:
-		hint = "Vigil complete"
+		hint = "Vigil complete" if book.completed else "Deliver your last load to the Warden."
 	elif focus >= 0:
 		hint = _tool_detail(focus,book.levels[focus])
 		if not book.locked(focus) and book.cost(focus) > book.gold:
 			hint += "   ·   %d more gold" % (book.cost(focus)-book.gold)
 	if not game.sales.is_empty():
 		hint = game.sales
-	_center(hint,p.x+410,p.y+557,734,17,BRIGHT if game.sales else PAPER,serif)
+	_bell_offer(p+Vector2(43,493),clear)
+	_center(hint,p.x+410,p.y+612,734,17,BRIGHT if game.sales else PAPER,serif)
 	_rule(p.x+43,p.y+631,1074)
 	_tree_award(p+Vector2(85,682),"magnet","Magnetic edge   ·   Broom IV",
 			"Wider sweep for metal",book.levels[0] >= 4)
@@ -830,16 +916,11 @@ func _tools() -> void:
 
 func _end() -> void:
 	var p := _window("Vigil complete", 608, 479)
-	var total := 0
-	var earned: int = book.total_earned()
-	for room in book.rooms:
-		total += int(room.units)*6
 	_copy(book.ending, p.x+67, p.y+143, 474, 20)
-	for i in 3:
-		var pos := p+Vector2(99+i*159,219)
-		_icon(["nave","broom","gold"][i],pos,37,GOLD)
-		_label(str([book.rooms.size(),total,earned][i]),pos.x+27,pos.y+6,109,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-		_label(["Areas","Pieces","Gold earned"][i],pos.x+27,pos.y+25,109,13,PAPER)
+	_reconsecration(p+Vector2(70,226))
+	_icon("gold",p+Vector2(402,219),37,GOLD)
+	_label(str(book.total_earned()),p.x+430,p.y+224,109,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("Gold earned",p.x+430,p.y+243,109,13,PAPER)
 	_row(Rect2(p.x+53,p.y+265,502,48), "Finds   ·   %d / %d" % [book.found_count(), book.finds.size()], "J", "finds")
 	_button(Rect2(p.x+53,p.y+328,502,48), "Revisit the temple", "walk")
 	_button(Rect2(p.x+53,p.y+393,502,43), "Start again", "restart")
@@ -847,7 +928,7 @@ func _end() -> void:
 
 func _restart() -> void:
 	var p := _window("Restart the vigil?", 586, 332)
-	_copy("This clears your gold, finds, upgrades and progress in all %d areas." % book.rooms.size(), p.x+56,p.y+141,474,19)
+	_copy("This clears your gold, finds, equipment and temple progress.", p.x+56,p.y+141,474,19)
 	_button(Rect2(p.x+47,p.y+229,209,52), "Keep playing", "back", -1, true, true)
 	_button(Rect2(p.x+275,p.y+229,264,52), "Erase progress and restart", "reset")
 
@@ -909,7 +990,6 @@ func _entry(p: Vector2, i: int) -> void:
 	var item: Dictionary = book.finds[i]
 	var found: bool = book.discovered(i)
 	var place: String = book.rooms[floori(item.pile/6.0)].name
-	var mat := "scrap" if item.pile % 6 in [1,4] else "trash"
 	var mid := p.x+726
 	var at := Vector2(mid,p.y+326)
 	_label("Nº %02d" % (i+1),p.x+532,p.y+235,68,14,GOLD)
@@ -922,13 +1002,13 @@ func _entry(p: Vector2, i: int) -> void:
 		_badge("lock",at+Vector2(64,67),24)
 	_center(place.to_upper(),mid,p.y+463,390,14,GOLD)
 	_center(item.name if found else "Undiscovered",mid,p.y+503,401,27,IVORY,serif)
-	var detail: String = item.note if found else "Clear the marked %s pile to uncover this find." % mat
+	var detail: String = item.note if found else "The journal marks the original location of this find."
 	_copy(detail,mid-196,p.y+540,392,16)
 	if not found:
 		var box := Rect2(mid-125,p.y+598,250,54)
 		if _hit(box,"locate",int(item.pile)):
 			draw_rect(box,Color("e2be8111"))
-		_icon("map",Vector2(mid-74,p.y+624),30,GOLD)
+		_icon("landmark",Vector2(mid-74,p.y+624),30,GOLD)
 		_center("Show on plan",mid+16,p.y+630,166,17,BRIGHT)
 	elif book.sold[i]:
 		_center("Sold  ·  %d gold" % item.gold,mid,p.y+633,384,15,GOLD)
@@ -976,7 +1056,7 @@ func _map_point(sheet: Rect2, point: Vector2) -> Vector2:
 
 
 func _focus_area(index: int) -> void:
-	# Frame all six sites, including the cleared ones, to keep each view stable.
+	# Frame the architecture using original coordinates, independent of loose pieces.
 	focused_area = index
 	var bounds := Rect2(game.points[index*6], Vector2.ZERO)
 	for i in range(index*6+1, index*6+6):
@@ -989,51 +1069,33 @@ func _focus_area(index: int) -> void:
 	_limit_pan()
 
 
-func _sites_on_plan(sheet: Rect2, view: Rect2) -> void:
-	if focused_area < 0:
+func _plan_pin(sheet: Rect2, view: Rect2, point: Vector2, glyph: String) -> void:
+	var at := _map_point(sheet,point)
+	if not view.grow(-5).has_point(at):
 		return
-	var capacity := float(book.rooms[focused_area].units)
-	var first := focused_area*6
-	var tip := ""
-	for i in range(first,first+6):
-		var at := _map_point(sheet,game.points[i])
-		if not view.grow(-20).has_point(at):
-			continue
-		var completed: bool = book.left[i] == 0
-		var focus := i == marked_site
-		var kind := "scrap" if i%6 in [1,4] else "trash"
-		var hover := pointer.distance_to(at) < 16
-		var color := VERDIGRIS if completed else BRIGHT if focus or hover else GOLD
-		var r := 15.0 if focus or hover else 12.0
-		if focus:
-			draw_circle(at,r+5,INK,false,4,true)
-			draw_circle(at,r+5,BRIGHT,false,1.8,true)
-			_diamond(at+Vector2(0,-r-5),4.5,BRIGHT)
-		draw_circle(at,r+1,INK)
-		draw_circle(at,r,color if focus or completed else RULE,false,1.5,true)
-		var fraction := 1.0 - float(book.left[i])/capacity
-		if fraction > 0 and not completed:
-			draw_arc(at,r,-PI*.5,-PI*.5+TAU*fraction,28,VERDIGRIS,2.2,true)
-		_icon("check" if completed else kind,at,r*1.5,color)
-		if hover or (focus and tip.is_empty()):
-			tip = "Site %d    ·    %s" % [i%6+1, "Clear" if completed else "%d %s left" % [book.left[i],kind]]
-	if not tip.is_empty():
-		var label := Rect2(view.position+Vector2(14,14),Vector2(225,36))
-		draw_rect(label,INK)
-		draw_rect(label,RULE,false)
-		_center(tip,label.get_center().x,label.position.y+23,204,15,IVORY)
+	var direction := Vector2.UP if glyph == "survey" else Vector2.DOWN
+	var label := (at + direction*43).clamp(view.position+Vector2(19,19),view.end-Vector2(19,19))
+	draw_line(at,label,INK,4,true)
+	draw_line(at,label,GOLD,1.4,true)
+	_diamond(at,4,BRIGHT)
+	_badge(glyph,label,16,BRIGHT)
+
+
+func _plan_markers(sheet: Rect2, view: Rect2) -> void:
+	if marked_site >= 0:
+		_plan_pin(sheet,view,game.points[marked_site],"landmark")
+	if game.ping_time > 0:
+		var point: Vector3 = game.ping_point()
+		_plan_pin(sheet,view,Vector2(point.x,-point.z),"survey")
 
 
 func _area_list() -> void:
 	var view := _view()
 	draw_rect(Rect2(36,view.position.y,332,view.size.y),Color("101c22"))
 	_label("A R E A",50,view.position.y+24,100,13,GOLD)
-	_label("CLEARED",260,view.position.y+24,93,13,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 	var row_height: float = (view.size.y - 70.0)/book.rooms.size()
 	for i in book.rooms.size():
 		var room: Dictionary = book.rooms[i]
-		var total := int(room.units)*6
-		var remaining: int = book.remaining(i)
 		var row := Rect2(36,view.position.y+37+row_height*i,332,row_height)
 		var hover := _hit(row,"area",i)
 		var center := row.get_center().y
@@ -1041,16 +1103,12 @@ func _area_list() -> void:
 			draw_rect(row,Color("dfb66a22") if hover else Color("dfb66a13"))
 		if i == game.area:
 			draw_rect(Rect2(row.position,Vector2(2,row_height)),Color("9ddfd6"))
-		_icon(AREAS[i],Vector2(68,center-1),23,VERDIGRIS if remaining==0 else GOLD)
-		_center(str(i+1),49,center+4,21,12,MUTED)
-		_label(room.name,86,center+4,167,15,BRIGHT if hover or focused_area == i else IVORY)
+		_icon(AREAS[i],Vector2(80,center-1),23,GOLD)
+		_center(str(i+1),52,center+4,21,13,MUTED)
+		_label(room.name,104,center+4,209,15,BRIGHT if hover or focused_area == i else IVORY)
 		if i == book.station:
-			_shield(Vector2(265,center-1),.63)
-		var progress := "%d / %d" % [total-remaining,total] if remaining else "Clear"
-		_label(progress,277,center+4,76,14,PAPER if remaining else GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
-		_rule(86,row.end.y-2,267)
-		if remaining < total:
-			_rule(86,row.end.y-2,267.0*(total-remaining)/total,GOLD)
+			_shield(Vector2(337,center-1),.63)
+		_rule(104,row.end.y-2,247)
 	_center("Select any area to zoom in",202,view.end.y-10,320,14,MUTED)
 
 
@@ -1064,9 +1122,10 @@ func _map() -> void:
 	_label("Floor plan",88,57,240,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_label("%s   ·   %s" % [ROMAN[game.area],book.rooms[game.area].name],43,82,386,15,GOLD)
 	_area_list()
+	_reconsecration(Vector2(386,64))
 	var x := size.x - 743
 	_button(Rect2(x,36,52,44),"−","smaller")
-	_center("%d%%" % roundi(zoom*100),x+97,65,83,16,GOLD)
+	_center("%.2f×" % zoom,x+97,65,83,16,GOLD)
 	_button(Rect2(x+142,36,52,44),"+","larger")
 	_button(Rect2(x+213,36,106,44),"Fit   0","fit")
 	_button(Rect2(x+332,36,106,44),"Width   W","width")
@@ -1080,7 +1139,7 @@ func _map() -> void:
 		var crop := sheet.intersection(view)
 		var source := Rect2((crop.position-sheet.position)/zoom,crop.size/zoom)
 		draw_texture_rect_region(tex,crop,source)
-	_sites_on_plan(sheet,view)
+	_plan_markers(sheet,view)
 	var pos := _map_point(sheet, game.plan())
 	var drone := _map_point(sheet, game.warden_plan())
 	if view.grow(-14).has_point(drone):
@@ -1107,7 +1166,14 @@ func _map() -> void:
 	_label("Pan",size.x*.5-123,size.y-30,77,14,PAPER)
 	_icon("mouse",Vector2(size.x*.5-26,size.y-36),23,GOLD)
 	_label("Scroll to zoom",size.x*.5-6,size.y-30,150,14,PAPER)
-	_label("Handover within %.1f m" % book.warden_radius(),size.x-357,size.y-30,310,15,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	if marked_site >= 0:
+		_icon("landmark",Vector2(size.x-398,size.y-36),25,GOLD)
+		_label("Journal landmark",size.x-378,size.y-30,145,15,PAPER)
+	if game.ping_time > 0:
+		_icon("survey",Vector2(size.x-193,size.y-36),25,BRIGHT)
+		_label("Survey Bell   ·   %d s" % ceili(game.ping_time),size.x-172,size.y-30,141,15,BRIGHT)
+	elif marked_site < 0:
+		_label("Handover within %.1f m" % book.warden_radius(),size.x-357,size.y-30,310,15,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _action(action: String, index: int = -1) -> void:
@@ -1118,6 +1184,7 @@ func _action(action: String, index: int = -1) -> void:
 		"mute": game.mute()
 		"reset": game.restart()
 		"buy": game.buy(index)
+		"buy_bell": game.buy_bell()
 		"note": note = posmod(note+index,STUDIES.size())
 		"page_note": note = index
 		"select":

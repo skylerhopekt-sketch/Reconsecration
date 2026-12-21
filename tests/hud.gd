@@ -17,6 +17,10 @@ var guide_distance := 4.2
 var guide_angle := 1.1
 var guide_warden := false
 var broom_equipped := false
+var push_mode := true
+var ping_time := 0.0
+var ping_wait := 0.0
+var ping_requests := 0
 var drone := Vector2(0, 7.5)
 var warden := {"moving": false}
 var points: Array[Vector2] = []
@@ -48,6 +52,16 @@ func _initialize() -> void:
 
 func plan() -> Vector2:
 	return Vector2(player.position.x,-player.position.z)
+
+
+func ping_point() -> Vector3:
+	assert(book.bell and ping_time > 0.0, "Only an active bell may reveal loose salvage")
+	ping_requests += 1
+	return player.global_position + Vector3(0,0,-8)
+
+
+func buy_bell() -> void:
+	assert(near_warden() and book.buy_bell())
 
 
 func warden_plan() -> Vector2:
@@ -113,6 +127,59 @@ func _shop_choices() -> Array[int]:
 	return options
 
 
+func _bell_clickable() -> bool:
+	for hit in hud.hits:
+		if hit.action == "buy_bell":
+			return true
+	return false
+
+
+func _survey() -> void:
+	player.position = Vector3(drone.x,0,-drone.y)
+	book.gold = book.BELL_PRICE
+	assert(book.progress_text() == "0.00%")
+	await _show_page("tools")
+	assert(not _bell_clickable())
+	var to_collect := floori(book.total_pieces() * .5)
+	for i in book.left.size():
+		var count := mini(to_collect,book.left[i])
+		book.left[i] -= count
+		to_collect -= count
+	assert(book.progress_text() == "50.00%")
+	player.position = Vector3(0,0,-2)
+	await _show_page("tools")
+	assert(not _bell_clickable())
+	player.position = Vector3(drone.x,0,-drone.y)
+	book.gold -= 1
+	await _show_page("tools")
+	assert(not _bell_clickable())
+	book.gold += 1
+	await _show_page("walk")
+	await _show_page("tools")
+	await _click("buy_bell")
+	assert(book.bell and book.gold == 0 and not _bell_clickable())
+	guide_distance = 8.0
+	guide_warden = false
+	target = 90
+	ping_time = 12.0
+	ping_wait = 6.0
+	await _show_page("walk")
+	assert(ping_requests > 0)
+	ping_requests = 0
+	await _show_page("map")
+	assert(ping_requests > 0)
+	ping_time = 0.0
+	ping_requests = 0
+	await _show_page("walk")
+	await _show_page("map")
+	assert(ping_requests == 0)
+	ping_wait = 0.0
+	guide_distance = 0.0
+	target = -1
+	book.reset()
+	player.position = Vector3(0,0,-2)
+
+
 func _practice() -> void:
 	assert(book.capacity() == 1)
 	guide_warden = true
@@ -122,7 +189,7 @@ func _practice() -> void:
 	await physics_frame
 	assert(not near_warden() and hud.beacon_visible)
 	var picked := book.clean(90,0)
-	assert(picked == 1 and book.remaining(0) == 36 and book.remaining(15) == 125)
+	assert(picked == 1 and book.progress() == 1.0/book.total_pieces())
 	target = 90
 	await _show_page("walk")
 	assert(not near_warden() and hud.beacon_visible)
@@ -147,6 +214,7 @@ func _practice() -> void:
 	assert(book.capacity() == 5 and _shop_choices() == [1])
 	await _click("buy",1)
 	assert(book.capacity() == 10 and _shop_choices() == [0,1])
+	assert(hud._tool_detail(0,0).contains("Press B"))
 	await _click("buy",0)
 	assert(_shop_choices() == [0,1,2])
 	await _click("buy",0)
@@ -162,7 +230,14 @@ func _practice() -> void:
 	warden.moving = false
 	assert(not hud._station_label().contains("→"))
 	assert(hud._tool_detail(3,2).contains("Station"))
+	target = 90
+	book.trash = book.capacity()
 	await _show_page("walk")
+	push_mode = false
+	await _show_page("walk")
+	push_mode = true
+	book.trash = 0
+	target = -1
 	broom_equipped = false
 	await _show_page("walk")
 	await _show_page("tools")
@@ -183,16 +258,18 @@ func _practice() -> void:
 func _run() -> void:
 	await process_frame
 	assert(hud.serif != ThemeDB.fallback_font)
-	assert(hud.SYMBOLS.get_size() == Vector2(1024,896))
+	assert(hud.SYMBOLS.get_size() == Vector2(1024,1024))
 	var seen := {}
 	for symbol in hud.MARKS:
 		assert(not seen.has(symbol), "Duplicate symbol " + symbol)
 		seen[symbol] = true
-	assert(seen.size() == 56)
+	assert(seen.size() == 58 and seen.has("survey") and seen.has("landmark"))
+	assert(seen.has("push"))
 	for symbol in hud.AREAS + hud.GLYPHS.values():
 		assert(seen.has(symbol), "Missing mark " + str(symbol))
 	await _show_page("front")
 	await _practice()
+	await _survey()
 	for i in book.rooms.size():
 		area = i
 		pickup = i
@@ -208,6 +285,7 @@ func _run() -> void:
 		var sheet := Rect2(view.get_center()+hud.pan-hud.MAP_SIZE*hud.zoom*.5,hud.MAP_SIZE*hud.zoom)
 		for j in range(i*6,i*6+6):
 			assert(view.has_point(hud._map_point(sheet,points[j])), "Missing site %d on plan" % j)
+		assert(hud.marked_site == -1, "Area navigation must leave journal landmarks hidden")
 	await _click("fit")
 	assert(hud.focused_area == -1 and hud.pan == Vector2.ZERO)
 	for action in ["larger","smaller","width","fit","actual","back"]:
@@ -245,5 +323,5 @@ func _run() -> void:
 	assert(hud.images.size() == 31)
 	for path in hud.images:
 		assert(hud.images[path] != null, "Missing art " + path)
-	print("HUD checks passed for 56 symbols, Warden stations, all upgrade tiers, 16 selectable areas, 96 sites, 25 finds, bulk sales, map and field notes.")
+	print("HUD checks passed for 58 symbols, temple progress, Survey Bell purchase and markers, Warden stations, upgrades, 16 areas, 25 journal landmarks, sales and field notes.")
 	quit()

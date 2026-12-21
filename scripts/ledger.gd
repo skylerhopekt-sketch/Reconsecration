@@ -10,6 +10,9 @@ const LEGACY_SAVE := "user://reconsecration-v1.json"
 const LEGACY_ROOMS := [0, 1, 2, 7, 15]
 const PILES := 6
 const VERSION := 3
+const BELL_PRICE := 240
+# Allow a position and yaw for all 1,632 pieces, including JSON overhead.
+const MAX_SAVE_BYTES := 192 * 1024
 # Historical purchases keep their actual price, even after the shop changes.
 const OLD_COSTS := [
 	[16, 65, 175, 385, 515, 685, 860],
@@ -29,8 +32,11 @@ var trash: int = 0
 var scrap: int = 0
 var levels: Array[int] = [0, 0, 0, 0]
 var station: int = 0
+var bell: bool = false
 var left: Array[int] = []
 var masks: Array[int] = []
+# Original pile and slot stay fixed even when a piece crosses into another room.
+var poses: Dictionary[Vector2i, Vector3] = {}
 var completed: bool = false
 var save_ok: bool = true
 var _path: String
@@ -104,10 +110,12 @@ func _start() -> void:
 	hand = Vector2i(-1, -1)
 	levels.fill(0)
 	station = 0
+	bell = false
 	sold.resize(finds.size())
 	sold.fill(false)
 	left.clear()
 	masks.clear()
+	poses.clear()
 	for room: Dictionary in rooms:
 		for _pile in range(PILES):
 			left.append(int(room["units"]))
@@ -138,6 +146,36 @@ func total_left() -> int:
 	for n: int in left:
 		count += n
 	return count
+
+
+func total_pieces() -> int:
+	var count: int = 0
+	for room: Dictionary in rooms:
+		count += int(room["units"]) * PILES
+	return count
+
+
+# Cleanup counts pickups immediately. The final handover still ends the vigil.
+func progress() -> float:
+	var total := total_pieces()
+	return float(total - total_left()) / total if total > 0 else 0.0
+
+
+func progress_text() -> String:
+	return "%.2f%%" % (floori(progress() * 10000.0) / 100.0)
+
+
+func bell_unlocked() -> bool:
+	return progress() >= 0.5
+
+
+func buy_bell() -> bool:
+	if bell or gold < BELL_PRICE or not bell_unlocked():
+		return false
+	gold -= BELL_PRICE
+	bell = true
+	save_game()
+	return true
 
 
 func power() -> int:
@@ -224,6 +262,7 @@ func clean(index: int, slot: int = -1) -> int:
 	if levels[1] == 0:
 		hand = Vector2i(index, slot)
 	masks[index] |= 1 << slot
+	poses.erase(Vector2i(index, slot))
 	left[index] -= 1
 	if _is_scrap(index):
 		scrap += 1
@@ -313,8 +352,14 @@ func save_game() -> bool:
 	for i in range(finds.size()):
 		if sold[i]:
 			sold_ids.append(str(finds[i]["id"]))
+	var moved: Array = []
+	for key: Vector2i in poses:
+		var pose: Vector3 = poses[key]
+		if pose.is_finite():
+			moved.append([key.x, key.y, pose.x, pose.y, pose.z])
 	var state: Dictionary = {
 		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap, "station": station,
+		"poses": moved, "bell": bell,
 		"levels": levels, "left": left, "masks": masks, "hand": [hand.x, hand.y], "legacy": _legacy_progress,
 		"sold_find_ids": sold_ids, "old_levels": _old_levels, "old_load": _old_load
 	}
@@ -340,9 +385,13 @@ func save_game() -> bool:
 	return save_ok
 
 
+func _number(value: Variant) -> bool:
+	return value is int or value is float
+
+
 # JSON numbers may arrive as floats. Reject fractions before converting.
 func _within(value: Variant, limit: int) -> bool:
-	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+	if not _number(value):
 		return false
 	var number: float = float(value)
 	return number >= 0.0 and number <= limit and number == floorf(number)
@@ -367,7 +416,7 @@ func load_game() -> bool:
 	if file == null:
 		return false
 	var size: int = file.get_length()
-	if size < 2 or size > 16384:
+	if size < 2 or size > MAX_SAVE_BYTES:
 		file.close()
 		return false
 	var data: Variant = JSON.parse_string(file.get_as_text())
@@ -403,8 +452,8 @@ func _starting_ranks(previous: Array[int]) -> Array[int]:
 	return [broom, bag, previous[2], 0]
 
 
-func _spent(ranks: Array[int], previous: Array[int]) -> int:
-	var total: int = 0
+func _spent(ranks: Array[int], previous: Array[int], owns_bell: bool) -> int:
+	var total: int = BELL_PRICE if owns_bell else 0
 	var start: Array[int] = _starting_ranks(previous)
 	for i in range(previous.size()):
 		for rank in range(previous[i]):
@@ -416,7 +465,26 @@ func _spent(ranks: Array[int], previous: Array[int]) -> int:
 
 
 func total_earned() -> int:
-	return gold + _spent(levels, _old_levels)
+	return gold + _spent(levels, _old_levels, bell)
+
+
+# A bad position falls back to the authored spawn. Collection masks always win.
+func _restore_poses(rows: Variant) -> void:
+	poses.clear()
+	if not rows is Array:
+		return
+	for row: Variant in rows:
+		if not row is Array or row.size() != 5 or not _within(row[0], masks.size() - 1):
+			continue
+		var pile := int(row[0])
+		var units := int(rooms[floori(pile / float(PILES))]["units"])
+		if not _within(row[1], units - 1) or masks[pile] & (1 << int(row[1])):
+			continue
+		if not _number(row[2]) or not _number(row[3]) or not _number(row[4]):
+			continue
+		var pose := Vector3(row[2], row[3], row[4])
+		if pose.is_finite() and absf(pose.x) <= 34.0 and pose.y >= -47.0 and pose.y <= 34.0:
+			poses[Vector2i(pile, int(row[1]))] = pose
 
 
 func _restore(state: Dictionary, expected: int) -> bool:
@@ -470,7 +538,6 @@ func _restore(state: Dictionary, expected: int) -> bool:
 		new_station = int(state.get("station", 0))
 		if new_station != 0 and new_levels[3] < 2:
 			return false
-	var spent: int = _spent(new_levels, previous)
 
 	var new_left: Array[int] = []
 	var new_masks: Array[int] = []
@@ -507,6 +574,14 @@ func _restore(state: Dictionary, expected: int) -> bool:
 			else:
 				collected_trash += units - n
 
+	var new_bell: bool = false
+	if expected == VERSION:
+		if typeof(state.get("bell", false)) != TYPE_BOOL:
+			return false
+		new_bell = state.get("bell", false)
+		if new_bell and (collected_trash + collected_scrap) * 2 < total_pieces():
+			return false
+	var spent: int = _spent(new_levels, previous, new_bell)
 	if not _within(state.get("trash"), collected_trash) or not _within(state.get("scrap"), collected_scrap):
 		return false
 	var held_trash: int = int(state["trash"])
@@ -556,9 +631,11 @@ func _restore(state: Dictionary, expected: int) -> bool:
 	_old_load = imported_load
 	levels = new_levels
 	station = new_station
+	bell = new_bell
 	sold = new_sold
 	left = new_left
 	masks = new_masks
+	_restore_poses(state.get("poses") if expected == VERSION else null)
 	gold = int(state["gold"])
 	trash = held_trash
 	scrap = held_scrap

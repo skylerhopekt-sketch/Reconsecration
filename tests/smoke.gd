@@ -37,7 +37,8 @@ func stand(at: Vector2) -> void:
 
 func approach(index: int) -> bool:
 	var start := game._nearest_cell(game.plan())
-	var goal := game.goal_cells[index]
+	var first := game.loose.spot(index, 0)
+	var goal := game._nearest_cell(Vector2(first.x, -first.z))
 	var route := game.grid.get_point_path(start, goal)
 	if not check(not route.is_empty(), "No route to pile %d" % index):
 		return false

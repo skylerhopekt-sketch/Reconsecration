@@ -66,8 +66,9 @@ func test_broom() -> void:
 	check(not game.broom_equipped and game.sweep() == 0, "Stowed broom swept an item")
 	check(game._pick() != 1 or game.target_slot != 0, "Hand reached beyond 2.5 m")
 	game._input(button)
+	await press(KEY_B)
 	check(game.broom_equipped and game.sweep() == 1 and game.book.masks[1] == 1
-			and game.book.scrap == 1 and not game.loose.piece(1,0).visible, "First broom stroke")
+			and game.book.scrap == 1 and not game.loose.piece(1,0).visible, "First gather stroke")
 
 
 func run() -> void:
@@ -147,7 +148,7 @@ func run() -> void:
 	check(game.mode == "notes", "Field notes")
 	await press(KEY_ESCAPE)
 	check(game.mode == "walk", "Resume walk")
-	test_broom()
+	await test_broom()
 	var save_file := game.save_path
 	var reload_book := Temple.Ledger.new(save_file)
 	check(reload_book.load_game() and reload_book.sold[0] and reload_book.levels == book.levels

@@ -14,6 +14,8 @@ var _rest: Array[Transform3D] = []
 var _centers := PackedVector3Array()
 var _names := PackedStringArray()
 var _radii := PackedFloat32Array()
+var _types := PackedStringArray()
+var motion := preload("res://scripts/motion.gd").new()
 var _selected: MeshInstance3D
 var _glow := StandardMaterial3D.new()
 # Temporary 2D spatial hash. Each point stores its reserved radius in z.
@@ -39,7 +41,7 @@ func setup(game) -> void:
 		var radius := maxf(bounds.size.x, bounds.size.z) * 0.535
 		if entry["node"] in ["OldBook", "Newspaper", "FoodCarton", "Rag"]:
 			radius *= 1.09
-		variants[entry["kind"]].append([original.mesh, str(entry["name"]), radius, bounds.get_center()])
+		variants[entry["kind"]].append([original.mesh, str(entry["name"]), radius, bounds.get_center(), entry["node"]])
 	library.free()
 	for pos: Vector3 in game.find_points:
 		_reserve(Vector2(pos.x, -pos.z), 0.285)
@@ -50,7 +52,6 @@ func setup(game) -> void:
 	for room in range(game.book.rooms.size()):
 		_arrange(room)
 	_occupied.clear()
-	_radii.clear()
 	reset()
 
 
@@ -105,6 +106,7 @@ func _cluster(i: int, pool: Array) -> void:
 		_rest.append(obj.transform)
 		_centers.append(variant[3])
 		_names.append(variant[1])
+		_types.append(variant[4])
 
 
 func _arrange(room: int) -> void:
@@ -162,6 +164,26 @@ func spot(i: int, s: int) -> Vector3:
 	return _props[index].global_transform * _centers[index]
 
 
+# One search on demand, including displaced pieces from every room.
+# The bell locks onto an item ID so rolling scrap stays marked.
+func nearest(p: Vector2) -> Vector2i:
+	var best := INF
+	var id := Vector2i(-1, -1)
+	for i in range(_offset.size() - 1):
+		if _game.book.left[i] == 0:
+			continue
+		for k in range(_offset[i], _offset[i + 1]):
+			var slot := k - _offset[i]
+			if _game.book.masks[i] & (1 << slot):
+				continue
+			var point := spot(i, slot)
+			var distance := p.distance_squared_to(Vector2(point.x, -point.z))
+			if distance < best:
+				best = distance
+				id = Vector2i(i, slot)
+	return id
+
+
 func reset() -> void:
 	highlight(-1, -1)
 	for i in range(_offset.size() - 1):
@@ -171,6 +193,7 @@ func reset() -> void:
 			obj.transform = _rest[k]
 			obj.transparency = 0.0
 			obj.visible = (mask & (1 << (k - _offset[i]))) == 0
+	motion.rebuild(_game, self)
 
 
 func highlight(i: int, s: int = -1) -> void:

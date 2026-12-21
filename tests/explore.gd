@@ -79,7 +79,8 @@ func observe() -> void:
 
 func walk_to(index: int) -> void:
 	var source := game._nearest_cell(game.plan())
-	var destination := game.goal_cells[index]
+	# Visit each original site even when our boots have scattered the litter.
+	var destination := game._nearest_cell(game.points[index])
 	var route := game.grid.get_point_path(source, destination)
 	if route.is_empty():
 		error = "No path from %s to %s" % [source, destination]
@@ -133,9 +134,18 @@ func run() -> void:
 			print("VISITED | %s | 6 piles | %.2f m from spawn along route" % [game.book.rooms[game.area]["name"], distance])
 	forward(false)
 	var valid := error.is_empty() and visits == 96 and entered.size() == 16 and game.book.total_left() == 1632
+	var moved := game.book.poses.size()
+	valid = valid and moved > 0
+	for pose: Vector3 in game.book.poses.values():
+		if not game.loose._clear(Vector2(pose.x, pose.y)):
+			push_error("Moved outside playable floor at %s" % pose)
+			valid = false
+	print("FOOT CONTACT | %d displaced pieces" % moved)
 	print("ITINERARY | ", " > ".join(transitions))
 	print("%s | %d rooms | %d piles | %.2f m | %d physics frames | %d wall contacts | %d waypoints | %s" %
 		["PASS" if valid else "FAIL",entered.size(), visits, distance, frames, contacts, waypoints, error])
+	var save_path := game.save_path
 	game.queue_free()
 	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	quit(0 if valid else 1)

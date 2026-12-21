@@ -20,7 +20,7 @@ jobs:
           set -eu
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
-          for check in economy finds hud field smoke finds_ui explore; do
+          for check in economy finds hud field motion survey smoke finds_ui explore; do
             timeout 180 "$engine" --headless --script "res://tests/$check.gd"
           done
       - name: Export the Windows game and package the source
@@ -35,4 +35,4 @@ jobs:
         run: |
           set -eu
           version=$(cat Distribution/version.txt)
-          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · Signs of the Vigil" --notes-file Distribution/notes.md release/*
+          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · The Survey Bell" --notes-file Distribution/notes.md release/*

@@ -45,6 +45,9 @@ void fragment() {
 var _tool := MeshInstance3D.new()
 var _bag := MeshInstance3D.new()
 var _cargo := MeshInstance3D.new()
+var _bell := MeshInstance3D.new()
+var _clapper := MeshInstance3D.new()
+var _ring_time := 0.0
 var _material := ShaderMaterial.new()
 var _rng := RandomNumberGenerator.new()
 var _surface: SurfaceTool
@@ -53,6 +56,7 @@ var _bag_rank := -1
 var _load := 0.0
 var _shown_load := 0.0
 var _cycle := 1.0
+var _pushing := false
 var _seconds := .5
 var _pace := 0.0
 var _weight := 0.0
@@ -73,7 +77,9 @@ func _ready() -> void:
 	_tool.name = "Broom"
 	_bag.name = "CanvasBag"
 	_cargo.name = "Salvage"
-	for part in [_tool, _bag, _cargo]:
+	_bell.name = "SurveyBell"
+	_clapper.name = "Clapper"
+	for part in [_tool, _bag, _cargo, _bell, _clapper]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.ignore_occlusion_culling = true
 		part.material_override = _material
@@ -81,6 +87,23 @@ func _ready() -> void:
 	add_child(_tool)
 	add_child(_bag)
 	_bag.add_child(_cargo)
+	add_child(_bell)
+	_bell.add_child(_clapper)
+	_clapper.position = Vector3.DOWN * .054
+	_clapper.visible = true
+
+
+func ring() -> void:
+	if not _bell.mesh:
+		_survey_bell()
+	_ring_time = 0.0
+	_bell.visible = true
+	stride(0, 0)
+
+
+func stow_bell() -> void:
+	_bell.visible = false
+	_ring_time = 0.0
 
 
 func equip(broom_level: int, bag_level: int, equipped: bool) -> void:
@@ -107,8 +130,9 @@ func equip(broom_level: int, bag_level: int, equipped: bool) -> void:
 	stride(0, 0)
 
 
-func swing(seconds: float) -> void:
+func swing(seconds: float, pushing: bool = false) -> void:
 	if _tool.visible:
+		_pushing = pushing
 		_seconds = maxf(.14, seconds)
 		_cycle = 0
 
@@ -129,6 +153,20 @@ func stride(speed: float, delta: float) -> void:
 	if get_parent() is Camera3D:
 		field = tan(deg_to_rad((get_parent() as Camera3D).fov) * .5) / .7673
 	var width := aspect * field / 1.77778
+	if _bell.visible:
+		_ring_time += delta
+		var t := _ring_time
+		var lift := smoothstep(0.0, .21, t) - smoothstep(.88, 1.4, t)
+		var stroke := maxf(t - .135, 0.0)
+		var wave := sin(stroke * 17.0) * exp(-stroke * 3.9)
+		_bell.position = Vector3((-.35 + .044*lift)*width + .004*sway,
+				(-.50 + .428*lift)*field + .004*bob, -.5 + .018*wave)
+		_bell.scale = Vector3.ONE * minf(field, width)
+		_bell.rotation = Vector3(-.29 - .52*wave, .52, -.13 + .34*wave)
+		# The iron tongue lags behind the wrist, then settles inside the rim.
+		_clapper.rotation.x = .63 * sin(stroke * 21.0) * exp(-stroke * 3.3)
+		if t >= 1.4:
+			stow_bell()
 	_shown_load = move_toward(_shown_load, _load, delta * 3.1)
 	if _bag.visible:
 		_bag.position = Vector3(-.795 * width - .014*sway, -.355*field + .012*bob, -.736)
@@ -146,6 +184,11 @@ func stride(speed: float, delta: float) -> void:
 	var x := width * (.786 - 1.17*sweep + .077*draw_back) + .022*sway
 	var y := field * (-.309 - .214*press + .066*return_arc + .013*bob)
 	var z := -1.113 - .21*press + .074*draw_back
+	if _pushing:
+		var shove := smoothstep(.0, .39, _cycle) - smoothstep(.48, 1.0, _cycle)
+		x = width * (.786 - .64 * shove) + .022 * sway
+		y = field * (-.309 - .38 * shove + .08 * return_arc + .013 * bob)
+		z = -1.113 - .78 * shove
 	_tool.position = Vector3(x, y, z)
 	_tool.rotation = Vector3(.038 - .14*press, atan2(.421*width-x, -.275-z) - .372,
 			-.112 + .141*sweep + .024*sway)
@@ -242,6 +285,48 @@ func _block(at: Vector3, size: Vector3, bevel: float) -> void:
 				for point: Vector3 in [center,row[j],row[j-1]] if k == 3 else [center,row[j-1],row[j]]:
 					_point(point,top,Vector2(point.x,point.z)*3.3)
 		prev = row
+
+
+func _survey_bell() -> void:
+	_start_mesh(816)
+	var brass := Color("d19a51")
+	var edge := Color("f1ce85")
+	# Turned black oak, brass ferrules and the Warden's eight-point seal.
+	_finish(Color("47271b"), 1)
+	_tube(Vector3.DOWN*.049,Vector3.UP*.046,.011,.014,18)
+	_finish(brass, 3)
+	for y in [-.048, -.039, .035, .043]:
+		_tube(Vector3.UP*y,Vector3.UP*(y+.005),.017,.016,20)
+	_tube(Vector3.UP*.048,Vector3.UP*.054,.015,.008,20)
+	# Radius and depth from the grip. Follow the casting around the lip
+	# and back up to the crown so the mouth remains hollow as it tips.
+	var profile := [Vector2(.006,.045),Vector2(.024,.049),Vector2(.033,.057),
+			Vector2(.037,.066),Vector2(.039,.088),Vector2(.044,.108),
+			Vector2(.054,.126),Vector2(.071,.141),Vector2(.073,.146),
+			Vector2(.068,.149),Vector2(.060,.144),Vector2(.047,.128),
+			Vector2(.037,.108),Vector2(.031,.071),Vector2(.025,.060),Vector2(.003,.054)]
+	for j in range(1, profile.size()):
+		var a: Vector2 = profile[j-1]
+		var b: Vector2 = profile[j]
+		_finish(edge if j in [8,9] else (brass if j < 8 else Color("6b4426")), 3)
+		for i in range(40):
+			var u := Vector3.BACK.rotated(Vector3.UP, TAU*i/40)
+			var v := Vector3.BACK.rotated(Vector3.UP, TAU*(i+1)/40)
+			_face(u*a.x + Vector3.DOWN*a.y, u*b.x + Vector3.DOWN*b.y,
+					v*b.x + Vector3.DOWN*b.y, v*a.x + Vector3.DOWN*a.y)
+	_finish(edge,3)
+	for band: Vector2 in [Vector2(.066,.038),Vector2(.109,.046),Vector2(.115,.049)]:
+		_tube(Vector3.DOWN*band.x,Vector3.DOWN*(band.x+.002),band.y,band.y+.001,40,false)
+	_badge(Vector3(0,-.086,.038),.014,edge)
+	_bell.mesh = _surface.commit()
+	_start_mesh(817)
+	_finish(Color("513a29"),3)
+	_tube(Vector3.ZERO,Vector3.DOWN*.109,.003,.002,12)
+	_finish(Color("b17a49"),3)
+	_tube(Vector3.DOWN*.081,Vector3.DOWN*.091,.005,.013,16)
+	_tube(Vector3.DOWN*.091,Vector3.DOWN*.098,.013,.012,16)
+	_tube(Vector3.DOWN*.098,Vector3.DOWN*.105,.012,.004,16)
+	_clapper.mesh = _surface.commit()
 
 
 func _broom(rank: int) -> void:

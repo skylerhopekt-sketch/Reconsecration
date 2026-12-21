@@ -8,7 +8,9 @@ const REACH := 2.5
 const STEP := 0.25
 const START := Vector3(0, 0.03, -2)
 const LAYOUT := "res://assets/layout.json"
-const ROOM_SIZE := 6
+const NO_PING := Vector2i(-1, -1)
+const PING_SECONDS := 12.0
+const RING_INTERVAL := 6.0
 
 @onready var player: CharacterBody3D = $Player
 @onready var eyes: Camera3D = $Player/Eyes
@@ -24,9 +26,11 @@ var find_models: Array[Node3D] = []
 var points: Array[Vector2] = []
 var find_points: Array[Vector3] = []
 var grid := AStarGrid2D.new()
-var goal_cells: Array[Vector2i] = []
-var goals: Array[Vector2] = []
-var cluster_radii: Array[float] = []
+var ping_id := NO_PING
+var ping_time := 0.0
+var ping_wait := 0.0
+var pulse := MeshInstance3D.new()
+var pulse_material := StandardMaterial3D.new()
 var last_cell := Vector2i(-999, -999)
 var last_goal := -1
 var guide := Vector2.ZERO
@@ -50,6 +54,7 @@ var guide_warden := false
 var delivery_requested := false
 var target_slot := -1
 var broom_equipped := false
+var push_mode := true
 var gear := preload("res://scripts/gear.gd").new()
 var loose := preload("res://scripts/loose.gd").new()
 var warden := preload("res://scripts/flight.gd").new()
@@ -128,8 +133,6 @@ func _geometry() -> void:
 		var point := Vector2(p[0], p[1])
 		var i := points.size()
 		points.append(point)
-		goals.append(point)
-		goal_cells.append(_nearest_cell(point))
 		# The Blender still life remains in the source. In play each piece
 		# needs its own transform, hit test and persistent inventory bit.
 		var still := $Architecture.find_child("Pile%02d" % i, true, false) as Node3D
@@ -170,60 +173,112 @@ func _nearest_cell(p: Vector2) -> Vector2i:
 	return base
 
 
-# Each group has its own remaining object count. A late-area cluster can
-# have four times as many objects as the groups in the nave.
-func _units(index: int) -> int:
-	return int(book.rooms[floori(index / float(ROOM_SIZE))]["units"])
+func _make_pulse() -> void:
+	# A thin brass circle marks the contact patch. Its mesh respects depth,
+	# while the compass can lead the player around intervening architecture.
+	var ring := TorusMesh.new()
+	ring.inner_radius = .236
+	ring.outer_radius = .248
+	ring.rings = 48
+	ring.ring_segments = 6
+	pulse_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pulse_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pulse_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pulse_material.albedo_color = Color("ffcc76")
+	pulse.name = "SurveyPulse"
+	pulse.mesh = ring
+	pulse.material_override = pulse_material
+	pulse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pulse.hide()
+	add_child(pulse)
 
 
-func _index_clusters() -> void:
-	cluster_radii.clear()
-	for i in range(points.size()):
-		var radius := 0.0
-		for j in range(_units(i)):
-			var pos := loose.spot(i, j)
-			radius = maxf(radius, points[i].distance_to(Vector2(pos.x, -pos.z)))
-		cluster_radii.append(radius)
-		_update_goal(i)
+func ping_point() -> Vector3:
+	if ping_id == NO_PING:
+		return Vector3.ZERO
+	return loose.spot(ping_id.x, ping_id.y)
 
 
-func _update_goal(i: int) -> void:
-	# Aim at an actual remaining piece even if the centre is already clean.
-	if last_goal == i:
-		last_goal = -1
-	if book.left[i] == 0:
+func _end_ping() -> void:
+	ping_id = NO_PING
+	ping_time = 0.0
+	pulse.hide()
+
+
+func _tick_ping(dt: float) -> void:
+	ping_wait = maxf(0.0, ping_wait - dt)
+	if ping_id == NO_PING:
 		return
-	for j in range(_units(i)):
-		if not (book.masks[i] & (1 << j)):
-			var spot := loose.spot(i, j)
-			goals[i] = Vector2(spot.x, -spot.z)
-			goal_cells[i] = _nearest_cell(goals[i])
-			return
+	ping_time -= dt
+	if ping_time <= 0.0 or book.masks[ping_id.x] & (1 << ping_id.y):
+		_end_ping()
+		return
+	var t := fmod((PING_SECONDS - ping_time) / 1.35, 1.0)
+	pulse.position = loose.piece(ping_id.x, ping_id.y).position + Vector3.UP * .027
+	pulse.scale = Vector3.ONE * (.92 + .86 * t)
+	pulse_material.albedo_color.a = (.93 - .72 * t) * minf(1.0, ping_time * 2)
+	pulse.visible = not hidden_ui
+
+
+func buy_bell() -> void:
+	if book.bell:
+		sales = "Survey Bell owned   ·   G to ring"
+	elif not book.bell_unlocked():
+		sales = "Survey Bell   ·   Available at 50% reconsecration"
+	elif book.total_left() == 0:
+		sales = "The temple is clean"
+	elif not near_warden() or not _in_range():
+		sales = "Buy the Survey Bell at the Warden   ·   X to locate him"
+	elif book.buy_bell():
+		sales = "Survey Bell acquired   ·   G to ring"
+		play("sell", -3, 1.12)
+	else:
+		sales = "Survey Bell   ·   Requires %d more gold" % (book.BELL_PRICE - book.gold)
+	if mode == "walk":
+		notify(sales)
+	hud.queue_redraw()
+
+
+func ring_bell() -> void:
+	if book.completed:
+		notify("The temple is clean")
+		return
+	if not book.bell:
+		notify("Survey Bell   ·   Buy at the Warden after 50% reconsecration")
+		return
+	if ping_wait > 0.0:
+		notify("Survey Bell   ·   Ready in %d s" % ceili(ping_wait), .9)
+		return
+	var id := loose.nearest(plan())
+	if id == NO_PING:
+		notify("The temple is clean   ·   Deliver the last load")
+		return
+	ping_id = id
+	ping_time = PING_SECONDS
+	ping_wait = RING_INTERVAL
+	delivery_requested = false
+	_tick_ping(0.0)
+	_guide()
+	gear.ring()
+	play("survey", -3)
+	var p := ping_point()
+	var room := area_at(Vector2(p.x, -p.z))
+	notify("%s   ·   %s" % [loose.label(id.x, id.y), book.rooms[room]["name"]], 2.4)
 
 
 func _guide() -> void:
 	var p := plan()
 	var full := book.trash + book.scrap >= book.capacity()
-	guide_warden = delivery_requested or full or (book.price() > 0 and book.total_left() == 0)
+	guide_warden = delivery_requested or (ping_time <= 0.0 and (full or (book.price() > 0 and book.total_left() == 0)))
 	var goal := -1
 	var destination := p
-	var end := Vector2i.ZERO
 	if guide_warden:
 		goal = -2
 		destination = warden_plan()
-		end = _nearest_cell(destination)
-	else:
-		var nearest := INF
-		for i in range(goals.size()):
-			if book.left[i] == 0:
-				continue
-			var distance := p.distance_squared_to(goals[i])
-			if distance < nearest:
-				nearest = distance
-				goal = i
-		if goal >= 0:
-			destination = goals[goal]
-			end = goal_cells[goal]
+	elif ping_time > 0.0:
+		goal = ping_id.x
+		var spot := ping_point()
+		destination = Vector2(spot.x, -spot.z)
 	if goal == -1:
 		guide = p
 		guide_distance = 0.0
@@ -231,6 +286,7 @@ func _guide() -> void:
 		last_goal = -1
 		return
 	var cell := _nearest_cell(p)
+	var end := _nearest_cell(destination)
 	if goal != last_goal or cell != last_cell or end != last_end:
 		last_cell = cell
 		last_goal = goal
@@ -313,6 +369,7 @@ func _audio() -> void:
 	if AudioServer.get_driver_name() == "Dummy":
 		return
 	for key in ["room", "yard", "bell", "sell", "door", "ignite", "creak", "scrub1", "scrub2", "scrub3",
+			"survey", "brush", "tin1", "tin2", "paper1", "paper2",
 			"stone1", "stone2", "stone3", "carpet1", "carpet2", "carpet3", "gravel1", "gravel2", "gravel3"]:
 		var file := "res://audio/%s.wav" % key
 		if ResourceLoader.exists(file):
@@ -347,6 +404,8 @@ func play(key: String, db: float = -2.0, pitch: float = 1.0) -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(loose):
+		loose.motion.flush()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for stream in voices:
 		stream.stop()
@@ -396,7 +455,7 @@ func _ready() -> void:
 	_geometry()
 	add_child(loose)
 	loose.setup(self)
-	_index_clusters()
+	_make_pulse()
 	eyes.add_child(gear)
 	add_child(warden)
 	warden.setup(self)
@@ -435,6 +494,8 @@ func open(page: String) -> void:
 
 
 func _show(page: String) -> void:
+	if page != "walk":
+		loose.motion.flush()
 	mode = page
 	held = false
 	click = false
@@ -473,9 +534,12 @@ func quit_game() -> void:
 func restart() -> void:
 	book.reset()
 	loose.reset()
-	_index_clusters()
+	_end_ping()
+	ping_wait = 0.0
+	gear.stow_bell()
 	loose.highlight(-1, -1)
 	broom_equipped = false
+	push_mode = true
 	delivery_requested = false
 	_clear_hand()
 	_sync_gear()
@@ -542,23 +606,28 @@ func prompt() -> String:
 		return "Save unavailable   ·   Keep this session open"
 	if book.completed:
 		return "Vigil complete   ·   J   Finds"
+	if broom_equipped and push_mode and target >= 0 and target_slot >= 0:
+		return "Left click   ·   Push   ·   " + loose.label(target, target_slot)
 	if warden.moving and guide_warden:
 		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
 	if book.price() > 0 and (guide_warden or target < 0 and near_warden()):
 		if near_warden():
 			return "E   ·   Hand over for %d gold" % book.price()
 		return "Bring the load to Warden   ·   %.1f m" % guide_distance
+	if ping_time > 0.0 and book.trash + book.scrap >= book.capacity():
+		return "Load full   ·   X to locate the Warden"
 	if target >= 0 and target_slot >= 0:
-		var action := "Left click   ·   Sweep" if broom_equipped else "E   ·   Take"
-		var detail := loose.label(target, target_slot)
-		if book.find_at(target) >= 0:
-			detail += "   ·   %d to uncover find" % book.left[target]
-		return "%s   ·   %s" % [action, detail]
+		var action := "Left click   ·   Gather" if broom_equipped else "E   ·   Take"
+		return "%s   ·   %s" % [action, loose.label(target, target_slot)]
 	if guide_warden:
 		return "Warden   ·   %s   ·   %.1f m" % [book.rooms[book.station]["name"], guide_distance]
-	if book.remaining(area) == 0:
-		return "Area clear   ·   P   View the grounds"
-	return "Hold left click to sweep" if broom_equipped else "Look down at a loose piece   ·   E to take"
+	if ping_time > 0.0:
+		return "Survey Bell   ·   %s   ·   %.1f m" % [loose.label(ping_id.x, ping_id.y), guide_distance]
+	if near_warden() and book.bell_unlocked() and not book.bell and book.total_left() > 0:
+		return "U   ·   Survey Bell available   ·   %d gold" % book.BELL_PRICE
+	if broom_equipped:
+		return "Hold left click to push" if push_mode else "Hold left click to gather"
+	return "Look down at a loose piece   ·   E to take"
 
 
 # The reticle chooses a real object. A shallow downward assist keeps pieces
@@ -569,8 +638,11 @@ func _candidates(brushing: bool, many: bool) -> Array[Vector2i]:
 	var reach := book.reach() if brushing else REACH
 	var ranked: Array = []
 	var result: Array[Vector2i] = []
-	for i in range(points.size()):
-		if book.left[i] <= 0 or points[i].distance_squared_to(p) > (reach + cluster_radii[i]) ** 2:
+	# Pieces may be many rooms away from the site where they started.
+	for body in loose.motion.nearby(p, reach + .3):
+		var i := body.id.x
+		var j := body.id.y
+		if book.masks[i] & (1 << j):
 			continue
 		var angle := 34.0
 		if brushing:
@@ -578,23 +650,20 @@ func _candidates(brushing: bool, many: bool) -> Array[Vector2i]:
 			if book.levels[0] >= 4 and i % 6 in [1, 4]:
 				angle += 28.0
 		var limit := cos(deg_to_rad(angle))
-		for j in range(_units(i)):
-			if book.masks[i] & (1 << j):
-				continue
-			var spot := loose.spot(i, j)
-			var offset := Vector2(spot.x, -spot.z) - p
-			var d := offset.length()
-			if d > reach:
-				continue
-			var facing := forward.dot(offset.normalized())
-			if d > .62 and facing < limit:
-				continue
-			var aim := -eyes.global_basis.z.dot((spot - eyes.global_position).normalized())
-			if aim < .12 and (eyes.rotation.x > .1 or d > .8):
-				continue
-			# Exact aim takes priority even when objects are close together.
-			var score := 1.0 - aim + .00035 * d
-			ranked.append([score, i, j, spot])
+		var spot := loose.spot(i, j)
+		var offset := Vector2(spot.x, -spot.z) - p
+		var d := offset.length()
+		if d > reach:
+			continue
+		var facing := forward.dot(offset.normalized())
+		if d > .62 and facing < limit:
+			continue
+		var aim := -eyes.global_basis.z.dot((spot - eyes.global_position).normalized())
+		if aim < .12 and (eyes.rotation.x > .1 or d > .8):
+			continue
+		# Exact aim takes priority even when objects are close together.
+		var score := 1.0 - aim + .00035 * d
+		ranked.append([score, i, j, spot])
 	ranked.sort_custom(func(a, b): return a[0] < b[0])
 	for entry: Array in ranked:
 		if _visible_from_here(entry[3]):
@@ -656,22 +725,31 @@ func collect(index: int) -> int:
 
 
 func sweep() -> int:
-	if not broom_equipped or book.levels[0] <= 0 or book.trash + book.scrap >= book.capacity():
+	if not broom_equipped or book.levels[0] <= 0:
+		return 0
+	if not push_mode and book.trash + book.scrap >= book.capacity():
 		return 0
 	wait = .69 - .049 * book.levels[0]
-	gear.swing(wait)
-	return _gather(_candidates(true, true), true)
+	gear.swing(wait, push_mode)
+	var hits := _candidates(true, true)
+	if push_mode:
+		play("brush", -2, randf_range(.96, 1.04))
+		var forward := Vector2(-sin(player.rotation.y), cos(player.rotation.y))
+		return loose.motion.push(hits, forward, book.levels[0])
+	return _gather(hits, true)
 
 
 func _gather(hits: Array[Vector2i], brushing: bool) -> int:
-	var touched := {}
+	var had_offer := book.bell_unlocked()
 	var count := 0
 	for hit in hits:
 		var i := hit.x
 		if book.clean(i, hit.y) == 0:
 			break
+		loose.motion.remove(hit)
 		count += 1
-		touched[i] = true
+		if hit == ping_id:
+			_end_ping()
 		_lift(i, hit.y, brushing)
 		size_pile(i)
 		if book.left[i] == 0:
@@ -687,19 +765,13 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 	if count == 0:
 		return 0
 	note_time = 0.0
-	var cleared := PackedStringArray()
-	for i: int in touched:
-		_update_goal(i)
-		var room := floori(i / float(ROOM_SIZE))
-		if book.remaining(room) == 0 and not cleared.has(book.rooms[room]["name"]):
-			cleared.append(book.rooms[room]["name"])
 	gear.fill_ratio(float(book.trash + book.scrap) / book.capacity())
 	play("scrub%d" % randi_range(1, 3), -2, randf_range(.92, 1.09))
 	if book.total_left() == 0:
-		notify("Every area is clear   ·   Deliver the last load", 5)
+		notify("100% reconsecrated   ·   Deliver the last load", 5)
 		play("bell")
-	elif not cleared.is_empty():
-		notify("%s   ·   Area clear" % "  /  ".join(cleared), 4)
+	elif not had_offer and book.bell_unlocked():
+		notify("Survey Bell available at the Warden   ·   %d gold" % book.BELL_PRICE, 5)
 		play("bell")
 	elif count > 1:
 		notify("%d pieces swept" % count, .65)
@@ -715,6 +787,7 @@ func sell() -> void:
 		notify("Trading resumes at %s" % book.rooms[book.station]["name"])
 		return
 	if not _in_range():
+		_end_ping()
 		delivery_requested = true
 		notify("Follow the gold arrow to Warden")
 		return
@@ -811,15 +884,29 @@ func _input(event: InputEvent) -> void:
 				if mode == "walk":
 					lamp.visible = not lamp.visible
 					play("ignite", -6)
+			KEY_B:
+				if mode == "walk" and broom_equipped:
+					push_mode = not push_mode
+					held = false
+					click = false
+					wait = 0.0
+					notify("Broom   ·   Push" if push_mode else "Broom   ·   Gather", 1.2)
+			KEY_G:
+				if mode == "walk":
+					ring_bell()
+			KEY_5, KEY_KP_5:
+				if mode in ["walk", "tools"]:
+					buy_bell()
 			KEY_Q:
 				if mode == "walk":
 					delivery = true
 			KEY_X:
 				if mode == "walk":
 					var compulsory := book.trash + book.scrap >= book.capacity() or book.total_left() == 0
+					_end_ping()
 					if not compulsory:
 						delivery_requested = not delivery_requested
-					notify("Compass   ·   Warden" if delivery_requested or compulsory else "Compass   ·   Salvage", 1.25)
+					notify("Compass   ·   Warden" if delivery_requested or compulsory else "Compass off", 1.25)
 			KEY_R:
 				if mode == "walk":
 					station_order = true
@@ -858,6 +945,8 @@ func _physics_process(delta: float) -> void:
 		player.position = START
 		player.velocity = Vector3.ZERO
 	var here := plan()
+	loose.motion.step(old, here, delta)
+	_tick_ping(delta)
 	var current := area_at(here)
 	if current != area:
 		area = current
@@ -891,22 +980,21 @@ func _physics_process(delta: float) -> void:
 	var looking_at_drone := -eyes.global_basis.z.dot((warden.global_position - eyes.global_position).normalized()) > .955
 	if delivery:
 		sell()
-	elif (tap or click) and dropoff and book.price() > 0 and (full or guide_warden or looking_at_drone or target < 0):
+	elif (tap or (click and not broom_equipped)) and dropoff and book.price() > 0 and (full or guide_warden or looking_at_drone or target < 0):
 		sell()
-	elif not full:
-		if tap or (click and not broom_equipped):
-			var hand := _candidates(false, false)
-			if not hand.is_empty():
-				_gather(hand, false)
-			elif target >= 0:
-				notify("Move closer to collect by hand", .75)
-		elif (held or click) and broom_equipped and wait <= 0.0:
-			sweep()
+	elif not full and (tap or (click and not broom_equipped)):
+		var hand := _candidates(false, false)
+		if not hand.is_empty():
+			_gather(hand, false)
+		elif target >= 0:
+			notify("Move closer to collect by hand", .75)
+	elif (held or click) and broom_equipped and wait <= 0.0:
+		sweep()
 	tap = false
 	click = false
 	delivery = false
 	station_order = false
-	if book.trash + book.scrap >= book.capacity():
+	if book.trash + book.scrap >= book.capacity() and not (broom_equipped and push_mode):
 		loose.highlight(-1, -1)
 	else:
 		loose.highlight(target, target_slot)
