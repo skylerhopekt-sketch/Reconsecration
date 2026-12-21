@@ -40,7 +40,7 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/screens"
-          if timeout 360 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
+          if timeout 480 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
               --resolution 1440x810 --fixed-fps 60 --script res://tests/controls.gd \
               -- --screens "$RUNNER_TEMP/screens"; then

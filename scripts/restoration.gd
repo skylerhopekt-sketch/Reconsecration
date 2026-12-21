@@ -11,10 +11,15 @@ const KIT_PRICE := 60
 const BENCH_PRICE := 120
 const PER_PART := 4
 const REPAIRS := 12
-const GRIME := 24
+# The ten side rooms each divide their original wash credit between
+# a floor and a wall. Existing milestones stay at the same point totals.
+const SIDE_FLOOR := 4
+const SIDE_WALL := 24
+const SIDE_ROOMS := 10
+const GRIME := SIDE_WALL + SIDE_ROOMS
 const WASH_POINTS := 8
 const REPAIR_POINTS := 16
-const TOTAL := GRIME * WASH_POINTS + REPAIRS * REPAIR_POINTS
+const TOTAL := (GRIME - SIDE_ROOMS) * WASH_POINTS + REPAIRS * REPAIR_POINTS
 
 var kit := false
 var unlocked := false
@@ -32,8 +37,18 @@ func _init() -> void:
 	fixed.resize(REPAIRS)
 
 
+func wash_points(index: int) -> int:
+	if index >= SIDE_WALL or (index >= SIDE_FLOOR and index < SIDE_FLOOR + SIDE_ROOMS):
+		return WASH_POINTS >> 1
+	return WASH_POINTS
+
+
 func points() -> int:
-	return washed.count(true) * WASH_POINTS + fixed.count(true) * REPAIR_POINTS
+	var tally := fixed.count(true) * REPAIR_POINTS
+	for i in washed.size():
+		if washed[i]:
+			tally += wash_points(i)
+	return tally
 
 
 func spent() -> int:
@@ -103,7 +118,10 @@ func read(data: Variant, collected: Array[int]) -> bool:
 		return false
 	kit = data.kit
 	unlocked = data.unlocked
-	if not _flags(data.get("washed"), washed) or not _flags(data.get("fixed"), fixed):
+	var marks: Variant = data.get("washed")
+	if marks is Array and marks.size() == SIDE_WALL:
+		marks = marks + marks.slice(SIDE_FLOOR, SIDE_FLOOR + SIDE_ROOMS)
+	if not _flags(marks, washed) or not _flags(data.get("fixed"), fixed):
 		return false
 	if not kit and washed.has(true):
 		return false

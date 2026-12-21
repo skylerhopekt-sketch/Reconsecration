@@ -634,7 +634,7 @@ func _pause() -> void:
 		_row(Rect2(p.x+46,p.y+131+i*51,305,51),entry[0],entry[1],entry[2])
 	_rule(p.x+46,p.y+131+entries.size()*51,305)
 	_reconsecration(p+Vector2(62,482))
-	_label("Washed   %d / 24      ·      Repaired   %d / 12" % [book.restore.washed.count(true),book.restore.fixed.count(true)],p.x+62,p.y+516,270,15,VERDIGRIS)
+	_label("Washed   %d / %d      ·      Repaired   %d / %d" % [book.restore.washed.count(true),book.restore.GRIME,book.restore.fixed.count(true),book.restore.REPAIRS],p.x+62,p.y+516,270,15,VERDIGRIS)
 	var status := "Progress saves automatically" if book.save_ok else "Save unavailable"
 	_icon("save" if book.save_ok else "warning",p+Vector2(65,572),23,VERDIGRIS if book.save_ok else BRIGHT)
 	_label(status,p.x+91,p.y+577,254,15,MUTED if book.save_ok else BRIGHT)
@@ -774,11 +774,22 @@ func _storage() -> void:
 	_button(Rect2(p.x+252,p.y+689,200,43),"Close","back",-1,true,true)
 
 
+func _order_arrow(at: Vector2, index: int, up: bool, enabled: bool) -> void:
+	var rect := Rect2(at,Vector2(38,33))
+	var hover := enabled and _hit(rect,"tool_up" if up else "tool_down",index)
+	var ink := BRIGHT if hover else GOLD if enabled else Color("555654")
+	draw_rect(rect, Color("473624") if hover else Color("191f21"))
+	draw_rect(rect, ink if hover else RULE, false)
+	var c := rect.get_center()
+	var dy := 3.0 if up else -3.0
+	draw_polyline(PackedVector2Array([c+Vector2(-7,dy),c-Vector2(0,dy),c+Vector2(7,dy)]),ink,2,true)
+
+
 func _kit_card(at: Vector2, index: int) -> void:
 	var lamp := index == MAIN_ITEMS.size()
 	var owned: bool = book.lantern if lamp else book.can_equip(index)
 	var active: bool = book.lantern_lit if lamp else book.equipped == index
-	var card := Rect2(at,Vector2(427,68))
+	var card := Rect2(at,Vector2(427 if lamp else 383,68))
 	var hover := owned and _hit(card,"lantern" if lamp else "equip",index)
 	var tint := BRIGHT if hover or active else GOLD if owned else MUTED
 	draw_rect(card,Color("382e20") if hover else Color("2d261c") if active else Color("191f21") if owned else Color("101316"))
@@ -786,13 +797,13 @@ func _kit_card(at: Vector2, index: int) -> void:
 	if active:
 		_corners(card,GOLD)
 	var symbol: String = _lantern_symbol() if lamp else MAIN_ITEMS[index][0]
-	_badge(symbol,at+Vector2(46,34),24,tint)
+	_badge(symbol,at+Vector2(38,34),24,tint)
 	var title: String = "Lantern" if lamp else MAIN_ITEMS[index][1]
 	if index == 1 and owned:
 		title = BROOMS[book.levels[0]]
 	elif index == book.ROLL:
 		title = "Bag roll   ×%d" % book.bags_left
-	_label(title,at.x+94,at.y+30,191,21,IVORY if owned else MUTED,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label(title,at.x+78,at.y+30,190,20,IVORY if owned else MUTED,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	var status := "Equipped" if active else "Equip"
 	var mark := "check" if active else "arrow"
 	if lamp:
@@ -801,8 +812,8 @@ func _kit_card(at: Vector2, index: int) -> void:
 	if not owned:
 		mark = "lock"
 		status = "Warden" if index == book.WASH else "Locked"
-	_icon(mark,at+Vector2(387,24),21,tint)
-	_label(status,at.x+287,at.y+30,82,15,tint,HORIZONTAL_ALIGNMENT_RIGHT)
+	_icon(mark,Vector2(card.end.x-26,at.y+24),21,tint)
+	_label(status,card.end.x-118,at.y+30,74,15,tint,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 2:
 		var icon := "left_mouse" if i == 0 else "right_mouse"
 		var text: String
@@ -811,7 +822,7 @@ func _kit_card(at: Vector2, index: int) -> void:
 			text = "Toggle light" if i == 0 else "Belt slot"
 		else:
 			text = MAIN_ITEMS[index][i+2]
-		var row := at+Vector2(103+i*148,49)
+		var row := at+Vector2(88+i*144,49)
 		_icon(icon,row,22,tint)
 		_label(text,row.x+18,row.y+5,130,14,PAPER if owned else MUTED)
 
@@ -934,8 +945,18 @@ func _kit() -> void:
 	_rule(p.x+48,p.y+113,1124)
 	_label("Main hand",p.x+48,p.y+150,401,23,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	draw_line(p+Vector2(500,137),p+Vector2(500,588),RULE)
-	for i in MAIN_ITEMS.size():
-		_kit_card(p+Vector2(48,159+72*i),i)
+	_icon("wheel",p+Vector2(207,142),22,GOLD)
+	_label("Scroll order",p.x+225,p.y+147,112,15,PAPER)
+	if book.tool_order != book.DEFAULT_TOOL_ORDER:
+		var reset := Rect2(p+Vector2(351,121),Vector2(124,34))
+		var highlight := _hit(reset,"tool_reset")
+		_label("Reset order",reset.position.x,reset.position.y+26,123,15,BRIGHT if highlight else GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	for row in book.tool_order.size():
+		var tool: int = book.tool_order[row]
+		var at := p+Vector2(48,159+72*row)
+		_kit_card(at,tool)
+		_order_arrow(at+Vector2(389,0),tool,true,row > 0)
+		_order_arrow(at+Vector2(389,35),tool,false,row+1 < book.tool_order.size())
 	_rule(p.x+48,p.y+517,427)
 	_kit_card(p+Vector2(48,522),MAIN_ITEMS.size())
 	_inventory_load(p+Vector2(528,142))
@@ -1032,8 +1053,9 @@ func _controls(at: Vector2) -> void:
 				glyph = headers[col][0]
 				title = headers[col][1]
 			else:
-				glyph = MAIN_ITEMS[row-1][0] if col == 0 else [["trash","nudge"],["push","bag"],["survey","mute"],["Sack","roll"],["sponge","bucket"]][row-1][col-1]
-				title = MAIN_ITEMS[row-1][col+1]
+				var tool: int = book.tool_order[row-1]
+				glyph = MAIN_ITEMS[tool][0] if col == 0 else [["trash","nudge"],["push","bag"],["survey","mute"],["Sack","roll"],["sponge","bucket"]][tool][col-1]
+				title = MAIN_ITEMS[tool][col+1]
 			_icon(glyph,Vector2(x,y),26,GOLD if col == 0 or row == 0 else PAPER)
 			_label(title,x+27,y+6,191,17 if row == 0 else 16,BRIGHT if row == 0 else IVORY)
 	_rule(at.x,at.y+394,720)
@@ -1914,6 +1936,9 @@ func _action(action: String, index: int = -1) -> void:
 		"buy_robot": game.buy_robot()
 		"call_robot": game.call_robot()
 		"buy_lantern": game.buy_lantern()
+		"tool_up": book.move_tool(index,-1)
+		"tool_down": book.move_tool(index,1)
+		"tool_reset": book.reset_tool_order()
 		"equip": game.equip(index)
 		"lantern": game.toggle_lantern()
 		"guide": game.toggle_guide()

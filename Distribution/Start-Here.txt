@@ -16,6 +16,10 @@ Bag II costs 14 more and unlocks the 20-gold broom. Middle click toggles
 the belt lantern once you have bought it. Press X to find the Warden.
 New items appear in his shop as you unlock them.
 
+In Tab, use the arrows beside each main-hand tool to change the scroll
+order. Your changes save immediately. The wheel skips unavailable tools.
+Select Reset order to put the tools back in their original positions.
+
 A roll costs 12 gold for 12 bags after Bag I. Collect the tied sack by
 hand or broom. Its contents take one slot and retain their full value.
 The Warden holds 60 slots. Upgrade the hold at his post. When he leaves
@@ -23,12 +27,16 @@ for the dump, all trade stops for three minutes. Check Tab for the timer.
 
 At 25%, buy a floor robot. Tab lets you call it to a room. It takes at
 least eight seconds per loose piece. Press E to take its six-slot load.
+It sweeps nearby first and then looks for open paths on the same floor.
+If idle, open a door or use Call here in an area with loose debris.
 At 50%, buy the Survey Bell to mark the nearest remaining item.
 
 Use E at the west courtyard lift for the second floor and roof.
 The Warden sells a bucket, soap and sponge together for 60 gold.
 Equip the wash kit. Hold left click to scrub a stain or the altar drawing.
 Right-click to dip the sponge. One dip lasts for three marks.
+With the sponge equipped, scrub exposed walls to wash the whole section.
+The floor and walls in each ground-floor side room count separately.
 
 Pay 120 gold once to unlock the east courtyard workbench. Carry loose
 lumber, stone, glass or metal there to reclaim it for repairs. The Warden
@@ -61,7 +69,7 @@ Press N for field notes. Esc opens the journal through Finds. The
 Documents tab is reserved for future pages. Aim at a special find and
 press E to take it immediately, even with a full bag and trash all around
 it. Keep or sell any of the 25 finds from the journal.
-All 2,288 pieces, 24 washable marks and 12 repairs count toward 100%.
+All 2,288 pieces, 34 washable marks and 12 repairs count toward 100%.
 The restored temple stays open for exploration.
 
 The game saves automatically in

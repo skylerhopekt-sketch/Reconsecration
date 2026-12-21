@@ -1,5 +1,6 @@
 extends Node3D
-## Short-range floor sweepers. Each robot follows one visible loose item at
+## Floor sweepers prefer local work, then search the rest of the storey.
+## Each robot follows one visible loose item at
 ## a time and deposits it into its own unpaid bin. Only the player can unload.
 
 const Levels := preload("res://scripts/levels.gd")
@@ -33,6 +34,8 @@ class Unit:
 
 var _game
 var _units: Array[Unit] = []
+var _nav: AStarGrid2D
+var _blocked: Array[Vector2i] = []
 
 
 func setup(game) -> void:
@@ -77,12 +80,30 @@ func _load_count(index: int) -> int:
 	return _game.book.bins[Ledger.ROBOT_BIN + index].size()
 
 
+func activity(i: int) -> String:
+	if _load_count(i) >= Ledger.ROBOT_CAPACITY:
+		return "Full"
+	var unit := _units[i]
+	if unit.goal == EMPTY:
+		return "Idle" if unit.retry > .6 else "Scanning"
+	if unit.next >= unit.route.size():
+		return "Collecting"
+	return "Sweeping"
+
+
 func status() -> String:
-	var count: int = _game.book.robots
-	var result := "%d unit" % count if count == 1 else "%d units" % count
-	for i in range(count):
-		result += "   ·   %d/%d" % [_load_count(i), Ledger.ROBOT_CAPACITY]
-	return result
+	var labels := PackedStringArray()
+	for i in _game.book.robots:
+		labels.append("%d · %s %d/%d" % [i+1, activity(i), _load_count(i), Ledger.ROBOT_CAPACITY])
+	return "     ".join(labels)
+
+
+func in_threshold(door) -> bool:
+	for i in _game.book.robots:
+		var gap: Vector2 = door.offsets(_units[i].p)
+		if gap.x < _game.doors.HALF_WIDTH and gap.y < .4:
+			return true
+	return false
 
 
 func point(index: int) -> Vector3:
@@ -105,14 +126,8 @@ func focus() -> int:
 
 
 func _free(unit: Unit, p: Vector2) -> bool:
-	if _game.area_at(p) != unit.area or not _game.loose._clear(p):
+	if not _game.loose._clear(p):
 		return false
-	# Even an open door can close while a full machine is parked.
-	for door in _game.doors._doors:
-		if door.opening:
-			var gap: Vector2 = door.offsets(p)
-			if gap.x < _game.doors.HALF_WIDTH and gap.y < .33:
-				return false
 	for other in _units:
 		if other != unit and other.body.visible and other.p.distance_squared_to(p) < SEPARATION * SEPARATION:
 			return false
@@ -120,6 +135,7 @@ func _free(unit: Unit, p: Vector2) -> bool:
 
 
 func _place(unit: Unit) -> void:
+	unit.area = _game.area_at(unit.p)
 	var height := float(_game.layout["piles"][unit.area * 6][2]) - .015
 	unit.body.position = Levels.point(unit.p, height)
 
@@ -148,7 +164,7 @@ func deploy(index: int) -> void:
 		for i in range(12):
 			var angle := (1 if i % 2 else -1) * ceili(i / 2.0) * TAU / 12.0
 			var p := here + front.rotated(angle) * distance
-			if not _free(unit, p):
+			if _game.area_at(p) != unit.area or not _free(unit, p):
 				continue
 			var clear := true
 			for k in range(1, 6):
@@ -166,7 +182,7 @@ func deploy(index: int) -> void:
 
 
 func _eligible(unit: Unit, piece) -> bool:
-	if not piece or not piece.mesh.visible or piece.mesh.position.y - Levels.surface(piece.p) > .08 or _game.area_at(piece.p) != unit.area:
+	if not piece or not piece.mesh.visible or piece.mesh.position.y - Levels.surface(piece.p) > .08 or Levels.layer(piece.p) != Levels.layer(unit.p):
 		return false
 	if _game.book.sack_heads.has(piece.id) or _game.loose.is_decor(piece.id):
 		return false
@@ -194,29 +210,87 @@ func _start_cell(unit: Unit) -> Vector2i:
 	return best
 
 
-func _search(unit: Unit) -> void:
-	# Search actual positions, including swept pieces that crossed into this
-	# room. The route grid remains untouched for players and Warden travel.
-	var choices := []
-	for piece in _game.loose.motion._all.values():
-		if _eligible(unit, piece):
-			choices.append([unit.p.distance_squared_to(piece.p), piece])
-	choices.sort_custom(func(a,b): return a[0] < b[0])
+func _prepare_routes(unit: Unit) -> void:
+	# Walls and furniture are static. Give the machines a private copy
+	# so a parked unit never blocks the player grid or Warden navigation.
 	var grid: AStarGrid2D = _game.grid
+	if not _nav:
+		_nav = AStarGrid2D.new()
+		_nav.region = grid.region
+		_nav.cell_size = grid.cell_size
+		_nav.diagonal_mode = grid.diagonal_mode
+		_nav.default_compute_heuristic = grid.default_compute_heuristic
+		_nav.default_estimate_heuristic = grid.default_estimate_heuristic
+		_nav.update()
+		for x in range(grid.region.position.x,grid.region.end.x):
+			for y in range(grid.region.position.y,grid.region.end.y):
+				var cell := Vector2i(x,y)
+				if grid.is_point_solid(cell):
+					_nav.set_point_solid(cell)
+	for cell in _blocked:
+		_nav.set_point_solid(cell, false)
+	_blocked.clear()
+	for door in _game.doors._barriers:
+		var half := Vector2(_game.doors.HALF_WIDTH,.33)
+		_obstacle(door.center, half if door.across_x else Vector2(half.y,half.x))
+	for other in _units:
+		if other != unit and other.body.visible:
+			_obstacle(other.p, Vector2.ONE * (SEPARATION+.04), true)
+
+
+func _obstacle(at: Vector2, half: Vector2, round_body := false) -> void:
+	var start := Vector2i(((at-half) / _nav.cell_size).ceil())
+	var end := Vector2i(((at+half) / _nav.cell_size).floor())
+	for x in range(start.x, end.x+1):
+		for y in range(start.y, end.y+1):
+			var cell := Vector2i(x,y)
+			if not _nav.is_in_boundsv(cell) or _nav.is_point_solid(cell):
+				continue
+			if round_body and (Vector2(cell)*_nav.cell_size).distance_to(at) > half.x:
+				continue
+			_nav.set_point_solid(cell)
+			_blocked.append(cell)
+
+
+func _search(unit: Unit) -> void:
+	# Spend the pickup interval making a pass across nearby debris. A piece
+	# directly under the intake is still eligible if it is the last one.
+	var local := []
+	var remote := []
+	var stride := minf(3.8, unit.cooldown * SPEED * .7)
+	for piece in _game.loose.motion._all.values():
+		if not _eligible(unit, piece):
+			continue
+		var distance := unit.p.distance_to(piece.p)
+		var room: int = _game.area_at(piece.p)
+		if room == unit.area:
+			local.append([absf(distance - stride),piece])
+		else:
+			remote.append([distance,piece])
+	if local.is_empty() and remote.is_empty():
+		unit.release(1.8)
+		return
+	_prepare_routes(unit)
 	var start := _start_cell(unit)
-	for choice in choices:
-		var piece = choice[1]
-		if not _free(unit, piece.p):
-			continue
-		var path := grid.get_point_path(start, _game._nearest_cell(piece.p))
-		if path.is_empty() or path[-1].distance_to(piece.p) > REACH:
-			continue
-		var allowed := true
-		for p in path:
-			if not _free(unit, p):
-				allowed = false
-				break
-		if allowed:
+	_nav.set_point_solid(start,false)
+	for choices: Array in [local, remote]:
+		choices.sort_custom(func(a,b): return a[0] < b[0])
+		# Probe other rooms once per scan if a closed door cuts them off.
+		# Re-evaluate when the doors open or the other robot moves.
+		var cut_off := {}
+		for choice in choices:
+			var piece = choice[1]
+			var room: int = _game.area_at(piece.p)
+			if cut_off.has(room) or not _free(unit, piece.p):
+				continue
+			var end := Vector2i((piece.p / _nav.cell_size).round())
+			if _nav.is_point_solid(end):
+				continue
+			var path := _nav.get_point_path(start, end)
+			if path.is_empty():
+				if room != unit.area:
+					cut_off[room] = true
+				continue
 			unit.route = path
 			unit.next = 0
 			unit.goal = piece.id
@@ -230,7 +304,7 @@ func _advance(unit: Unit, dt: float) -> void:
 		unit.release(.2)
 		return
 	var budget := dt * SPEED
-	while budget > 0.0 and unit.next < unit.route.size() and unit.p.distance_to(piece.p) > REACH:
+	while budget > 0.0 and unit.next < unit.route.size() and unit.p.distance_to(piece.p) > .16:
 		var next := unit.route[unit.next]
 		var direction := next - unit.p
 		var updated := unit.p.move_toward(next, budget)
@@ -248,6 +322,8 @@ func _advance(unit: Unit, dt: float) -> void:
 			unit.next += 1
 	_place(unit)
 	if unit.p.distance_to(piece.p) <= REACH:
+		if unit.p.distance_to(piece.p) <= .16:
+			unit.next = unit.route.size()
 		if unit.cooldown <= 0.0:
 			if _game.book.vacuum(_units.find(unit), unit.goal):
 				piece.mesh.hide()

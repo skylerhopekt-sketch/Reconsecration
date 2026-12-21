@@ -82,6 +82,7 @@ var loose := preload("res://scripts/loose.gd").new()
 var orchard := preload("res://scripts/orchard.gd").new()
 var basket: Array[int] = [0,0,0,0]
 var workbench := preload("res://scripts/workbench.gd").new()
+var upper := Upper.new()
 var washing := preload("res://scripts/washing.gd").new()
 var repairs := preload("res://scripts/repairs.gd").new()
 var scrub_id := -1
@@ -634,7 +635,7 @@ func _ready() -> void:
 		push_error("The temple plan and ledger have different pile counts.")
 		return
 	_geometry()
-	for storey in [Upper.new(), Roof.new()]:
+	for storey in [upper, Roof.new()]:
 		add_child(storey)
 		storey.setup(self)
 	add_child(lift)
@@ -851,9 +852,10 @@ func equip(index: int) -> void:
 
 
 func cycle_tool(direction: int) -> void:
-	var choice := book.equipped
-	for _step in range(Ledger.WASH + 1):
-		choice = posmod(choice + direction, Ledger.WASH + 1)
+	var row := book.tool_order.find(book.equipped)
+	for _step in book.tool_order.size():
+		row = posmod(row + direction, book.tool_order.size())
+		var choice := book.tool_order[row]
 		if book.can_equip(choice):
 			equip(choice)
 			return
@@ -1058,6 +1060,11 @@ func _work_focus() -> bool:
 	if focus_index >= 0:
 		focus_kind = "repair"
 		return true
+	if book.equipped == Ledger.WASH:
+		focus_index = washing.wall_focus()
+		if focus_index >= 0:
+			focus_kind = "wash"
+			return true
 	return false
 
 
@@ -1277,9 +1284,10 @@ func prompt() -> String:
 			return "File   ·   " + str(book.archive.find(focus_paper).title)
 		"robot":
 			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
+			var state := robots.activity(focus_index)
 			if load_count == 0:
-				return "Empty   ·   Robot bin"
-			return "Unload robot   ·   %d / %d" % [load_count, Ledger.ROBOT_CAPACITY]
+				return "Empty   ·   Robot bin   ·   " + state
+			return "Unload robot   ·   %d / %d   ·   %s" % [load_count, Ledger.ROBOT_CAPACITY, state]
 		"storage":
 			var empty := book.bins[focus_index].is_empty() and bin_key(focus_index) < 0
 			return ("Empty   ·   " if empty else "Search   ·   ") + storage.label(focus_index)
@@ -1851,7 +1859,7 @@ func _process(delta: float) -> void:
 			marker.light_energy = 3.5 * marker_fade
 			marker.visible = marker_fade > 0
 		exterior = move_toward(exterior, 1.0 if level == 2 else smoothstep(-2.0, 2.0, player.position.z), delta * .68)
-		var restored := float(book.restore.washed.count(true) + book.restore.fixed.count(true)) / 36.0
+		var restored := float(book.restore.washed.count(true) + book.restore.fixed.count(true)) / (washing.COUNT + repairs.COUNT)
 		sky_world.fog_density = lerpf(.0032, .0085, exterior) * (1.0 - .34 * restored)
 		sky_world.ambient_light_color = Color("a2b8de").lerp(Color("fce4bc"),restored)
 		sky_world.ambient_light_energy = lerpf(.36, .53, exterior) + .21 * restored

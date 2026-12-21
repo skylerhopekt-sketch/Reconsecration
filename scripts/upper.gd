@@ -2,6 +2,8 @@ extends Node3D
 ## The west triforium. Positions in this file are physical metres measured
 ## east, north and up from the gallery floor. Only the navigation grid shifts.
 const Levels := preload("res://scripts/levels.gd")
+const PARTITION := 13.0
+const WALL_MARKS := {"choir": 18, "archive": 20}
 const SITES := [
 	Vector2(-10.9, 6.3), Vector2(-11.3, 10.7), Vector2(-17.6, 6.6),
 	Vector2(-18.8, 10.3), Vector2(-23.7, 6.8), Vector2(-24.4, 10.2),
@@ -16,6 +18,7 @@ const TILE := {
 var _grid: AStarGrid2D
 var _architecture: Node3D
 var _batches := {}
+var _walls: Array[Dictionary] = []
 
 
 func setup(game) -> void:
@@ -34,6 +37,21 @@ func setup(game) -> void:
 	_batch_meshes()
 	_architecture = null
 	_grid = null
+
+
+func setup_finishes(finishes) -> void:
+	for wall in _walls:
+		if not wall.stain:
+			wall.clean = finishes.clean(wall.dirty)
+
+
+func refresh_finishes(washed: Array[bool]) -> void:
+	for wall in _walls:
+		var clean := washed[wall.mark]
+		if wall.stain:
+			wall.draw.visible = not clean
+		else:
+			wall.draw.material_override = wall.clean if clean else wall.dirty
 
 
 func _region(x0: float, n0: float, x1: float, n1: float, solid: bool) -> void:
@@ -62,6 +80,18 @@ func _box(material: String, x: float, n: float, y: float, w: float, d: float, h:
 	if not _batches.has(material):
 		_batches[material] = []
 	_batches[material].append(Transform3D(basis, Vector3(x,y,-n)))
+
+
+func _wall_box(material: String, x: float, n: float, y: float, w: float, d: float, h: float) -> void:
+	# Split the long walls and the two faces of the partition at the same
+	# plane. World triplanar UVs continue across it. Collision stays whole.
+	var south := n - d * .5
+	var north := n + d * .5
+	var cut := clampf(PARTITION, south, north)
+	if south < cut:
+		_box("choir_" + material, x, (south + cut) * .5, y, w, cut - south, h)
+	if cut < north:
+		_box("archive_" + material, x, (cut + north) * .5, y, w, north - cut, h)
 
 
 func _beam(material: String, a: Vector3, b: Vector3, w: float, d: float) -> void:
@@ -96,6 +126,8 @@ func _batch_meshes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 972
 	for key: String in _batches:
+		var room := key.get_slice("_", 0)
+		var material := key.get_slice("_", 1) if room in WALL_MARKS else key
 		var draw := MultiMeshInstance3D.new()
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -116,10 +148,18 @@ func _batch_meshes() -> void:
 		for i in batch.instance_count:
 			batch.set_instance_transform(i, _batches[key][i])
 			var tone := rng.randf_range(.64,1.)
+			# Keep the same tint on either side of a split wall.
+			if room in WALL_MARKS and material != "leak":
+				tone = .9
 			batch.set_instance_color(i,Color(tone,tone,tone))
 		draw.name = key
 		draw.multimesh = batch
-		draw.material_override = finishes[key.trim_prefix("pipe").trim_prefix("gable")]
+		draw.material_override = finishes[material.trim_prefix("pipe").trim_prefix("gable")]
+		if room in WALL_MARKS:
+			_walls.append({
+				"mark": WALL_MARKS[room], "draw": draw, "stain": material == "leak",
+				"dirty": draw.material_override, "clean": null
+			})
 		add_child(draw)
 	_batches.clear()
 
@@ -148,12 +188,12 @@ func _light(at: Vector3, color: String, energy: float, reach: float) -> void:
 
 
 func _wall(x: float, n: float, w: float, d: float) -> void:
-	_box("plaster",x,n,3.1,w,d,6.2)
-	_box("stone2",x,n,.29,w+.055,d+.055,.58)
-	_box("ivory",x,n,.62,w+.11,d+.11,.095)
-	_box("stone3",x,n,3.28,w+.105,d+.105,.22)
-	_box("ivory",x,n,3.43,w+.17,d+.17,.08)
-	_box("stone2",x,n,5.96,w+.22,d+.22,.44)
+	_wall_box("plaster",x,n,3.1,w,d,6.2)
+	_wall_box("stone2",x,n,.29,w+.055,d+.055,.58)
+	_wall_box("ivory",x,n,.62,w+.11,d+.11,.095)
+	_wall_box("stone3",x,n,3.28,w+.105,d+.105,.22)
+	_wall_box("ivory",x,n,3.43,w+.17,d+.17,.08)
+	_wall_box("stone2",x,n,5.96,w+.22,d+.22,.44)
 	_block(x,n,w+.08,d+.08,6.2)
 
 
@@ -203,7 +243,7 @@ func _shell() -> void:
 		for side in [-2,2]:
 			_column(x+side,13)
 		_arch(Vector2(x-2,13),Vector2(x+2,13),5.34,.36)
-		_box("stone2",x,13,5.83,4.01,.36,.74)
+		_wall_box("stone2",x,13,5.83,4.01,.36,.74)
 	_arch(Vector2(-14,6),Vector2(-14,10.5),5.55,.33)
 	for n in [3.88,12.6]:
 		for x in [-26.8,-20.35,-14]:
@@ -234,7 +274,7 @@ func _shell() -> void:
 			var n := rng.randf_range(4.55,24.8)
 			for k in 12:
 				var length := rng.randf_range(.34,2.7)*(1.-absf(k-5.5)*.068)
-				_box("leak",edge,n+.075*k,3.28-length*.5,.037,.074,length)
+				_wall_box("leak",edge,n+.075*k,3.28-length*.5,.037,.074,length)
 
 
 func _bridge() -> void:
@@ -248,7 +288,7 @@ func _bridge() -> void:
 			_box("iron",x,-.47+i*.177,.76,.046,.046,.91)
 		for i in 4:
 			_box("stone2",x,.08+i*1.12,.78,.22,.22,1.06)
-	_box("stone3",-10,3.68,4.77,2.9,.36,2.92)
+	_wall_box("stone3",-10,3.68,4.77,2.9,.36,2.92)
 	_arch(Vector2(-11.36,3.55),Vector2(-8.64,3.55),4.78,.23)
 	_fitting("Rose of the north wall",Vector3(0,10.15,-29.82),Vector3(-10,4.98,-3.42),.24)
 	_light(Vector3(-10,4.25,-2.45),"abc9ff",2.6,6.)

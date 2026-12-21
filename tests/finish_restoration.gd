@@ -30,7 +30,7 @@ static func delivery(book: Ledger, amounts: Array) -> bool:
 static func apply_work(book: Ledger) -> bool:
 	var before := book.work_done()
 	var balance := book.gold
-	for spot in 24:
+	for spot in book.restore.GRIME:
 		if not book.wash(spot):
 			return false
 	for order in [[0,0,8,4], [0,8,0,4], [8,0,0,4]]:
@@ -39,4 +39,4 @@ static func apply_work(book: Ledger) -> bool:
 	for repair in 12:
 		if not book.craft(floori(repair / 4.0)) or not book.repair(repair):
 			return false
-	return book.work_done() == before + 24 * 8 + 12 * 16 and book.gold == balance - MATERIAL_COST
+	return book.work_done() == before + book.restore.TOTAL and book.gold == balance - MATERIAL_COST

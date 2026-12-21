@@ -27,6 +27,7 @@ const BROOM := 1
 const SURVEY_BELL := 2
 const ROLL := 3
 const WASH := 4
+const DEFAULT_TOOL_ORDER: Array[int] = [HAND, BROOM, SURVEY_BELL, ROLL, WASH]
 const ROLL_SIZE := 12
 const ROLL_PRICE := 12
 const ROBOT_COSTS := [420, 680]
@@ -70,6 +71,7 @@ var bell: bool = false
 var lantern: bool = false
 var lantern_lit: bool = false
 var equipped: int = HAND
+var tool_order: Array[int] = []
 var left: Array[int] = []
 var masks: Array[int] = []
 # Original pile and slot stay fixed even when a piece crosses into another room.
@@ -171,6 +173,7 @@ func _start() -> void:
 	lantern = false
 	lantern_lit = false
 	equipped = HAND
+	tool_order.assign(DEFAULT_TOOL_ORDER)
 	_claimed.resize(finds.size())
 	_claimed.fill(false)
 	sold.resize(finds.size())
@@ -365,6 +368,37 @@ func _available(index: int, owns_broom: bool, owns_bell: bool, bags: int, owns_k
 
 func can_equip(index: int) -> bool:
 	return _available(index, levels[0] > 0, bell, bags_left, restore.kit)
+
+
+# Store tool IDs independently of the equipped item. A spent roll keeps
+# its place for the next purchase, and the lantern stays on the belt.
+func move_tool(index: int, direction: int) -> bool:
+	var from := tool_order.find(index)
+	var to := from + direction
+	if from < 0 or direction not in [-1, 1] or to < 0 or to >= tool_order.size():
+		return false
+	tool_order[from] = tool_order[to]
+	tool_order[to] = index
+	save_game()
+	return true
+
+
+func reset_tool_order() -> void:
+	tool_order.assign(DEFAULT_TOOL_ORDER)
+	save_game()
+
+
+func _read_tool_order(value: Variant) -> void:
+	# Preferences can be reset independently of the campaign.
+	tool_order.assign(DEFAULT_TOOL_ORDER)
+	if not value is Array or value.size() != DEFAULT_TOOL_ORDER.size():
+		return
+	var order: Array[int] = []
+	for id in value:
+		if not _within(id, WASH) or order.has(int(id)):
+			return
+		order.append(int(id))
+	tool_order = order
 
 
 func equip(index: int) -> bool:
@@ -911,7 +945,7 @@ func save_game() -> bool:
 		"fruit_time": fruit_time, "harvested": harvested,
 		"robots": robots, "rolls_bought": rolls_bought, "bags_left": bags_left, "sack_heads": sacks,
 		"poses": moved, "bell": bell,
-		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped,
+		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped, "tool_order": tool_order,
 		"claimed_find_ids": claimed_ids,
 		"levels": levels, "left": left, "masks": masks, "most_picked": _most_picked,
 		"sold_find_ids": sold_ids, "keys_held": keys_held, "opened": opened,
@@ -1302,6 +1336,7 @@ func _restore(state: Dictionary) -> bool:
 	lantern = new_lantern
 	lantern_lit = new_lantern_lit
 	equipped = new_equipped
+	_read_tool_order(state.get("tool_order"))
 	_claimed = new_claimed
 	sold = new_sold
 	left = new_left

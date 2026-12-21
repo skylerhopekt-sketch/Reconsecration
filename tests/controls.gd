@@ -54,6 +54,56 @@ func click(action: String, index: int = -1) -> void:
 	await process_frame
 
 
+func wheel(button: MouseButton, expected: int) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = root.get_visible_rect().get_center()
+	event.button_index = button
+	for down in [true, false]:
+		event.pressed = down
+		root.push_input(event, true)
+	await process_frame
+	check(game.mode == "walk" and game.book.equipped == expected,
+			"One wheel tick %d selects item %d" % [button, expected])
+	check(game.lamp.visible and game.book.lantern_lit, "Scrolling leaves the belt lantern lit")
+
+
+func check_tool_order() -> void:
+	var book = game.book
+	var original := [book.HAND, book.BROOM, book.SURVEY_BELL, book.ROLL, book.WASH]
+	check(book.tool_order == original and book.equipped == book.BROOM, "Initial main hand order")
+	var second_row := action_box("equip", book.BROOM).get_center().y
+	var belt := action_box("lantern")
+	# Reserve a different slot for the bell before buying it.
+	await click("tool_down", book.SURVEY_BELL)
+	check(book.tool_order == [book.HAND, book.BROOM, book.ROLL, book.SURVEY_BELL, book.WASH]
+			and not action_box("equip", book.SURVEY_BELL).has_area(), "Move an unowned item without unlocking it")
+	await click("tool_up", book.SURVEY_BELL)
+	check(book.tool_order == original, "Return the unowned bell to its slot")
+	for row in [3, 2, 1]:
+		await click("tool_up", book.WASH)
+		check(game.mode == "kit" and book.equipped == book.BROOM and book.tool_order[row] == book.WASH,
+				"Moving the wash kit to row %d keeps the inventory open and broom equipped" % row)
+	check(action_box("equip", book.WASH).get_center().y == second_row and action_box("lantern") == belt,
+			"The wash kit moves into the second row and the belt stays put")
+	await key(KEY_TAB)
+	# Hand, wash kit, broom, locked bell, roll. Cross the gap and wrap both ways.
+	await wheel(MOUSE_BUTTON_WHEEL_DOWN, book.ROLL)
+	await wheel(MOUSE_BUTTON_WHEEL_DOWN, book.HAND)
+	await wheel(MOUSE_BUTTON_WHEEL_DOWN, book.WASH)
+	await wheel(MOUSE_BUTTON_WHEEL_UP, book.HAND)
+	await wheel(MOUSE_BUTTON_WHEEL_UP, book.ROLL)
+	await wheel(MOUSE_BUTTON_WHEEL_UP, book.BROOM)
+	book.bell = true
+	await key(KEY_TAB)
+	check(action_box("equip", book.SURVEY_BELL).has_area(), "Owned bell appears in the reordered inventory")
+	await capture("Reconsecration-Inventory.png")
+	await click("tool_down", book.WASH)
+	check(book.tool_order[2] == book.WASH and book.equipped == book.BROOM, "Move the wash kit back down")
+	await click("tool_reset")
+	check(game.mode == "kit" and book.tool_order == original and book.equipped == book.BROOM
+			and not action_box("tool_reset").has_area(), "Reset restores the default order and hides the link")
+
+
 func capture(file: String) -> void:
 	if folder.is_empty():
 		return
@@ -320,14 +370,13 @@ func run() -> void:
 		check(game.mode == "walk" and game.active_bin == -1, "Esc closes a drawer")
 	else:
 		check(false, "Aimed E opens the first key drawer")
-	# A disposable profile lets the buttons exercise all four main items.
+	# A disposable profile lets the buttons exercise all five main items.
 	await face_warden()
 	game.book.gold = 400
 	game.buy(1)
 	game.buy(1)
 	game.buy(0)
 	check(game.book.buy_roll(), "Roll setup")
-	game.book.bell = true
 	var wanted := ["Candle","Spectacles","PocketBook","Bedroll","Nest","LedgerBook","IronStrap"]
 	for id: Vector2i in game.book.Catalog.decor:
 		if wanted.has(game.book.kind(id)):
@@ -340,7 +389,7 @@ func run() -> void:
 	game._sync_gear()
 	await key(KEY_TAB)
 	check(game.mode == "kit", "Tab opens equipment")
-	await capture("Reconsecration-Inventory.png")
+	await check_tool_order()
 	await click("documents")
 	check(game.mode == "documents" and game.hud.reader.records.is_empty(), "Empty journal from inventory")
 	await capture("Reconsecration-Journal.png")
@@ -360,9 +409,18 @@ func run() -> void:
 	await capture("Reconsecration-Lemon-Tree.png")
 	await lift_menu()
 	await shop_progression()
+	if not folder.is_empty():
+		game.open("walk")
+		game.level = 1
+		await look_from(Vector3(-12.2,5.63,-8.35),game.washing.point(18))
+		await capture("Reconsecration-Wall-Before.png")
+		game.book.restore.washed[18] = true
+		game.washing.refresh()
+		await process_frame
+		await capture("Reconsecration-Wall-After.png")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not errors:
-		print("PASS | Esc tabs, keyboard and click navigation, main slot, lantern, 72 model portraits, lift and shop progression")
+		print("PASS | Esc tabs, keyboard and click navigation, inventory order, wheel, lantern, 72 model portraits, lift and shop progression")
 	quit(1 if errors else 0)

@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm waits to buy it.
 
-**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.4/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.4/Reconsecration-Project.zip)**
+**[Download the Windows playtest](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.5/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.5/Reconsecration-Project.zip)**
 
 Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This unsigned x86-64 prototype runs offline. It uses Godot’s Forward+ renderer. The temple stands empty.
 
@@ -10,11 +10,13 @@ Extract the Windows ZIP and open **Reconsecration.exe**. Press **Enter**. This u
 
 ## Restoring the temple
 
-**Temple Reconsecration** covers 2,288 loose and stored pieces, 24 washable marks and 12 repairs. Each pickup earns one point, a wash earns eight, and a repair earns sixteen. The single meter reaches 100% at 2,672 points. You can keep exploring, trading and reviewing the journal afterward.
+**Temple Reconsecration** covers 2,288 loose and stored pieces, 34 washable marks and 12 repairs. Each pickup earns one point and a repair earns sixteen. In the ten ground-floor side rooms and passages, washing the floor and walls earns four points apiece. Other marks earn eight points each. The single meter reaches 100% at 2,672 points. You can keep exploring, trading and reviewing the journal afterward.
 
 Find the **freight lift** on the west side of the courtyard. Face the grille and press **E**. The second floor leads to the Choir Gallery and Vestry Archive. The top landing opens onto the nave roof. Both are cleanable from the start. Your cargo travels with you. **M** switches between floor plans.
 
 The Warden sells the **wash kit for 60 gold**. Equip the sponge and hold left click to lift smoke, ink, grime or the chalk and wax of the ritual drawing. Right-click to dip it into the bucket. One dip lasts for three marks. The soap is reusable.
+
+With the sponge equipped, aim at an exposed wall in either gallery, a side room, the nave or the upper storey. Scrubbing clears the whole wall section, including the dark streaks in the plaster. The two sides of the nave wash separately. The Survey Bell points to a stain in each unfinished section.
 
 Pay **120 gold** once at the **east courtyard workbench** to unlock crafting. Either purchase can come first. You can take loose materials to the Warden for gold or choose **Reclaim all** for one material at the bench. Untie sacks before reclaiming their contents. Stock stays at the bench. Finished parts travel with you. Aim at the damage and press **E** to fit one.
 
@@ -33,6 +35,8 @@ The **lemon tree** grows just inside the graveyard gate. Look for the fruit on t
 **Esc** pauses walking and displays the controls. The Warden’s return clock keeps running while you use the menus. The tabs across the pause menu also work as shortcuts during play. **X** tracks the Warden, **N** opens field notes, and **M** opens the map. Press the same key again to return from the notes or map.
 
 Move with **WASD**, hold **Shift** to run, press **Space** to jump and use the mouse to look around. Scroll the **wheel** to cycle through owned items, or open **Tab → Inventory** and select a card. The two slots at the bottom right show what you carry in your hand and on your belt. The bag works automatically.
+
+Use the **up and down arrows** beside the five main-hand cards to set your **scroll order**. The wheel moves down the list or back up, wrapping at either end. Locked tools and empty rolls keep their place until available. Changes save immediately. **Reset order** restores the original sequence. The belt lantern stays in its own slot.
 
 | In hand | Left click | Right click |
 | --- | --- | --- |
@@ -64,7 +68,7 @@ The camp by the pews comes apart piece by piece. Take the spectacles and leave t
 
 After buying the first bag, pick up a **roll of 12 empty sacks for 12 gold** at the Warden. Equip the roll and left-click a loose piece in a clump. Two to six pieces become one sack on the floor. Take it by hand or sweep it into the bag. It uses one slot in both your bag and the Warden’s hold. Its price includes every piece inside. Untying a sack leaves its contents on the floor and uses up the original bag.
 
-At **25%** you can buy a salvage robot for **420 gold**. A second costs **680**. Use **Tab → Call here** to assign one to the current area. The two units take turns answering. A robot needs at least eight seconds per piece. When its six slots fill, aim at it and press **E** to transfer what fits. The robot leaves room furnishings, sacks and drawers to you. After a reload, your robots wait near the nave entrance with their loads.
+At **25%** you can buy a salvage robot for **420 gold**. A second costs **680**. Use **Tab → Call here** to bring one to your area. The two units take turns answering. Each sweeps its current room first, then follows open routes on the same floor. If a robot shows **Idle**, open a path to more debris or call it to a different floor. A robot needs at least eight seconds per piece. When its six slots fill, aim at it and press **E** to transfer what fits. The robot leaves room furnishings, sacks and drawers to you. After a reload, the robots keep their loads and resume from the nave entrance. A full robot waits for you to unload it.
 
 The Warden holds **60 slots**. He accepts what fits and pays for that portion. A full hold sends him to the dump for **three minutes**. Every trade and purchase pauses until he returns. Your remaining items stay in your bag. **Tab** shows the load or time remaining. Buy more cargo space at his post to raise the limit to **100, 160, 240 and 360**.
 
@@ -94,4 +98,4 @@ Windows saves live in `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecratio
 
 Open **project.godot** with Godot 4.8 and allow the first import to finish, then press F5. Open **Blender/Temple.blend**, **Blender/Warden/Warden.blend** or **Blender/Items/Items.blend** in Blender 4.3 for the models. The GLBs in **assets** are ready for the engine. [Build and test notes](Guides/Development.md) cover the original generators, Windows export and the game checks.
 
-The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.4/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.
+The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v0.9.0-playtest.5/Reconsecration.html) remains available as a separate room-view edition. The first-person controls, Warden and new upgrade tree belong to the Godot game.

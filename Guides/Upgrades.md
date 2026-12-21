@@ -16,13 +16,13 @@ The shop opens with the bag, lantern, wash kit and Warden cargo hold. Each new b
 
 ## Washing and repairs
 
-The Warden sells the complete wash kit for 60 gold. Workbench access costs 120 gold at the eastern side of the courtyard. Both purchases are permanent and independent. Each wash earns eight restoration points. Each fitted replacement earns sixteen. The [recipe list](../README.md#restoring-the-temple) covers stained glass, paving and woodwork.
+The Warden sells the complete wash kit for 60 gold. Workbench access costs 120 gold at the eastern side of the courtyard. Both purchases are permanent and independent. Washing a side room or passage on the ground floor earns four points for its walls and four for its floor. Other marks earn eight each. Each fitted replacement earns sixteen. The [recipe list](../README.md#restoring-the-temple) covers stained glass, paving and woodwork.
 
 After you unlock the bench, the Warden can fetch lumber, stone, glass and metal. **Order materials** lists the remaining shortages. Each piece costs 45 gold. Combine up to 12 in one three-minute trip. The Warden delivers to the workbench and keeps his existing cargo. Stock up on tools before you send him out. The four lemons by the graveyard gate sell for 15 gold each and grow back in two minutes of active play.
 
 ## Light and sound
 
-A **15-gold lantern** clips to the belt and frees your main hand for the broom or Survey Bell. Middle-click to toggle the flame, or select the belt slot in **Tab → Inventory**. Turn the mouse wheel to cycle through the items you own. The bag holds your load through every switch.
+A **15-gold lantern** clips to the belt and frees your main hand for the broom or Survey Bell. Middle-click to toggle the flame, or select the belt slot in **Tab → Inventory**. Use the up and down arrows in Inventory to set the scroll order. Turn the mouse wheel to cycle through the available items. The bag holds your load through every switch.
 
 Temple Reconsecration rises with each piece taken into your hand or bag. At 1,336 of 2,672 restoration points the meter reads **50.00%**. Aim at the stationary Warden and **left-click** to deposit your load. Press **E** to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
 
@@ -42,7 +42,7 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 
 **For fewer dump trips**, buy cargo upgrades at his post and tie nearby pieces into one sack. A sale fills the hold in inventory order. Each sack and each journal find uses one slot. The Warden makes a three-minute round trip at capacity. Trade resumes when he docks. Away time is saved on exit.
 
-**For help in a busy room**, buy a floor robot at 25% for 420 gold. The second costs 680. Each robot fills six slots in 48 seconds at best. Call it from Inventory and use **E** to take its cargo. Moving a robot starts its pickup interval over. A broom can clear the same patch far faster.
+**For help in a busy room**, buy a floor robot at 25% for 420 gold. The second costs 680. Each robot fills six slots in 48 seconds at best. Call it from Inventory and use **E** to take its cargo. The robot follows open paths to other rooms on the same floor when it runs out of work. Calling a robot starts its pickup interval over. A broom can clear the same patch far faster.
 
 **For a faster sweep**, put gold into the broom. Ranks increase reach, tempo, pushing force and the width of the stroke. At IV the brass-bound broom catches metal along the sides of its arc. The final broom reaches 6.5 m. The stonework still stops a stroke. Switch to your hand to take a single object within 2.5 m.
 

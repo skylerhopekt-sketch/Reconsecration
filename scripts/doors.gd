@@ -148,6 +148,8 @@ func _obstruction(door: Door) -> String:
 		return "Step clear of the threshold"
 	if _warden_passage(door):
 		return "The Warden needs passage"
+	if _game.robots.in_threshold(door):
+		return "A robot is in the doorway"
 	for piece in _game.loose.motion.nearby(door.center, 1.65):
 		var d := door.offsets(piece.p)
 		if d.x < HALF_WIDTH and d.y < .33:

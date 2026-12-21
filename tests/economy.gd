@@ -567,6 +567,20 @@ func check_equipment(path: String) -> void:
 	var current := resumed.gold
 	check(current >= 15 and not resumed.buy_lantern() and resumed.gold == current and not resumed.lantern_lit, "single purchase")
 	check(resumed.toggle_lantern() and resumed.lantern_lit, "relight")
+	check(resumed.tool_order == Ledger.DEFAULT_TOOL_ORDER, "Default scroll order")
+	check(not resumed.move_tool(0,-1) and not resumed.move_tool(4,1) and not resumed.move_tool(5,1)
+			and not resumed.move_tool(0,2), "Bounded single-step changes")
+	check(resumed.move_tool(4,-1) and resumed.move_tool(0,1), "Reorder owned and future tools")
+	var changed := Ledger.new(path)
+	check(changed.load_game() and changed.tool_order == [1,0,2,4,3] and changed.lantern_lit
+			and changed.equipped == Ledger.HAND and changed.gold == current, "Saved wheel order keeps belt, hand and gold")
+	var custom: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for invalid in [null, "hand", [0,1], [1,1,2,3,4], [0,1,2,3,5], [0,1.5,2,3,4]]:
+		custom.tool_order = invalid
+		check(write_fixture(path,custom) and changed.load_game() and changed.tool_order == Ledger.DEFAULT_TOOL_ORDER
+				and changed.lantern_lit, "Malformed preferences reset independently")
+	resumed.reset_tool_order()
+	check(changed.load_game() and changed.tool_order == Ledger.DEFAULT_TOOL_ORDER, "Reset tool order persists")
 	for field in ["lantern", "lantern_lit", "equipped"]:
 		var invalid_values: Array = [1, "true", null] if field != "equipped" else [-1, 1, 2, 3, 4, 5, 1.5, true, "0", null]
 		for invalid in invalid_values:

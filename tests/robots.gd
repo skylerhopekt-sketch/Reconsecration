@@ -2,6 +2,7 @@ extends SceneTree
 ## Exercise real purchases, two interacting machines, unpaid storage and E.
 const Scene = preload("res://temple.tscn")
 const Ledger = preload("res://scripts/ledger.gd")
+const Plan = preload("res://scripts/storage_plan.gd")
 var game
 var slot := "user://sweeper-test-%d.json" % Time.get_ticks_usec()
 var failures := 0
@@ -34,17 +35,18 @@ func load_scene() -> void:
 	await ticks(8)
 
 
-func fund() -> void:
+func fund(clear_nave := false) -> void:
 	var book := Ledger.new(slot)
 	check(not book.robot_unlocked() and not book.buy_robot(), "New game starts without robots")
-	# Start on the grounds and continue into the Sanctuary if needed.
-	# Keep the nave intact for the robots.
-	for site in range(66, 96):
+	var sites := range(66, 96)
+	if clear_nave:
+		sites = range(6) + sites
+	for site in sites:
 		while book.left[site] > 0 and not book.robot_unlocked():
 			if book.clean(site) == 0:
 				break
 			book.sell()
-	check(book.work_done() * 4 == book.total_work() and book.robot_unlocked() and book.gold >= 1100,
+	check(book.work_done() == 668 and book.total_work() == 2672 and book.robot_unlocked() and book.gold >= 1100,
 			"Sales at the quarter mark fund two purchases")
 
 
@@ -63,6 +65,74 @@ func buy() -> void:
 	game.buy_robot()
 	check(game.book.robots == 2 and game.book.gold == gold - 1100, "Two Warden purchases")
 	check(not game.book.buy_robot(), "Limit of two sweepers")
+
+
+func seek_beyond_nave(phase: String) -> void:
+	var fleet = game.robots
+	var start: Vector3 = fleet.point(0)
+	var load_before: int = game.book.bins[Ledger.ROBOT_BIN].size()
+	await ticks(90)
+	check(fleet.point(0).distance_to(start) > .4, phase + " starts moving in the cleared nave")
+	for frame in 600:
+		fleet.tick(.1)
+		var pos: Vector3 = fleet.point(0)
+		var at := Vector2(pos.x,-pos.z)
+		var room: int = game.area_at(at)
+		check(game.loose._clear(at) and Plan.door_for_room(room) < 0, "Route respects closed side rooms")
+		if game.book.bins[Ledger.ROBOT_BIN].size() > load_before:
+			check(room != 0 and game.book.work_done() == 668, phase + " retrieves debris outside the nave")
+			return
+	check(false, phase + " failed to reach an adjacent area")
+
+
+func check_council_door() -> void:
+	# Leave the only available targets beyond the first locked threshold.
+	var door: int = Plan.ORDER[0]
+	var room := Plan.room_for_door(door)
+	var motion = game.loose.motion
+	for piece in motion._all.values():
+		if game.area_at(piece.p) != room:
+			piece.mesh.hide()
+			motion.remove(piece.id)
+	game.player.position = Vector3(-18.2,.02,-17.5)
+	aim(game.doors._doors[door].frame.global_position+Vector3.UP)
+	game.robots.deploy(0)
+	var contents: Array = game.book.bins[Ledger.ROBOT_BIN]
+	var before := contents.size()
+	for frame in 150:
+		game.robots.tick(.1)
+		var pos: Vector3 = game.robots.point(0)
+		check(game.area_at(Vector2(pos.x,-pos.z)) != room, "Robot stays outside locked Council Room")
+	check(contents.size() == before and game.doors.locked(door), "No pickups through locked door")
+	check(game.book.claim_key(Plan.KEYS[0]), "Claim Council Room key")
+	game.doors.interact(door)
+	check(game.doors.is_open(door), "Open Council Room with its key")
+	for frame in 450:
+		game.doors.tick(.1)
+		game.robots.tick(.1)
+		if contents.size() > before:
+			break
+	var end: Vector3 = game.robots.point(0)
+	check(contents.size() == before+1 and game.area_at(Vector2(end.x,-end.z)) == room,
+			"Robot resumes across newly opened door without a recall")
+
+
+func cleared_nave() -> void:
+	fund(true)
+	await load_scene()
+	check(game.book.remaining(0) == 0, "Nave cleared before first robot purchase")
+	game.player.position = Vector3(.25,.02,-3.75)
+	aim(game.warden.global_position)
+	await ticks(5)
+	game.open("tools")
+	game.buy_robot()
+	check(game.mode == "tools" and game.book.robots == 1, "Purchase at the Warden in the cleared nave")
+	game.back()
+	await seek_beyond_nave("Purchase")
+	await load_scene()
+	check(game.book.bins[Ledger.ROBOT_BIN].size() == 1, "First pickup survives reload")
+	await seek_beyond_nave("Reload")
+	check_council_door()
 
 
 func recall() -> void:
@@ -153,9 +223,10 @@ func run() -> void:
 	recall()
 	game.restart()
 	check(game.book.robots == 0 and game.robots.focus() == -1, "Restart removes robots")
+	await cleared_nave()
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if failures == 0:
-		print("PASS | Warden purchases, travel, targeting, bin limits, reload, manual unloading, recall, restart")
+		print("PASS | Warden purchases, travel, targeting, bin limits, reload, manual unloading, recall, restart, cleared nave, locked and reopened door")
 	quit(1 if failures else 0)
