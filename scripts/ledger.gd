@@ -11,6 +11,10 @@ const LEGACY_ROOMS := [0, 1, 2, 7, 15]
 const PILES := 6
 const VERSION := 3
 const BELL_PRICE := 240
+const LANTERN_PRICE := 15
+const HAND := 0
+const BROOM := 1
+const SURVEY_BELL := 2
 # Allow a position and yaw for all 1,632 pieces, including JSON overhead.
 const MAX_SAVE_BYTES := 192 * 1024
 # Historical purchases keep their actual price, even after the shop changes.
@@ -33,6 +37,9 @@ var scrap: int = 0
 var levels: Array[int] = [0, 0, 0, 0]
 var station: int = 0
 var bell: bool = false
+var lantern: bool = false
+var lantern_lit: bool = false
+var equipped: int = HAND
 var left: Array[int] = []
 var masks: Array[int] = []
 # Original pile and slot stay fixed even when a piece crosses into another room.
@@ -45,6 +52,7 @@ var _previous_path: String
 var _old_levels: Array[int] = []
 var _old_load: int = 0
 var _legacy_progress: bool = false
+var _claimed: Array[bool] = []
 var _find_by_pile: Dictionary = {}
 var _find_by_id: Dictionary = {}
 
@@ -111,6 +119,11 @@ func _start() -> void:
 	levels.fill(0)
 	station = 0
 	bell = false
+	lantern = false
+	lantern_lit = false
+	equipped = HAND
+	_claimed.resize(finds.size())
+	_claimed.fill(false)
 	sold.resize(finds.size())
 	sold.fill(false)
 	left.clear()
@@ -174,6 +187,40 @@ func buy_bell() -> bool:
 		return false
 	gold -= BELL_PRICE
 	bell = true
+	save_game()
+	return true
+
+
+func buy_lantern() -> bool:
+	if lantern or gold < LANTERN_PRICE:
+		return false
+	gold -= LANTERN_PRICE
+	lantern = true
+	lantern_lit = true
+	save_game()
+	return true
+
+
+func toggle_lantern() -> bool:
+	if not lantern:
+		return false
+	lantern_lit = not lantern_lit
+	save_game()
+	return true
+
+
+func _available(index: int, owns_broom: bool, owns_bell: bool) -> bool:
+	return index == HAND or (index == BROOM and owns_broom) or (index == SURVEY_BELL and owns_bell)
+
+
+func can_equip(index: int) -> bool:
+	return _available(index, levels[0] > 0, bell)
+
+
+func equip(index: int) -> bool:
+	if index == equipped or not can_equip(index):
+		return false
+	equipped = index
 	save_game()
 	return true
 
@@ -290,22 +337,29 @@ func sell() -> int:
 	return gain
 
 
-# The pile itself records discovery, including work done on an earlier release.
-# A find takes no bag space. Its sale has a fixed price and its own receipt.
+# Clearing a pile reveals a find. Picking it up records a separate journal entry.
 func find_at(pile: int) -> int:
 	return int(_find_by_pile.get(pile, -1))
 
 
-func discovered(index: int) -> bool:
+func exposed(index: int) -> bool:
 	return index >= 0 and index < finds.size() and left[int(finds[index]["pile"])] == 0
 
 
+func claim_find(index: int) -> bool:
+	if not exposed(index) or _claimed[index]:
+		return false
+	_claimed[index] = true
+	save_game()
+	return true
+
+
+func discovered(index: int) -> bool:
+	return index >= 0 and index < finds.size() and _claimed[index]
+
+
 func found_count() -> int:
-	var count: int = 0
-	for i in range(finds.size()):
-		if discovered(i):
-			count += 1
-	return count
+	return _claimed.count(true)
 
 
 func finds_value() -> int:
@@ -347,9 +401,12 @@ func sell_finds() -> int:
 
 
 func save_game() -> bool:
-	# IDs keep the receipt attached to the item if the catalogue is reordered.
+	# IDs preserve journal entries and receipts when the catalogue is reordered.
+	var claimed_ids: Array[String] = []
 	var sold_ids: Array[String] = []
 	for i in range(finds.size()):
+		if _claimed[i]:
+			claimed_ids.append(str(finds[i]["id"]))
 		if sold[i]:
 			sold_ids.append(str(finds[i]["id"]))
 	var moved: Array = []
@@ -360,6 +417,8 @@ func save_game() -> bool:
 	var state: Dictionary = {
 		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap, "station": station,
 		"poses": moved, "bell": bell,
+		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped,
+		"claimed_find_ids": claimed_ids,
 		"levels": levels, "left": left, "masks": masks, "hand": [hand.x, hand.y], "legacy": _legacy_progress,
 		"sold_find_ids": sold_ids, "old_levels": _old_levels, "old_load": _old_load
 	}
@@ -452,8 +511,10 @@ func _starting_ranks(previous: Array[int]) -> Array[int]:
 	return [broom, bag, previous[2], 0]
 
 
-func _spent(ranks: Array[int], previous: Array[int], owns_bell: bool) -> int:
+func _spent(ranks: Array[int], previous: Array[int], owns_bell: bool, owns_lantern: bool) -> int:
 	var total: int = BELL_PRICE if owns_bell else 0
+	if owns_lantern:
+		total += LANTERN_PRICE
 	var start: Array[int] = _starting_ranks(previous)
 	for i in range(previous.size()):
 		for rank in range(previous[i]):
@@ -465,7 +526,22 @@ func _spent(ranks: Array[int], previous: Array[int], owns_bell: bool) -> int:
 
 
 func total_earned() -> int:
-	return gold + _spent(levels, _old_levels, bell)
+	return gold + _spent(levels, _old_levels, bell, lantern)
+
+
+func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
+	if not ids is Array or ids.size() > finds.size():
+		return false
+	flags.resize(finds.size())
+	flags.fill(false)
+	for key: Variant in ids:
+		if typeof(key) != TYPE_STRING or not _find_by_id.has(key):
+			return false
+		var index: int = int(_find_by_id[key])
+		if flags[index]:
+			return false
+		flags[index] = true
+	return true
 
 
 # A bad position falls back to the authored spawn. Collection masks always win.
@@ -575,13 +651,26 @@ func _restore(state: Dictionary, expected: int) -> bool:
 				collected_trash += units - n
 
 	var new_bell: bool = false
+	var new_lantern: bool = false
+	var new_lantern_lit: bool = false
+	var new_equipped := BROOM if new_levels[0] > 0 else HAND
 	if expected == VERSION:
-		if typeof(state.get("bell", false)) != TYPE_BOOL:
-			return false
+		for field in ["bell", "lantern", "lantern_lit"]:
+			if typeof(state.get(field, false)) != TYPE_BOOL:
+				return false
 		new_bell = state.get("bell", false)
 		if new_bell and (collected_trash + collected_scrap) * 2 < total_pieces():
 			return false
-	var spent: int = _spent(new_levels, previous, new_bell)
+		new_lantern = state.get("lantern", false)
+		new_lantern_lit = state.get("lantern_lit", false)
+		if new_lantern_lit and not new_lantern:
+			return false
+		if not _within(state.get("equipped", new_equipped), SURVEY_BELL):
+			return false
+		new_equipped = int(state.get("equipped", new_equipped))
+		if not _available(new_equipped, new_levels[0] > 0, new_bell):
+			return false
+	var spent: int = _spent(new_levels, previous, new_bell, new_lantern)
 	if not _within(state.get("trash"), collected_trash) or not _within(state.get("scrap"), collected_scrap):
 		return false
 	var held_trash: int = int(state["trash"])
@@ -599,24 +688,25 @@ func _restore(state: Dictionary, expected: int) -> bool:
 	if expected == VERSION:
 		if not _within(state.get("old_load", 0), original_limit) or int(state.get("old_load", 0)) != imported_load:
 			return false
-	# Older saves have no receipts. Every receipt must refer to one cleared pile.
-	if typeof(state.get("sold_find_ids", [])) != TYPE_ARRAY:
-		return false
-	var sold_ids: Array = state.get("sold_find_ids", [])
-	if sold_ids.size() > finds.size() or (importing and not sold_ids.is_empty()):
-		return false
+	# Earlier releases journaled every find automatically when its pile emptied.
+	var auto_claim := expected < VERSION or not state.has("claimed_find_ids")
+	var new_claimed: Array[bool] = []
 	var new_sold: Array[bool] = []
-	new_sold.resize(finds.size())
-	new_sold.fill(false)
+	if not _read_find_ids(state.get("claimed_find_ids", []), new_claimed):
+		return false
+	if not _read_find_ids(state.get("sold_find_ids", []), new_sold):
+		return false
 	var find_gold: int = 0
-	for key: Variant in sold_ids:
-		if typeof(key) != TYPE_STRING or not _find_by_id.has(key):
+	for i in range(finds.size()):
+		var cleared := new_left[int(finds[i]["pile"])] == 0
+		if auto_claim:
+			new_claimed[i] = cleared
+		if new_claimed[i] and not cleared:
 			return false
-		var index: int = int(_find_by_id[key])
-		if new_sold[index] or new_left[int(finds[index]["pile"])] != 0:
-			return false
-		new_sold[index] = true
-		find_gold += int(finds[index]["gold"])
+		if new_sold[i]:
+			if importing or not new_claimed[i]:
+				return false
+			find_gold += int(finds[i]["gold"])
 
 	var sold_trash: int = collected_trash - held_trash
 	var sold_scrap: int = collected_scrap - held_scrap
@@ -632,6 +722,10 @@ func _restore(state: Dictionary, expected: int) -> bool:
 	levels = new_levels
 	station = new_station
 	bell = new_bell
+	lantern = new_lantern
+	lantern_lit = new_lantern_lit
+	equipped = new_equipped
+	_claimed = new_claimed
 	sold = new_sold
 	left = new_left
 	masks = new_masks

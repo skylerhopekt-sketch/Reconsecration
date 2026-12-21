@@ -48,9 +48,9 @@ func key(code: Key, down: bool) -> void:
 	Input.flush_buffered_events()
 
 
-func broom(down: bool) -> void:
+func mouse(button: MouseButton, down: bool) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = button
 	event.pressed = down
 	game._input(event)
 
@@ -59,6 +59,30 @@ func aim(point: Vector3) -> void:
 	var offset: Vector3 = point - game.eyes.global_position
 	game.player.rotation.y = atan2(-offset.x, -offset.z)
 	game.eyes.rotation.x = atan2(offset.y, Vector2(offset.x, offset.z).length())
+
+
+func movement() -> void:
+	# Keep the same duration for each key, including time to come to rest.
+	game.player.position = Vector3(0, .03, -17.5)
+	await ticks(10)
+	var origin: Vector2 = game.plan()
+	var stride := 0.0
+	for code in [KEY_A, KEY_D, KEY_S, KEY_W]:
+		if code == KEY_W:
+			key(KEY_SHIFT, true)
+		key(code, true)
+		await ticks(24)
+		key(code, false)
+		key(KEY_SHIFT, false)
+		await ticks(15)
+		var offset: Vector2 = game.plan() - origin
+		match code:
+			KEY_A: check(offset.x < -1, "A strafes left")
+			KEY_D: check(offset.length() < .05, "D returns to the centre of the aisle")
+			KEY_S:
+				stride = -offset.y
+				check(stride > 1, "S walks backwards")
+			KEY_W: check(offset.y > stride * .5, "Shift and W run faster than a walk")
 
 
 func walk_through_litter() -> void:
@@ -105,7 +129,7 @@ func prepare_galleries() -> void:
 	book.poses[Vector2i(39, 0)] = Vector3(16.3, 17.5, 0)
 	check(book.save_game(), "Saved the collision setup")
 	await load_scene()
-	check(game.broom_equipped and game.push_mode and game.book.trash == game.book.capacity(),
+	check(game.book.equipped == 1 and game.book.trash == game.book.capacity(),
 			"Start push test with a full bag and equipped broom")
 
 
@@ -116,8 +140,11 @@ func push_into_item() -> void:
 	aim(first)
 	await ticks(10)
 	check(game.book.power() == 1 and game.target == 38, "First broom targets one item")
-	broom(true)
-	broom(false)
+	key(KEY_B, true)
+	key(KEY_B, false)
+	await ticks(2)
+	mouse(MOUSE_BUTTON_LEFT, true)
+	mouse(MOUSE_BUTTON_LEFT, false)
 	await ticks(2)
 	check(game.loose.piece(38, 0).position.x > first.x and game.loose.piece(39, 0).position == second,
 			"Only the first item moves before contact")
@@ -133,12 +160,12 @@ func push_against_wall() -> void:
 	game.player.position = Vector3(start.x, .03, start.z + 1.5)
 	aim(start)
 	await ticks(10)
-	broom(true)
+	mouse(MOUSE_BUTTON_LEFT, true)
 	var furthest := -start.z
 	for frame in range(160):
 		await physics_frame
 		furthest = maxf(furthest, -game.loose.spot(EAST, 0).z)
-	broom(false)
+	mouse(MOUSE_BUTTON_LEFT, false)
 	await ticks(90)
 	check(furthest > 18.85 and furthest <= 19.25, "Scrap stopped at passage wall, y = %.3f" % furthest)
 
@@ -152,7 +179,7 @@ func push_down_gallery() -> void:
 	var walking := false
 	var closest := INF
 	var strokes := 0
-	broom(true)
+	mouse(MOUSE_BUTTON_LEFT, true)
 	for frame in range(720):
 		var spot: Vector3 = game.loose.spot(WEST, 0)
 		if spot.x - start.x >= 7.0:
@@ -167,7 +194,7 @@ func push_down_gallery() -> void:
 		await physics_frame
 		if game.wait > prior_wait:
 			strokes += 1
-	broom(false)
+	mouse(MOUSE_BUTTON_LEFT, false)
 	key(KEY_W, false)
 	await ticks(120)
 	var finish: Vector3 = game.loose.spot(WEST, 0)
@@ -182,6 +209,7 @@ func push_down_gallery() -> void:
 
 func run() -> void:
 	await load_scene()
+	await movement()
 	await walk_through_litter()
 	var origin: Vector3 = game.loose.spot(WEST, 0)
 	await prepare_galleries()
@@ -199,20 +227,34 @@ func run() -> void:
 	check(finish.distance_to(game.loose.spot(WEST, 0)) < .01 and game.book.poses.has(Vector2i(WEST, 0)),
 			"Displaced item survived reload")
 	game.player.position = Vector3(.25, .02, -3.75)
-	key(KEY_Q, true)
-	await ticks(2)
-	key(KEY_Q, false)
-	check(game.book.price() == 0 and game.book.gold == gold + price, "Warden accepted original cargo")
-	game.player.position = Vector3(finish.x - 1.2, .03, finish.z)
-	aim(finish)
-	await ticks(10)
-	check(game.target == WEST and game.target_slot == 0 and game.guide_distance == 0,
-			"Aim locates the moved piece without a salvage guide")
+	aim(game.warden.global_position)
+	await ticks(3)
 	key(KEY_E, true)
 	await ticks(2)
 	key(KEY_E, false)
+	check(game.book.price() == 0 and game.book.gold == gold + price, "Warden accepted original cargo")
+	mouse(MOUSE_BUTTON_WHEEL_UP, true)
+	mouse(MOUSE_BUTTON_WHEEL_UP, false)
+	game.player.position = Vector3(finish.x - 1.2, .03, finish.z)
+	aim(finish)
+	await ticks(10)
+	check(game.book.equipped == 0 and game.target == WEST and game.target_slot == 0 and game.guide_distance == 0,
+			"Aim locates the moved piece without a salvage guide")
+	mouse(MOUSE_BUTTON_RIGHT, true)
+	await ticks(75)
+	var nudged: Vector3 = game.loose.spot(WEST, 0)
+	await ticks(45)
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	check(nudged.distance_to(finish) > .05 and nudged.is_equal_approx(game.loose.spot(WEST, 0))
+			and game.book.masks == masks and game.book.price() == 0, "Holding right click by hand nudges once")
+	game.player.position = Vector3(nudged.x - 1.2, .03, nudged.z)
+	aim(nudged)
+	await ticks(3)
+	mouse(MOUSE_BUTTON_LEFT, true)
+	mouse(MOUSE_BUTTON_LEFT, false)
+	await ticks(2)
 	check(game.book.left[WEST] == 0 and game.book.trash == 1 and not game.book.poses.has(Vector2i(WEST, 0)),
-			"E collects the moved item and clears its saved position")
+			"Left click collects the moved item and clears its saved position")
 	game.restart()
 	check(game.book.poses.is_empty() and game.loose.piece(WEST, 0).is_visible_in_tree()
 			and origin.is_equal_approx(game.loose.spot(WEST, 0)), "New vigil resets positions and visibility")
@@ -220,6 +262,6 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if not failures:
-		print("PASS | boots, item and wall contact, full bag, %.2f m gallery push, save, pickup and reset" %
+		print("PASS | WASD, sprint, boots, item and wall contact, full bag, %.2f m gallery push, save, hand nudge, pickup and reset" %
 				(finish.x - origin.x))
 	quit(1 if failures else 0)

@@ -52,23 +52,45 @@ func stay_out_of_range() -> void:
 	check(not game._in_range(), "Expected a distant Warden")
 
 
+func mouse(button: MouseButton, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = down
+	game._input(event)
+
+
 func test_broom() -> void:
-	# Aim at scrap just beyond hand reach, then toggle the same physical
-	# broom off and back on without changing the camera or the ledger.
 	var point: Vector3 = game.loose.spot(1, 0)
 	game.player.position = Vector3(point.x, .01, point.z + 2.85)
 	look(point)
 	check(game.broom_equipped and game._pick() == 1 and game.target_slot == 0, "Extended broom reach")
-	var button := InputEventMouseButton.new()
-	button.button_index = MOUSE_BUTTON_RIGHT
-	button.pressed = true
-	game._input(button)
+	mouse(MOUSE_BUTTON_RIGHT, true)
+	mouse(MOUSE_BUTTON_WHEEL_UP, true)
 	check(not game.broom_equipped and game.sweep() == 0, "Stowed broom swept an item")
 	check(game._pick() != 1 or game.target_slot != 0, "Hand reached beyond 2.5 m")
-	game._input(button)
-	await press(KEY_B)
-	check(game.broom_equipped and game.sweep() == 1 and game.book.masks[1] == 1
-			and game.book.scrap == 1 and not game.loose.piece(1,0).visible, "First gather stroke")
+	mouse(MOUSE_BUTTON_WHEEL_DOWN, true)
+	await physics_frame
+	check(game.broom_equipped and game.book.scrap == 0, "Equipping leaked a held action")
+	mouse(MOUSE_BUTTON_RIGHT, true)
+	await press(KEY_ESCAPE)
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	await press(KEY_ESCAPE)
+	check(game.book.scrap == 0 and game.mode == "walk", "Pause leaked a click")
+	mouse(MOUSE_BUTTON_RIGHT, true)
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	await physics_frame
+	await physics_frame
+	check(game.book.masks[1] == 1 and game.book.scrap == 1
+			and not game.loose.piece(1,0).visible, "Right-click gather")
+
+
+func face_find() -> void:
+	var p := game.find_points[0]
+	game.player.position = Vector3(p.x, .02, p.z + 1.15)
+	look(p)
+	await physics_frame
+	await physics_frame
+	check(game.focus_kind == "find" and game.focus_index == 0, "Focus the painting")
 
 
 func run() -> void:
@@ -81,7 +103,7 @@ func run() -> void:
 	var book := game.book
 	check(game.hud.game == game, "HUD binding")
 	await press(KEY_ESCAPE)
-	await press(KEY_J)
+	game.hud._action("finds")
 	check(game.mode == "finds" and not book.discovered(0), "Locked journal")
 	await press(KEY_END)
 	check(game.selected == 24, "Last journal entry")
@@ -91,18 +113,25 @@ func run() -> void:
 	check(book.gold == 0, "Locked sale")
 	await press(KEY_ESCAPE)
 	check(game.mode == "pause", "Journal return")
-	await press(KEY_P)
+	game.hud._action("map")
 	check(game.mode == "map", "Map")
-	await press(KEY_P)
+	await press(KEY_ESCAPE)
 	check(game.mode == "pause", "Map return")
 	await press(KEY_ESCAPE)
 	check(book.capacity() == 1 and book.found_count() == 0, "Empty hands at spawn")
+	await face_find()
+	await press(KEY_E)
+	check(not book.exposed(0) and not book.discovered(0) and book.total_left() == 1632,
+			"Inspecting the painting took something")
 	var units := book.left[0]
 	for piece in range(units):
 		var p: Vector3 = game.loose.spot(0,piece)
 		game.player.position = Vector3(p.x,.01,p.z+1.1)
 		look(p)
-		check(game.collect(0) == 1, "Collect first pile slot %d" % piece)
+		mouse(MOUSE_BUTTON_LEFT, true)
+		mouse(MOUSE_BUTTON_LEFT, false)
+		await physics_frame
+		await physics_frame
 		check(book.masks[0] == (1 << (piece+1))-1, "Wrong individual piece")
 		if piece == units - 1:
 			break
@@ -111,14 +140,19 @@ func run() -> void:
 			look(game.loose.spot(0,1))
 			check(game.collect(0) == 0, "Hand capacity exceeded")
 			stay_out_of_range()
-			await press(KEY_Q)
+			await press(KEY_E)
 			check(book.gold == 0 and book.price() == 1, "Remote sale accepted")
 		check(meet_warden(), "Could not approach the Warden")
-		await press(KEY_Q)
+		await press(KEY_E)
 		check(book.price() == 0 and book.gold == piece+1, "Hand-carried receipt %d" % piece)
-	check(game.pickup == 0 and book.found_count() == 1, "Discovery toast")
+	check(book.exposed(0) and not book.discovered(0) and book.sell_find(0) == 0,
+			"Painting must remain in place until recovered")
+	await face_find()
+	await press(KEY_E)
+	check(game.pickup == 0 and book.found_count() == 1 and not game.find_models[0].visible,
+			"E recovers the painting while the hand is full")
 	stay_out_of_range()
-	await press(KEY_J)
+	game.hud._action("finds")
 	check(game.selected == 0 and game.pickup == -1, "Show latest discovery")
 	var held := book.price()
 	var earned := book.gold
@@ -128,19 +162,20 @@ func run() -> void:
 	game.trade(true)
 	check(book.gold == earned + value and book.sold[0] and book.sale_total() == value, "Journal receipt or duplicate sale")
 	check(book.price() == held and held == 1, "Journal altered the carried item")
-	await press(KEY_J)
+	game.hud._action("finds")
 	check(meet_warden(), "Final first-pile handover")
-	await press(KEY_Q)
+	await press(KEY_E)
 	var gross := held + earned + value
 	check(book.gold == gross, "Ordinary receipt after the journal sale")
-	await press(KEY_U)
-	await press(KEY_1)
+	await press(KEY_E)
+	check(game.mode == "tools", "Warden opens shop")
+	game.hud._action("buy", 0)
 	check(book.levels[0] == 0 and book.gold == gross and gross >= 20, "Premature broom purchase")
-	await press(KEY_2)
+	game.hud._action("buy", 1)
 	check(book.capacity() == 5 and book.gold == gross-5 and book.locked(0), "Five-slot bag")
-	await press(KEY_2)
+	game.hud._action("buy", 1)
 	check(book.capacity() == 10 and book.gold == gross-19 and not book.locked(0), "Ten-slot bag")
-	await press(KEY_1)
+	game.hud._action("buy", 0)
 	check(book.levels[0] == 1 and book.gold == gross-39 and book.reach() > 2.5, "First broom")
 	check(not book.locked(2) and book.locked(3) and book.total_earned() == gross, "Sorting and Warden prerequisites")
 	await press(KEY_ESCAPE)
@@ -157,5 +192,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_file))
 	if errors == 0:
-		print("PASS | journal, six individual pickups, remote rejection, Warden receipts, bags, broom toggle, stroke and save")
+		print("PASS | journal, six individual pickups, remote rejection, Warden receipts, manual recovery, equipment changes, input cancellation, stroke and save")
 	quit(0 if errors == 0 else 1)

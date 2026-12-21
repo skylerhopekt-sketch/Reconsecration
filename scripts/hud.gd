@@ -55,7 +55,12 @@ const MARKS := [
 	"gate","quit","restart","save","warning","back","trade","push",
 	"nave","hall","council","archive","vestry","laundry","music","bell",
 	"font","court","graves","altar","drawing","minus","fit","close",
-	"survey","landmark"
+	"survey","landmark","door","wheel","middle_mouse","kit","lamp_off","nudge"
+]
+const MAIN_ITEMS := [
+	["hand","Hand","Take one piece","Nudge a piece"],
+	["broom","Broom","Push debris","Gather into bag"],
+	["survey","Survey Bell","Ring","Silence"]
 ]
 const AREAS := [
 	"nave", "hall", "council", "archive", "vestry", "laundry", "hall", "drawing",
@@ -64,9 +69,10 @@ const AREAS := [
 const GLYPHS := {
 	"walk":"gate","quit":"quit","reset":"warning","restart":"restart","help":"help",
 	"finds":"journal","map":"map","tools":"armory","notes":"notes","back":"back",
-	"hide":"eye","mute":"mute","confirm":"check","single":"trade","review":"trade",
+	"mute":"mute","confirm":"check","single":"trade","review":"trade",
 	"cancel":"back","smaller":"minus","larger":"plus","fit":"fit","width":"reach",
-	"actual":"eye","end":"check","pause":"pause","front":"nave"
+	"actual":"eye","end":"check","pause":"pause","front":"nave",
+	"kit":"kit","guide":"compass","station":"station"
 }
 const VERDIGRIS := Color("9bd2c6")
 
@@ -110,128 +116,40 @@ func _corners(box: Rect2, tint: Color) -> void:
 			_diamond(p+(h+v)*6,2.5,tint)
 
 
-func _shortcut(at: Vector2, symbol: String, key: String, ink: Color = GOLD) -> void:
-	_icon(symbol,at,25,ink)
-	_key(at+Vector2(31,0),key,42 if key.length()>1 else 24)
-
-
 func _reconsecration(at: Vector2) -> void:
 	_label("Temple Reconsecration",at.x,at.y,182,16,PAPER)
 	_label(book.progress_text(),at.x+188,at.y,78,17,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-func _inventory(at: Vector2, count: int, full: bool, handover: bool) -> void:
+func _load(at: Vector2, count: int, full: bool) -> void:
 	var capacity: int = book.capacity()
-	var hue := BRIGHT if full else GOLD
-	_badge("hand" if capacity == 1 else "bag",at+Vector2(25,19),25,hue)
-	_label("Hand" if capacity == 1 else "Bag",at.x+66,at.y+12,80,20,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_label("%d / %d" % [count,capacity],at.x+150,at.y+12,118,18,hue,HORIZONTAL_ALIGNMENT_RIGHT)
-	var segments := mini(capacity,10)
-	var step := 202.0/segments
-	for k in segments:
-		var start := at+Vector2(66+k*step,25)
-		var filled := clampf(float(count)*segments/capacity-k,0.0,1.0)
-		var length := step-3
-		draw_rect(Rect2(start, Vector2(length,6)),Color("494641"))
-		if filled > 0:
-			draw_rect(Rect2(start,Vector2(length*filled,6)),hue)
-		draw_rect(Rect2(start,Vector2(length,6)),RULE,false)
-	_icon("trash",at+Vector2(15,68),29,PAPER)
-	_label(str(book.trash),at.x+36,at.y+74,47,18,IVORY)
-	_icon("scrap",at+Vector2(90,68),29,PAPER)
-	_label(str(book.scrap),at.x+110,at.y+74,41,18,IVORY)
-	_icon("arrow",at+Vector2(160,68),22,MUTED)
-	_icon("gold",at+Vector2(198,68),29,BRIGHT)
-	_label(str(book.price()),at.x+219,at.y+74,72,18,BRIGHT)
+	var ink := BRIGHT if full else PAPER
+	_icon("hand" if capacity == 1 else "bag",at,32,ink)
+	_label("%d / %d" % [count,capacity],at.x+26,at.y+7,106,20,ink)
 	if count > 0:
-		_icon("trade" if handover else "warden",at+Vector2(14,106),25,hue)
-		_label(_cargo_hint(handover),at.x+36,at.y+112,301,15,IVORY)
-	else:
-		_label("Trash  %d g     ·     Scrap  %d g" % [1+book.bonus(),3+book.bonus()],at.x,at.y+111,270,14,PAPER)
+		var width := plain.get_string_size("%d / %d" % [count,capacity],HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+		var mark := at+Vector2(width+59,0)
+		_diamond(mark-Vector2(14,0),2.5,RULE)
+		_icon("gold",mark+Vector2(11,0),23,GOLD)
+		_label(str(book.price()),mark.x+30,mark.y+6,98,17,GOLD)
 
 
-func _bell_hint(at: Vector2) -> void:
-	if book.total_left() == 0:
-		return
-	if book.bell:
-		var hint := "Survey Bell"
-		var ink := GOLD
-		if game.ping_time > 0:
-			hint = "Tracking   ·   %d s" % ceili(game.ping_time)
-			ink = BRIGHT
-		elif game.ping_wait > 0:
-			hint = "Ready in %d s" % ceili(game.ping_wait)
-			ink = MUTED
-		_icon("survey",at+Vector2(-15,0),29,ink)
-		_key(at+Vector2(-194,0),"G",26,ink)
-		_label(hint,at.x-170,at.y+5,126,15,ink,HORIZONTAL_ALIGNMENT_RIGHT)
-	elif book.bell_unlocked() and book.total_left() > 0 and game.near_warden():
-		_icon("survey",at+Vector2(-15,0),29,GOLD)
-		_key(at+Vector2(-194,0),"5")
-		_label("Survey Bell   ·   %d g" % book.BELL_PRICE,at.x-172,at.y+5,133,14,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+func _lantern_symbol() -> String:
+	return "lamp" if book.lantern_lit else "lamp_off"
 
 
 func _equipment(at: Vector2) -> void:
-	_bell_hint(at+Vector2(0,-35))
-	var upgrades := 0
-	for i in book.tools.size():
-		if not book.locked(i) and book.cost(i) >= 0 and book.cost(i) <= book.gold and not book.completed:
-			upgrades += 1
-	var ink := BRIGHT if upgrades else GOLD
-	_key(at+Vector2(-194,3),"U")
-	_label("Upgrades",at.x-174,at.y+10,107,20,ink,HORIZONTAL_ALIGNMENT_RIGHT,serif)
-	_badge("armory",at+Vector2(-26,15),25,ink)
-	if upgrades:
-		draw_circle(at+Vector2(-7,-4),11,GOLD)
-		_center(str(upgrades),at.x-7,at.y,20,13,INK)
-	if book.completed:
-		_label("Vigil complete",at.x-252,at.y+38,188,15,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
-	elif book.levels[1] < 2 or book.levels[0] == 0:
-		var i := 1 if book.levels[1] < 2 else 0
-		_icon("bag" if i == 1 else "broom",at+Vector2(-195,32),23,GOLD)
-		var step := "%d slots" % int(book.tools[1].values[book.levels[1]+1]) if i == 1 else "Straw"
-		_label(step,at.x-176,at.y+37,64,14,PAPER)
-		_icon("gold",at+Vector2(-108,32),20,GOLD)
-		_label(str(book.cost(i)),at.x-93,at.y+37,38,15,BRIGHT)
-	else:
-		var tool := "hand"
-		if game.broom_equipped:
-			tool = "push" if game.push_mode else "broom"
-		_icon(tool,at+Vector2(-193,33),25,GOLD)
-		_label("%.1f m" % (book.reach() if game.broom_equipped else 2.5),at.x-173,at.y+38,64,15,PAPER)
-		_icon("magnet" if book.levels[0] >= 4 else "reach",at+Vector2(-108,33),21,GOLD)
-		_label("×%d" % (book.power() if game.broom_equipped else 1),at.x-92,at.y+38,42,15,PAPER)
-	_shortcut(at+Vector2(-199,81),"compass","X")
-	_shortcut(at+Vector2(-120,81),"notes","N")
-	if book.levels[3] >= 2:
-		_shortcut(at+Vector2(-42,81),"station","R")
-	else:
-		_shortcut(at+Vector2(-42,81),"eye","H")
-
-
-func _field_keys(at: Vector2) -> void:
-	if book.levels[0] == 0:
-		_icon("walk",at+Vector2(-150,0),23,PAPER)
-		_key(at+Vector2(-100,0),"WASD",57)
-		_icon("speed",at+Vector2(-23,0),24,PAPER)
-		_key(at+Vector2(23,0),"Shift",51)
-		_shortcut(at+Vector2(107,0),"lamp","F")
-	elif game.broom_equipped:
-		var pushing: bool = game.push_mode
-		_shortcut(at+Vector2(-215,0),"hand","E")
-		_icon("left_mouse",at+Vector2(-121,0),24,BRIGHT)
-		_icon("push" if pushing else "bag",at+Vector2(-91,0),25,BRIGHT)
-		_label("Push" if pushing else "Gather",at.x-71,at.y+5,65,15,BRIGHT)
-		_key(at+Vector2(19,0),"B")
-		_label("Gather" if pushing else "Push",at.x+40,at.y+5,64,14,IVORY)
-		_icon("right_mouse",at+Vector2(141,0),24,PAPER)
-		_label("Stow",at.x+160,at.y+5,58,14,IVORY)
-	else:
-		_shortcut(at+Vector2(-143,0),"hand","E")
-		_icon("right_mouse",at+Vector2(-25,0),24,PAPER)
-		_label("Equip",at.x-5,at.y+5,69,14,IVORY)
-		_icon("left_mouse",at+Vector2(90,0),24,PAPER)
-		_label("Take",at.x+108,at.y+5,59,14,IVORY)
+	var hand := at-Vector2(63,0)
+	_badge(MAIN_ITEMS[book.equipped][0],hand,23,BRIGHT)
+	_diamond(hand-Vector2(0,30),3.5,GOLD)
+	_badge(_lantern_symbol(),at,21,BRIGHT if book.lantern_lit else Color("90897b"))
+	if not book.lantern:
+		var lock := at+Vector2(14,13)
+		draw_circle(lock,10,INK)
+		_icon("lock",lock,15,MUTED)
+	if game.ping_time > 0 or (book.equipped == 2 and game.ping_wait > 0):
+		var seconds: float = game.ping_time if game.ping_time > 0 else game.ping_wait
+		_label("%d s" % ceili(seconds),hand.x-99,hand.y+5,58,15,BRIGHT if game.ping_time > 0 else MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _ready() -> void:
@@ -315,7 +233,7 @@ func _beacon_position() -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	# Test the sightline in physics time. The compass still points around walls.
-	if game == null or game.mode != "walk" or game.hidden_ui or game.book == null \
+	if game == null or game.mode != "walk" or game.book == null \
 			or (game.book.trash + game.book.scrap == 0 and not game.guide_warden) or game.near_warden():
 		beacon_visible = false
 		beacon_wait = 0
@@ -373,14 +291,6 @@ func _station_label() -> String:
 	return caption % book.rooms[book.station].name
 
 
-func _cargo_hint(nearby: bool) -> String:
-	if book.trash + book.scrap == 0:
-		return "Trash  %d g    ·    Scrap  %d g" % [1+book.bonus(),3+book.bonus()]
-	if nearby:
-		return "Q    Hand over   ·   %d gold" % book.price()
-	return "%s   ·   %d gold" % [_station_label(), book.price()]
-
-
 func _compass(to_warden: bool) -> void:
 	var point := Vector2(size.x*.5, size.y-108)
 	var axis := Vector2.UP.rotated(game.guide_angle)
@@ -410,13 +320,13 @@ func _draw() -> void:
 		else:
 			marked_site = -1
 	if page == "walk":
-		if not game.hidden_ui:
-			_walk()
+		_walk()
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color("05080ac0"))
 	match page:
 		"front": _front()
 		"pause": _pause()
+		"kit": _kit()
 		"map": _map()
 		"tools": _tools()
 		"finds": _finds()
@@ -445,9 +355,6 @@ func _walk() -> void:
 		_copy(room.note,40,124,353,17,false,Color(PAPER,alpha))
 	_icon("gold",Vector2(right-15,44),36,BRIGHT)
 	_label(str(book.gold),right-268,54,223,32,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
-	_shortcut(Vector2(right-222,90),"journal","J")
-	_shortcut(Vector2(right-143,90),"map","P")
-	_shortcut(Vector2(right-63,90),"pause","Esc")
 	if game.pickup >= 0:
 		_discovery(right, game.pickup)
 	if beacon_visible and (load_count > 0 or to_warden) and not handover:
@@ -455,12 +362,9 @@ func _walk() -> void:
 	if game.ping_time > 0:
 		_bell_marker()
 	var center := size * .5
-	if game.target >= 0 and game.broom_equipped and game.push_mode:
-		draw_circle(center, 14, Color("040509a0"))
-		_icon("push",center,21,BRIGHT)
-	elif handover:
-		_shield(center, .85)
-	elif game.target >= 0 and not full:
+	if game.focus_kind in ["warden","find","door"]:
+		_badge(game.focus_kind,center,15,BRIGHT)
+	elif game.target >= 0 and (not full or game.broom_equipped):
 		draw_circle(center, 9, Color("040509a0"))
 		draw_circle(center, 9, GOLD, false, 1.1, true)
 		_diamond(center, 3.5, BRIGHT)
@@ -469,28 +373,27 @@ func _walk() -> void:
 		draw_circle(center, 1.65, IVORY)
 	if not game.toast.is_empty():
 		_center(game.toast, mid, bottom - 157, 670, 20, BRIGHT, serif)
-	_inventory(Vector2(42,bottom-141),load_count,full,handover)
+	_load(Vector2(60,bottom-55),load_count,full)
 	var guiding: bool = not handover if to_warden else game.ping_time > 0
 	if guiding and game.guide_distance > .05:
 		_compass(to_warden)
-	_center(game.prompt(),mid,bottom-60,656,22,BRIGHT if game.target >= 0 or handover or full else IVORY,serif)
-	_field_keys(Vector2(mid,bottom-29))
-	_equipment(Vector2(right,bottom-118))
+	_center(game.prompt(),mid,bottom-48,656,21,BRIGHT if game.focus_kind else IVORY,serif)
+	_equipment(Vector2(right-17,bottom-55))
+
 
 func _discovery(right: float, index: int) -> void:
 	var item: Dictionary = book.finds[index]
-	var rect := Rect2(right-344, 113, 344, 103)
+	var rect := Rect2(right-344, 94, 344, 100)
 	draw_rect(rect, Color("0a0c10e6"))
 	draw_rect(Rect2(rect.position, Vector2(2,rect.size.y)), GOLD)
 	_rule(rect.position.x, rect.position.y, rect.size.x)
 	_rule(rect.position.x, rect.end.y, rect.size.x)
-	_image("res://assets/finds/%s.png" % item.id, Rect2(right-335, 120, 87, 87))
+	_image("res://assets/finds/%s.png" % item.id, Rect2(right-335, 101, 86, 86))
 	_icon("find",Vector2(right-227,136),22,GOLD)
 	_label("NEW FIND",right-209,141,97,13,GOLD)
 	_icon("gold",Vector2(right-90,136),21,BRIGHT)
 	_label(str(item.gold),right-74,141,60,14,BRIGHT)
 	_label(item.name, right-235, 171, 225, 20, IVORY, HORIZONTAL_ALIGNMENT_LEFT, serif)
-	_shortcut(Vector2(right-223,195),"journal","J")
 
 
 func _hit(rect: Rect2, action: String, index: int = -1) -> bool:
@@ -552,8 +455,8 @@ func _row(rect: Rect2, title: String, shortcut: String, action: String) -> void:
 	if action == "mute" and game.muted:
 		symbol = "sound"
 	_icon(symbol,Vector2(rect.position.x+20,y-6),27,BRIGHT if hover else GOLD)
-	_label(title, rect.position.x+49, y, rect.size.x-148, 17, BRIGHT if hover else IVORY)
-	if shortcut.length() <= 3:
+	_label(title, rect.position.x+49, y, rect.size.x-110, 17, BRIGHT if hover else IVORY)
+	if shortcut:
 		_key(Vector2(rect.end.x-26,y-5),shortcut,42 if shortcut.length()>1 else 26,PAPER)
 	else:
 		_icon("arrow", Vector2(rect.end.x-26,y-6),23,GOLD)
@@ -581,38 +484,116 @@ func _front() -> void:
 	_button(Rect2(cx+9,cy+170,165,40), "Quit", "quit")
 	_icon("gate",Vector2(cx-88,cy+236),21,PAPER)
 	_key(Vector2(cx-43,cy+236),"Enter",57)
-	_shortcut(Vector2(cx+43,cy+236),"sound" if not game.muted else "mute","M")
+	_button(Rect2(cx+16,cy+218,108,36),"Unmute" if game.muted else "Mute","mute")
 
 func _pause() -> void:
-	var p := _window("Reconsecration", 548, 725)
-	_copy(book.rooms[game.area].note, p.x+42, p.y+126, 464, 16)
+	var p := _window("Vigil paused",1180,744)
 	var entries := [
-		["Return to the temple", "ESC", "walk"],
-		["View floor plan", "P", "map"],
-		["Finds", "J", "finds"],
-		["Field notes", "N", "notes"],
-		["How to play", "CONTROLS", "help"],
-		["Upgrades", "U", "tools"],
-		["Show controls" if game.hidden_ui else "Inspect surroundings", "H", "hide"],
-		["Enable sound" if game.muted else "Mute sound", "M", "mute"]
+		["Resume", "Esc", "walk"],
+		["Equipment", "Tab", "kit"],
+		["Upgrades", "", "tools"],
+		["Finds", "", "finds"],
+		["How to play", "", "help"],
+		["Enable sound" if game.muted else "Mute sound", "", "mute"]
 	]
 	if book.completed:
-		entries.append(["Vigil complete", "RECORD", "end"])
+		entries.append(["Vigil complete", "", "end"])
 	for i in entries.size():
 		var entry: Array = entries[i]
-		_row(Rect2(p.x+43, p.y+177+i*45, 462, 45), entry[0], entry[1], entry[2])
-	var status := "Progress saves automatically." if book.save_ok else "Save unavailable. Keep this session open."
-	_icon("save" if book.save_ok else "warning",p+Vector2(155 if book.save_ok else 116,606),20,VERDIGRIS if book.save_ok else BRIGHT)
-	_center(status,size.x*.5+12,p.y+611,409,14,MUTED if book.save_ok else BRIGHT)
-	_button(Rect2(p.x+43, p.y+639, 220, 47), "Restart vigil", "restart")
-	_button(Rect2(p.x+285, p.y+639, 220, 47), "Quit game", "quit")
+		_row(Rect2(p.x+46,p.y+131+i*51,305,51),entry[0],entry[1],entry[2])
+	_rule(p.x+46,p.y+131+entries.size()*51,305)
+	var status := "Progress saves automatically" if book.save_ok else "Save unavailable"
+	_icon("save" if book.save_ok else "warning",p+Vector2(65,572),23,VERDIGRIS if book.save_ok else BRIGHT)
+	_label(status,p.x+91,p.y+577,254,15,MUTED if book.save_ok else BRIGHT)
+	_button(Rect2(p.x+46,p.y+605,305,44),"Restart vigil","restart")
+	_button(Rect2(p.x+46,p.y+661,305,44),"Quit game","quit")
+	draw_line(p+Vector2(382,131),p+Vector2(382,705),RULE)
+	var tabs := [
+		["guide","X","Warden compass"],
+		["notes","N","Field notes"],
+		["map","M","Map"]
+	]
+	for i in tabs.size():
+		var tab: Array = tabs[i]
+		var box := Rect2(p+Vector2(414+i*244,131),Vector2(232,54))
+		var hover := _hit(box,tab[0])
+		draw_rect(box,Color("3a3020") if hover else Color("222222"))
+		draw_rect(box,GOLD if hover else RULE,false)
+		_icon(GLYPHS[tab[0]],box.position+Vector2(24,27),26,GOLD)
+		_label(tab[2],box.position.x+45,box.position.y+33,137,15,IVORY)
+		_key(box.position+Vector2(206,27),tab[1])
+	_controls(p+Vector2(414,225))
+	_rule(p.x+414,p.y+641,720)
+	_center("Hold either broom button for repeated strokes. The bag works automatically.",p.x+774,p.y+672,710,17,PAPER,serif)
+	_center("The lantern stays on your belt when you change tools.",p.x+774,p.y+699,710,16,GOLD,serif)
+
+
+func _kit_card(at: Vector2, index: int) -> void:
+	var lamp := index == MAIN_ITEMS.size()
+	var owned: bool = book.lantern if lamp else book.can_equip(index)
+	var active: bool = book.lantern_lit if lamp else book.equipped == index
+	var card := Rect2(at,Vector2(247,280))
+	var hover := owned and _hit(card,"lantern" if lamp else "equip",index)
+	var tint := BRIGHT if hover or active else GOLD if owned else MUTED
+	draw_rect(card,Color("342b1e") if hover else Color("29251d") if active else Color("161b1e"))
+	draw_rect(card,tint if active or hover else RULE,false)
+	_corners(card,tint if active else RULE)
+	var mid := at.x+123.5
+	_badge(_lantern_symbol() if lamp else MAIN_ITEMS[index][0],at+Vector2(123.5,59),38,tint)
+	_center("Lantern" if lamp else MAIN_ITEMS[index][1],mid,at.y+131,212,25,tint,serif)
+	for i in 2:
+		var icon := "left_mouse" if i == 0 else "right_mouse"
+		var text: String
+		if lamp:
+			icon = "middle_mouse" if i == 0 else "kit"
+			text = "Toggle light" if i == 0 else "Independent slot"
+		else:
+			text = MAIN_ITEMS[index][i+2]
+		var row := at+Vector2(38,158+i*33)
+		_icon(icon,row,24,tint)
+		_label(text,row.x+24,row.y+5,173,15,PAPER if owned else MUTED)
+	_rule(at.x+22,at.y+218,203)
+	var status := "Equipped" if active else "Equip"
+	var mark := "check" if active else "arrow"
+	if lamp:
+		status = "Turn off" if active else "Turn on"
+		mark = "lamp_off" if active else "lamp"
+	if not owned:
+		mark = "lock"
+		status = "Buy at Upgrades" if index == 1 else "Buy from Warden"
+	_icon(mark,at+Vector2(41,248),22,tint)
+	_center(status,mid+13,at.y+254,152,16,tint)
+
+
+func _kit() -> void:
+	var p := _window("Equipment",1160,726)
+	_center("M A I N    H A N D",p.x+440,p.y+137,788,14,GOLD)
+	_center("B E L T",p.x+987,p.y+137,246,14,GOLD)
+	for i in 4:
+		_kit_card(p+Vector2(49+i*272,155),i)
+	var entries := [
+		["Upgrades","tools"],["Finds","finds"],["Floor plan","map"],
+		["Field notes","notes"],["Stop tracking Warden" if game.guide_warden else "Track Warden","guide"],
+		["Assign Warden here" if book.levels[3] >= 2 else "Assign post   ·   Warden II","station"]
+	]
+	for i in entries.size():
+		var entry: Array = entries[i]
+		var at := p+Vector2(49+359*(i%3),466+60*floori(i/3.0))
+		_button(Rect2(at,Vector2(345,47)),entry[0],entry[1],-1,i != 5 or book.levels[3] >= 2)
+	_rule(p.x+49,p.y+598,1063)
+	_icon("bag",p+Vector2(75,653),35,GOLD)
+	_label("%d / %d carried" % [book.trash+book.scrap,book.capacity()],p.x+105,p.y+648,225,18,IVORY)
+	_label("%d trash   ·   %d scrap   ·   %d gold" % [book.trash,book.scrap,book.price()],p.x+105,p.y+673,255,15,PAPER)
+	_button(Rect2(p.x+441,p.y+628,278,50),"Return to the temple","walk",-1,true,true)
+	_icon("gold",p+Vector2(1080,653),35,GOLD)
+	_label(str(book.gold),p.x+810,p.y+662,235,27,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
 
 
 func _help_cycle(p: Vector2) -> void:
 	var steps := [
 		["hand", "Pick up", "One piece at a time"],
 		["bag", "Carry", "1 by hand   ·   5+ in a bag"],
-		["warden", "Deliver", "E or Q within %.1f m" % book.warden_radius()],
+		["warden", "Deliver", "At the Warden   ·   E"],
 		["gold", "Earn gold", "Trash  %d   ·   Scrap  %d" % [1+book.bonus(),3+book.bonus()]],
 		["broom", "Upgrade", "Bag II unlocks the broom"]
 	]
@@ -639,60 +620,50 @@ func _help_cycle(p: Vector2) -> void:
 		_center(entry[2], c.x, c.y+76, 178, 14, PAPER)
 
 
-func _help_keys(p: Vector2, title: String, rows: Array) -> void:
-	_center(title, p.x+155, p.y, 300, 20, BRIGHT, serif)
-	_rule(p.x,p.y+13,310)
-	for i in rows.size():
-		var row: Array = rows[i]
-		var c := p + Vector2(0,39 + (35 if rows.size() > 6 else 40)*i)
-		_icon(row[0], c+Vector2(14,0), 25, GOLD)
-		var key_text: String = row[1]
-		var key_width := clampf(16 + 8*key_text.length(),28,86)
-		_key(c+Vector2(77,0),key_text,key_width)
-		_label(row[2],c.x+128,c.y+5,182,15,IVORY)
+func _controls(at: Vector2) -> void:
+	var columns := [
+		[["walk","WASD","Walk"],["speed","Shift","Run"],["mouse","Mouse","Look around"],
+		["wheel","Wheel","Cycle owned items"],["middle_mouse","Middle","Toggle lantern"]],
+		[["warden","E","Sell load or open shop"],["door","E","Open or close a door"],
+		["find","E","Inspect or recover a find"],["kit","Tab","Equipment"],["pause","Esc","Pause or go back"]]
+	]
+	for side in 2:
+		var col := at+Vector2(side*376,0)
+		_center("Movement & gear" if side == 0 else "Interaction & menus",col.x+172,col.y,340,21,BRIGHT,serif)
+		_rule(col.x,col.y+14,344)
+		for i in columns[side].size():
+			var row: Array = columns[side][i]
+			var origin := col+Vector2(15,40+i*36)
+			_icon(row[0],origin,25,GOLD)
+			_key(origin+Vector2(63,0),row[1],65 if row[1].length() > 1 else 27)
+			_label(row[2],origin.x+115,origin.y+5,214,15,IVORY)
+	var headers := [["kit","Equipped"],["left_mouse","Left click"],["right_mouse","Right click"]]
+	for row in 4:
+		var y := at.y+236+row*42
+		_rule(at.x,y-21,720)
+		if row == 0:
+			draw_rect(Rect2(at.x,y-21,720,42),Color("d2b78410"))
+		for col in 3:
+			var x := at.x+18+col*240
+			var title: String
+			var glyph: String
+			if row == 0:
+				glyph = headers[col][0]
+				title = headers[col][1]
+			else:
+				glyph = MAIN_ITEMS[row-1][0] if col == 0 else [["trash","nudge"],["push","bag"],["survey","mute"]][row-1][col-1]
+				title = MAIN_ITEMS[row-1][col+1]
+			_icon(glyph,Vector2(x,y),26,GOLD if col == 0 or row == 0 else PAPER)
+			_label(title,x+27,y+6,191,17 if row == 0 else 16,BRIGHT if row == 0 else IVORY)
+	_rule(at.x,at.y+383,720)
 
 
 func _help() -> void:
-	var p := _window("How to play", 1080, 745)
-	_center("Every piece you pick up helps reconsecrate the temple. Deliver your last load to finish the vigil.", p.x+540, p.y+119, 974, 17, PAPER)
-	_help_cycle(p + Vector2(0,172))
-	for x in [369,711]:
-		draw_line(p+Vector2(x,288),p+Vector2(x,551),RULE)
-	_help_keys(p+Vector2(43,299), "Movement & cleanup", [
-		["walk", "WASD", "Walk · nudge debris"],
-		["speed", "Shift", "Run"],
-		["mouse", "Mouse", "Look around"],
-		["hand", "E / Space", "Take one piece"],
-		["left_mouse", "Left click", "Take or hold to sweep"],
-		["push", "B", "Switch Push / Gather"],
-		["right_mouse", "Right click", "Equip or stow broom"]
-	])
-	_help_keys(p+Vector2(385,299), "Trade & equipment", [
-		["warden", "E / Q", "Hand over your load"],
-		["station", "R", "Assign post · Warden II"],
-		["compass", "X", "Track the Warden"],
-		["armory", "U / Tab", "Open upgrades"],
-		["gold", "1–4", "Buy a rank"],
-		["survey", "5", "Buy Survey Bell at 50%"],
-		["journal", "J", "Inspect or sell finds"]
-	])
-	_help_keys(p+Vector2(727,299), "Exploration & display", [
-		["map", "P", "Inspect the plan"],
-		["survey", "G", "Track nearest piece"],
-		["notes", "N", "Read field notes"],
-		["lamp", "F", "Toggle the lamp"],
-		["eye", "H", "Hide or show controls"],
-		["mute", "M", "Mute or restore sound"],
-		["pause", "Esc", "Pause or go back"]
-	])
-	_rule(p.x+43,p.y+571,994)
-	_icon("survey",p+Vector2(63,612),36,GOLD)
-	_label("At 50%, buy the brass Survey Bell from the Warden.",p.x+97,p.y+607,425,16,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_label("%d gold   ·   Tracks one piece for up to 12 s   ·   6 s cooldown" % book.BELL_PRICE,p.x+97,p.y+629,425,14,PAPER)
-	_icon("push",p+Vector2(570,612),36,GOLD)
-	_label("Push slides debris along the floor, even with a full bag.",p.x+604,p.y+607,433,16,IVORY, HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_label("Gather fills your bag. Rare finds go straight to your journal.",p.x+604,p.y+629,433,14,PAPER)
-	_button(Rect2(p.x+400,p.y+663,280,47), "Return to the temple", "walk", -1, true, true)
+	var p := _window("How to play",1080,762)
+	_center("Every piece you pick up helps reconsecrate the temple. Deliver your last load to finish the vigil.",p.x+540,p.y+119,974,17,PAPER)
+	_help_cycle(p+Vector2(0,168))
+	_controls(p+Vector2(180,290))
+	_button(Rect2(p.x+400,p.y+690,280,45),"Return to the temple","walk",-1,true,true)
 
 
 func _tool_stats(index: int, level: int) -> String:
@@ -715,10 +686,10 @@ func _tool_detail(index: int, level: int) -> String:
 	match index:
 		0:
 			if level == 0:
-				return "Hold left click to push. Press B to gather into your bag."
+				return "Hold left click to push or right click to gather into your bag."
 			if level == 1:
-				return "Broom II opens the Warden branch.     ·     B   Switch Push / Gather"
-			return "Pieces per sweep   ×   reach in metres     ·     B   Switch Push / Gather"
+				return "Broom II opens the Warden branch."
+			return "Pieces per sweep   ×   reach in metres"
 		1:
 			if level < 2:
 				return "Bag II holds ten pieces and opens the broom branch."
@@ -727,8 +698,8 @@ func _tool_detail(index: int, level: int) -> String:
 			return "Extra gold for every piece of trash and scrap."
 		_:
 			if level < 2:
-				return "Warden II grants a permit to assign a post with R."
-			return "R   Station the Warden here. Trade in person with E or Q."
+				return "Warden II unlocks post assignment in Equipment."
+			return "Station the Warden from Equipment. Trade with him in person."
 
 
 func _tree_seal(at: Vector2, symbol: String, tint: Color) -> void:
@@ -766,12 +737,12 @@ func _tree_links(p: Vector2) -> void:
 	_center("By hand",p.x+94,p.y+433,145,20,IVORY,serif)
 
 
-func _tree_node(i: int, at: Vector2, clear: bool) -> bool:
+func _tree_node(i: int, at: Vector2) -> bool:
 	var tool: Dictionary = book.tools[i]
 	var tier: int = book.levels[i]
 	var cost: int = book.cost(i)
-	var done := cost < 0 or clear
-	var locked: bool = book.locked(i) and not clear
+	var done := cost < 0
+	var locked: bool = book.locked(i)
 	var affordable: bool = not done and not locked and book.gold >= cost
 	var box := Rect2(at-Vector2(120,115),Vector2(240,230))
 	var hover := box.has_point(pointer)
@@ -821,12 +792,12 @@ func _tree_node(i: int, at: Vector2, clear: bool) -> bool:
 	_rule(at.x-96,at.y+67,192,RULE)
 	if done:
 		_icon("check",price-Vector2(44,0),20,GOLD)
-		_center("Max" if cost < 0 else "Equipped",price.x+10,price.y+6,85,16,IVORY)
+		_center("Max",price.x+10,price.y+6,85,16,IVORY)
 	else:
 		if locked:
 			_icon("lock",price-Vector2(76,0),20,ink)
 		else:
-			_key(price-Vector2(76,0),str(i+1),28,ink)
+			_icon("trade",price-Vector2(76,0),22,ink)
 		_icon("gold",price-Vector2(14,0),24,ink)
 		_label(str(cost),price.x+5,price.y+7,52,21,ink,HORIZONTAL_ALIGNMENT_LEFT,serif)
 		if affordable:
@@ -843,39 +814,38 @@ func _tree_award(pos: Vector2, symbol: String, title: String, text: String, acti
 	_label(text,pos.x+45,pos.y+20,232,14,PAPER if active else MUTED)
 
 
-func _bell_offer(at: Vector2, clear: bool) -> void:
-	var box := Rect2(at,Vector2(734,89))
-	var available: bool = not clear and not book.bell and book.bell_unlocked() and game.near_warden() and book.gold >= book.BELL_PRICE
-	var hover := available and _hit(box,"buy_bell")
+func _offer(at: Vector2, lamp: bool, clear: bool) -> bool:
+	var box := Rect2(at,Vector2(359,89))
+	var owned: bool = book.lantern if lamp else book.bell
+	var cost: int = book.LANTERN_PRICE if lamp else book.BELL_PRICE
+	var status := "Buy from the Warden"
+	var available := false
+	if owned:
+		status = "Owned   ·   Equipment"
+	elif not lamp and clear:
+		status = "Temple reconsecrated"
+	elif not lamp and not book.bell_unlocked():
+		status = "Unlocks at 50%"
+	elif not game.near_warden():
+		status = "Visit the Warden"
+	elif book.gold < cost:
+		status = "%d more gold needed" % (cost-book.gold)
+	else:
+		available = true
+	var hover := available and _hit(box,"buy_lantern" if lamp else "buy_bell")
 	var ink := BRIGHT if available else GOLD
 	draw_rect(box,Color("362c1d") if hover else Color("1e2020"))
 	draw_rect(box,ink if available else RULE,false)
 	_corners(box,ink if available else RULE)
-	_badge("survey",at+Vector2(55,45),30,ink)
-	_label("Brass Survey Bell",at.x+104,at.y+36,211,22,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_key(at+Vector2(337,29),"G",26,ink)
-	_label("Track the nearest piece",at.x+362,at.y+34,181,15,PAPER)
-	_label("Until collected or 12 s   ·   6 s cooldown",at.x+320,at.y+62,243,14,MUTED)
-	var status := "Buy from the Warden"
-	if book.bell:
-		status = "Ring with G"
-	elif clear:
-		status = "Temple reconsecrated"
-	elif not book.bell_unlocked():
-		status = "Warden   ·   Unlocks at 50%"
-	elif not game.near_warden():
-		status = "Visit the Warden to buy"
-	elif not available:
-		status = "%d more gold needed" % (book.BELL_PRICE-book.gold)
-	_label(status,at.x+104,at.y+62,205,15,ink)
-	draw_line(at+Vector2(572,14),at+Vector2(572,75),RULE)
-	if book.bell:
-		_icon("check",at+Vector2(612,44),22,VERDIGRIS)
-		_label("Owned",at.x+632,at.y+50,74,17,VERDIGRIS)
+	_badge("lamp" if lamp else "survey",at+Vector2(46,45),25,ink)
+	_label("Lantern" if lamp else "Brass Survey Bell",at.x+86,at.y+38,167,20,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label(status,at.x+86,at.y+62,171,15,ink)
+	if owned:
+		_icon("check",at+Vector2(304,44),27,VERDIGRIS)
 	else:
-		_key(at+Vector2(613,44),"5",28,ink if available else MUTED)
-		_icon("gold",at+Vector2(650,44),25,ink)
-		_label(str(book.BELL_PRICE),at.x+669,at.y+51,49,21,ink,HORIZONTAL_ALIGNMENT_LEFT,serif)
+		_icon("gold",at+Vector2(279,44),23,ink)
+		_label(str(cost),at.x+296,at.y+51,43,20,ink,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	return box.has_point(pointer)
 
 
 func _tools() -> void:
@@ -894,24 +864,25 @@ func _tools() -> void:
 	var sites := [Vector2(623,365),Vector2(309,365),Vector2(995,235),Vector2(995,495)]
 	var focus := -1
 	for i in sites.size():
-		if _tree_node(i,p+sites[i],clear):
+		if _tree_node(i,p+sites[i]):
 			focus = i
-	var hint := "Select a seal or press its number to buy a rank." if ranks < limit else "All ranks purchased."
-	if clear:
-		hint = "Vigil complete" if book.completed else "Deliver your last load to the Warden."
-	elif focus >= 0:
+	var hint := "Select a seal to buy a rank. Visit the Warden for equipment." if ranks < limit else "All ranks purchased."
+	if focus >= 0:
 		hint = _tool_detail(focus,book.levels[focus])
 		if not book.locked(focus) and book.cost(focus) > book.gold:
 			hint += "   ·   %d more gold" % (book.cost(focus)-book.gold)
+	if _offer(p+Vector2(43,493),true,clear):
+		hint = "The lantern clips to your belt. It stays lit when you change tools."
+	if _offer(p+Vector2(418,493),false,clear):
+		hint = "Track the nearest loose piece for up to 12 seconds. The bell rests for 6 seconds after ringing."
 	if not game.sales.is_empty():
 		hint = game.sales
-	_bell_offer(p+Vector2(43,493),clear)
 	_center(hint,p.x+410,p.y+612,734,17,BRIGHT if game.sales else PAPER,serif)
 	_rule(p.x+43,p.y+631,1074)
 	_tree_award(p+Vector2(85,682),"magnet","Magnetic edge   ·   Broom IV",
 			"Wider sweep for metal",book.levels[0] >= 4)
 	_tree_award(p+Vector2(832,682),"station","Station permit   ·   Warden II",
-			"R   Assign a trading post",book.levels[3] >= 2)
+			"Assign a post in Equipment",book.levels[3] >= 2)
 	_button(Rect2(p.x+448,p.y+659,264,48),"Return to the temple","walk")
 
 func _end() -> void:
@@ -921,7 +892,7 @@ func _end() -> void:
 	_icon("gold",p+Vector2(402,219),37,GOLD)
 	_label(str(book.total_earned()),p.x+430,p.y+224,109,25,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_label("Gold earned",p.x+430,p.y+243,109,13,PAPER)
-	_row(Rect2(p.x+53,p.y+265,502,48), "Finds   ·   %d / %d" % [book.found_count(), book.finds.size()], "J", "finds")
+	_row(Rect2(p.x+53,p.y+265,502,48), "Finds   ·   %d / %d" % [book.found_count(), book.finds.size()], "", "finds")
 	_button(Rect2(p.x+53,p.y+328,502,48), "Revisit the temple", "walk")
 	_button(Rect2(p.x+53,p.y+393,502,43), "Start again", "restart")
 
@@ -969,9 +940,11 @@ func _finds() -> void:
 		draw_rect(cell, Color("302920") if chosen else Color("1e1c18") if found or hover else INK)
 		draw_rect(cell, BRIGHT if chosen else GOLD if hover else RULE, false, 2 if chosen else 1)
 		draw_rect(cell.grow(-5), Color("ac97691a"), false)
-		if found:
+		if found or book.exposed(i):
 			_image("res://assets/finds/%s.png" % book.finds[i].id, cell.grow(-4))
-			if book.sold[i]:
+			if not found:
+				_badge("landmark",cell.end-Vector2(17,17),14,BRIGHT)
+			elif book.sold[i]:
 				var at := cell.end - Vector2(12,12)
 				draw_circle(at,9,INK)
 				draw_polyline(PackedVector2Array([at+Vector2(-5,0),at+Vector2(-1,4),at+Vector2(6,-4)]),Color("b1d2c5"),1.7,true)
@@ -979,7 +952,7 @@ func _finds() -> void:
 			var location: int = floori(book.finds[i].pile/6.0)
 			_icon(AREAS[location],cell.get_center(),35,Color("a69270") if chosen or hover else Color("7a705d"))
 			_icon("lock",cell.end-Vector2(15,15),14,MUTED)
-	_center("Room symbols mark where to search.",p.x+260,p.y+680,433,14,MUTED)
+	_center("A gold pin marks a revealed find awaiting recovery.",p.x+260,p.y+680,433,14,MUTED)
 	_entry(p,game.selected)
 	if review:
 		_confirm_sale()
@@ -989,20 +962,23 @@ func _finds() -> void:
 func _entry(p: Vector2, i: int) -> void:
 	var item: Dictionary = book.finds[i]
 	var found: bool = book.discovered(i)
+	var revealed: bool = book.exposed(i) and not found
 	var place: String = book.rooms[floori(item.pile/6.0)].name
 	var mid := p.x+726
 	var at := Vector2(mid,p.y+326)
 	_label("Nº %02d" % (i+1),p.x+532,p.y+235,68,14,GOLD)
 	draw_circle(at,102,RULE,false,1,true)
 	draw_circle(at,96,Color("e6c88c26"),false,1,true)
-	if found:
+	if found or revealed:
 		_image("res://assets/finds/%s.png" % item.id,Rect2(mid-122,p.y+204,244,244))
 	else:
 		_icon(AREAS[floori(item.pile/6.0)],at,121,GOLD)
 		_badge("lock",at+Vector2(64,67),24)
 	_center(place.to_upper(),mid,p.y+463,390,14,GOLD)
-	_center(item.name if found else "Undiscovered",mid,p.y+503,401,27,IVORY,serif)
+	_center(item.name if found or revealed else "Undiscovered",mid,p.y+503,401,27,IVORY,serif)
 	var detail: String = item.note if found else "The journal marks the original location of this find."
+	if revealed:
+		detail = "Revealed   ·   Return to this spot and press E to recover the find."
 	_copy(detail,mid-196,p.y+540,392,16)
 	if not found:
 		var box := Rect2(mid-125,p.y+598,250,54)
@@ -1180,11 +1156,15 @@ func _action(action: String, index: int = -1) -> void:
 	match action:
 		"back": game.back()
 		"quit": game.quit_game()
-		"hide": game.hide_ui()
 		"mute": game.mute()
 		"reset": game.restart()
 		"buy": game.buy(index)
 		"buy_bell": game.buy_bell()
+		"buy_lantern": game.buy_lantern()
+		"equip": game.equip(index)
+		"lantern": game.toggle_lantern()
+		"guide": game.toggle_guide()
+		"station": game.order_station()
 		"note": note = posmod(note+index,STUDIES.size())
 		"page_note": note = index
 		"select":

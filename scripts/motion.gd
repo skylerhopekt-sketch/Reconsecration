@@ -134,6 +134,12 @@ func _strike(body: Piece, direction: Vector2, speed: float, turn: float) -> void
 	_contact(body, impulse)
 
 
+func nudge(id: Vector2i, forward: Vector2) -> void:
+	var body := _all.get(id) as Piece
+	if body:
+		_strike(body, forward, 2.55, .73)
+
+
 func push(hits: Array[Vector2i], forward: Vector2, rank: int) -> int:
 	var count := 0
 	var from: Vector2 = _game.plan()

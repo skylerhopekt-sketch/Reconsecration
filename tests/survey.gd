@@ -49,6 +49,16 @@ func press(code: Key) -> void:
 	await ticks(2)
 
 
+func click(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	game._input(event)
+	event.pressed = false
+	game._input(event)
+	await ticks(2)
+
+
 func spot(id: Vector2i) -> Vector3:
 	return game.loose.spot(id.x, id.y)
 
@@ -78,66 +88,75 @@ func buy_at_halfway() -> void:
 	await ticks(5)
 	var gold: int = book.gold
 	check(game.near_warden() and gold >= 240 and book.progress_text() == "49.93%", "815 of 1632 pieces")
-	await press(KEY_5)
+	game.open("tools")
+	game.buy_bell()
 	check(not book.bell and book.gold == gold, "Bell stays locked until halfway")
+	game.open("walk")
 	book.clean(pile)
 	book.sell()
 	gold = book.gold
 	check(book.progress_text() == "50.00%" and book.bell_unlocked(), "816 pickups unlock the bell")
 	game.player.position = GALLERY
 	await ticks(5)
-	await press(KEY_U)
-	await press(KEY_5)
+	game.open("tools")
+	game.buy_bell()
 	check(not book.bell and book.gold == gold, "Remote shop cannot supply the bell")
-	await press(KEY_ESCAPE)
+	game.open("walk")
 	game.player.position = WARDEN
 	await ticks(5)
-	await press(KEY_U)
+	game.open("tools")
 	await press(KEY_5)
-	check(book.bell and book.gold == gold - 240, "In-person purchase costs 240 gold")
-	await press(KEY_ESCAPE)
-	await press(KEY_5)
+	check(not book.bell and book.gold == gold, "5 leaves the bell unpurchased")
+	game.buy_bell()
+	check(book.bell and book.equipped == 2 and book.gold == gold - 240, "240 gold buys and equips the bell")
+	game.buy_bell()
 	check(book.gold == gold - 240, "Repeat purchase has no charge")
+	game.open("walk")
 	# Two non-leading slots from the same distant pile now lie in West Gallery.
 	book.poses[NEAR] = Vector3(-10, 17.5, 0)
 	book.poses[OTHER] = Vector3(-12.4, 18.8, 0)
 	check(book.save_game(), "Save staged positions")
 	await load_scene()
-	check(game.book.bell and game.book.gold == gold - 240 and game.book.progress_text() == "50.00%",
-			"Survey Bell and progress survived reload")
+	check(game.book.bell and game.book.equipped == 2 and game.book.gold == gold - 240
+			and game.book.progress_text() == "50.00%", "Equipped Survey Bell and progress survived reload")
+	for index in [0, 1, 2]:
+		await click(MOUSE_BUTTON_WHEEL_DOWN)
+		check(game.book.equipped == index, "Wheel down selects item %d" % index)
+	for index in [1, 0, 2]:
+		await click(MOUSE_BUTTON_WHEEL_UP)
+		check(game.book.equipped == index, "Wheel up selects item %d" % index)
 
 
 func follow_piece() -> void:
 	game.player.position = GALLERY
 	aim(NEAR)
 	await ticks(5)
-	check(game.guide_distance == 0 and game.ping_time == 0, "Owned bell waits for an explicit ring")
 	await press(KEY_G)
+	check(game.guide_distance == 0 and game.ping_time == 0, "G leaves the equipped bell silent")
+	await click(MOUSE_BUTTON_LEFT)
 	check(game.ping_id == NEAR and game.ping_point().is_equal_approx(spot(NEAR)),
 			"Nearest individual piece wins over original pile locations")
 	check(game.ping_time > 11.9 and game.ping_time <= 12 and game.ping_wait > 5.9 and game.ping_wait <= 6,
 			"Ring starts a 12 second ping and 6 second cooldown")
 	var start := spot(NEAR)
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = true
-	game._input(event)
-	event.pressed = false
-	game._input(event)
+	await click(MOUSE_BUTTON_WHEEL_UP)
+	await click(MOUSE_BUTTON_LEFT)
 	await ticks(90)
 	check(start.distance_to(spot(NEAR)) > .5 and game.ping_point().is_equal_approx(spot(NEAR))
 			and game.pulse.visible and game.pulse.position.distance_to(spot(NEAR)) < .3,
 			"Bell follows its marked piece during a broom stroke")
-	await press(KEY_G)
+	await click(MOUSE_BUTTON_WHEEL_DOWN)
+	await click(MOUSE_BUTTON_LEFT)
 	check(game.ping_id == NEAR and game.ping_time < 11, "Cooldown blocks retargeting")
+	await click(MOUSE_BUTTON_WHEEL_DOWN)
 	aim(OTHER)
-	await press(KEY_E)
+	await click(MOUSE_BUTTON_LEFT)
 	check(game.book.trash == 1 and game.ping_id == NEAR and game.ping_time > 0,
 			"Picking up another slot in the same pile leaves the marker active")
 	var finish := spot(NEAR)
 	game.player.position = Vector3(finish.x - 1.3, .03, finish.z)
 	aim(NEAR)
-	await press(KEY_E)
+	await click(MOUSE_BUTTON_LEFT)
 	check(game.book.trash == 2 and game.ping_time == 0 and game.guide_distance == 0 and not game.pulse.visible,
 			"Collecting the marked item ends its ping immediately")
 
@@ -148,16 +167,25 @@ func full_bag() -> void:
 		book.clean(91, i)
 	game.loose.reset()
 	game.size_pile(91)
+	await press(KEY_TAB)
+	game.equip(2)
+	check(game.mode == "walk" and book.equipped == 2, "Equipping the bell closes the kit")
 	await ticks(265)
 	check(game.guide_warden and game.ping_wait == 0, "Six seconds after ringing, the bell is ready")
-	await press(KEY_G)
+	await click(MOUSE_BUTTON_LEFT)
 	check(not game.guide_warden and game.ping_time > 0 and game.guide_distance > 0,
 			"A full bag allows temporary salvage guidance")
 	await ticks(710)
 	check(game.ping_time > 0 and game.ping_time < .2, "Ping remains active until its twelfth second")
 	await ticks(12)
 	check(game.ping_time == 0 and game.guide_warden and not game.pulse.visible, "Expiry restores the Warden guide")
-	await press(KEY_G)
+	await click(MOUSE_BUTTON_LEFT)
+	check(game.ping_time > 0, "Bell can ring again after expiry")
+	await click(MOUSE_BUTTON_RIGHT)
+	check(game.ping_time == 0 and not game.pulse.visible and game.guide_warden, "Right click silences the bell")
+	await ticks(360)
+	await click(MOUSE_BUTTON_LEFT)
+	check(game.ping_time > 0, "Ring after silencing and cooldown")
 	await press(KEY_X)
 	check(game.ping_time == 0 and game.guide_warden, "X returns to the Warden during a ping")
 
@@ -174,5 +202,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if not failures:
-		print("PASS | halfway, Warden purchase, bell reload, moving target, pickup, cooldown, timeout, X")
+		print("PASS | halfway, Warden purchase, bell reload, wheel, moving target, pickup, cooldown, timeout, silence, X")
 	quit(1 if failures else 0)

@@ -1,32 +1,35 @@
 RECONSECRATION    /    The First Vigil    /    @VERSION@
 
-Extract this folder and run Reconsecration.exe. Press Enter to begin.
-Use the mouse to look, WASD to move and Shift to run. F switches the lamp.
+Extract the ZIP and run Reconsecration.exe. Press Enter to begin.
+Press Esc for the controls, upgrades, finds journal and sound settings.
 
-Your boots can kick a tin across the aisle. Look down and press E to take
-one piece. Walk back to the armored drone. Press Q nearby to sell the load.
-A bottle brings 1 gold. A tin or a length of pipe brings 3.
+Move with WASD. Hold Shift to run. Look with the mouse.
+Scroll to cycle owned items or press Tab to open Equipment.
 
-U opens the upgrade table. Buy a five-slot bag for 5 gold, then a ten-slot
-bag for 14. The first broom costs 20 gold. Hold the left mouse button to
-push loose debris along the floor, even with a full bag. Press B to switch
-between Push and Gather. Gather fills the bag. Right click stows the broom.
+Hand         Left click takes one piece. Right click nudges it forward.
+Broom        Hold left to push. Hold right to gather into your bag.
+Survey Bell  Left click rings the bell. Right click silences it.
 
-Temple Reconsecration spans all 1,632 pieces, including the courtyard and
-graves. Picking up a piece moves the percentage forward. At 100%, return
-to the Warden and hand over the last load to end the vigil.
+E works on the Warden, gallery doors and special finds. Take a single
+piece back to the armored drone and press E to sell. Press E again with
+empty cargo to browse equipment. A bottle brings 1 gold and a tin brings 3.
 
-At 50% the Warden offers a Survey Bell for 240 gold. Approach him, press U,
-then 5. Press G to sound the bell. For 12 seconds the compass and a gold
-ring trace the nearest loose piece. Ring again after six seconds.
+The first bag holds five pieces and costs 5 gold. Spend 14 more for ten
+slots. The first broom then costs 20. The bag works automatically.
+The Warden sells a lantern for 15 gold. Middle click or select the lantern
+slot in Equipment to switch the light. It stays on when you change tools.
 
-P opens the plan. X points the compass back to the Warden. The Warden waits
-at his post. After buying Warden II, press R in a different area to assign
-him to its post. Press Q in person to trade.
+X tracks the Warden. N opens the field notes. M opens the map.
+After buying Warden II, open Equipment in a different area and choose
+Assign Warden here. He travels to that post and waits for your next order.
 
-J opens the finds journal. Select a room symbol and choose Show on plan.
-Press N to read the Warden’s orders. Click the symbols to change notes.
-Esc pauses or closes a page. M toggles sound and H hides the display.
+Each piece picked up anywhere on the grounds advances Temple Reconsecration.
+At 50%, the Warden offers a brass Survey Bell for 240 gold. Ring it to
+trace the nearest loose item for 12 seconds. It recharges in six seconds.
 
-Your progress and the positions of displaced pieces save automatically in
+When you uncover a special find, aim at it and press E to recover it.
+The journal records all 25 finds and lets you sell them separately.
+After all 1,632 loose pieces are picked up, sell the last load to finish.
+
+The game saves progress, equipment and displaced debris automatically in
 %APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v3.json

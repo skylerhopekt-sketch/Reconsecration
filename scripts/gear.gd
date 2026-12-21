@@ -13,7 +13,7 @@ uniform sampler2D brass : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform float bend = 0.0;
 uniform vec3 has_map;
 void vertex() {
-	if (UV2.x > 3.5) {
+	if (UV2.x > 3.5 && UV2.x < 4.5) {
 		float tip = smoothstep(.067, .242, -VERTEX.y);
 		VERTEX.x += bend * tip * tip;
 		VERTEX.y += .33 * abs(bend) * tip;
@@ -39,6 +39,30 @@ void fragment() {
 	// A soft fill makes the dark side legible against an unlit wall.
 	float fill = .12 + .23 * max(dot(NORMAL,normalize(vec3(-.6,.68,.5))),0.);
 	EMISSION = base * fill;
+	if (grade > 4.5) {
+		EMISSION = base * 5.8;
+	}
+}
+"""
+
+const GLASS_SHADER := """
+shader_type spatial;
+render_mode cull_back, shadows_disabled, fog_disabled;
+uniform float ember = 0.0;
+void vertex() {
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.z = mix(POSITION.z, POSITION.w, .92);
+}
+void fragment() {
+	float glint = pow(1.0 - clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
+	float soot = smoothstep(.62,1.0,UV.y);
+	float edge = pow(abs(2.0*UV.x-1.0),8.0);
+	float haze = 1.0 - smoothstep(.08,.68,length((UV-vec2(.5,.39))*vec2(.7,1.1)));
+	ALBEDO = mix(vec3(.22,.085,.022),vec3(.052,.025,.012),soot);
+	ROUGHNESS = .17 + .25*soot;
+	EMISSION = vec3(.035,.014,.007) + vec3(1.0,.34,.054)*ember*(.22+.78*haze)
+			+ vec3(.28,.22,.15)*glint;
+	ALPHA = .30 + .19*edge + .22*soot + .18*glint;
 }
 """
 
@@ -47,7 +71,12 @@ var _bag := MeshInstance3D.new()
 var _cargo := MeshInstance3D.new()
 var _bell := MeshInstance3D.new()
 var _clapper := MeshInstance3D.new()
-var _ring_time := 0.0
+var _ring_time := 1.4
+var _bell_selected := false
+var _lantern := MeshInstance3D.new()
+var _glass := MeshInstance3D.new()
+var _flame := MeshInstance3D.new()
+var _panes := ShaderMaterial.new()
 var _material := ShaderMaterial.new()
 var _rng := RandomNumberGenerator.new()
 var _surface: SurfaceTool
@@ -79,7 +108,10 @@ func _ready() -> void:
 	_cargo.name = "Salvage"
 	_bell.name = "SurveyBell"
 	_clapper.name = "Clapper"
-	for part in [_tool, _bag, _cargo, _bell, _clapper]:
+	_lantern.name = "Lantern"
+	_glass.name = "AmberGlass"
+	_flame.name = "Flame"
+	for part in [_tool, _bag, _cargo, _bell, _clapper, _lantern, _glass, _flame]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.ignore_occlusion_culling = true
 		part.material_override = _material
@@ -91,6 +123,26 @@ func _ready() -> void:
 	_bell.add_child(_clapper)
 	_clapper.position = Vector3.DOWN * .054
 	_clapper.visible = true
+	add_child(_lantern)
+	_lantern.add_child(_glass)
+	_lantern.add_child(_flame)
+	_glass.material_override = _panes
+	_glass.visible = true
+
+
+func set_accessories(lantern_owned: bool, lit: bool, bell_selected: bool) -> void:
+	if lantern_owned and not _lantern.mesh:
+		_oil_lantern()
+	_lantern.visible = lantern_owned
+	_flame.visible = lantern_owned and lit
+	if lantern_owned and not lit:
+		_panes.set_shader_parameter("ember", 0.0)
+	if bell_selected and not _bell.mesh:
+		_survey_bell()
+	if _bell_selected != bell_selected:
+		_bell_selected = bell_selected
+		silence()
+	stride(0, 0)
 
 
 func ring() -> void:
@@ -102,8 +154,15 @@ func ring() -> void:
 
 
 func stow_bell() -> void:
-	_bell.visible = false
-	_ring_time = 0.0
+	_bell_selected = false
+	silence()
+
+
+func silence() -> void:
+	_ring_time = 1.4
+	_bell.visible = _bell_selected
+	_clapper.rotation.x = 0.0
+	stride(0, 0)
 
 
 func equip(broom_level: int, bag_level: int, equipped: bool) -> void:
@@ -153,20 +212,31 @@ func stride(speed: float, delta: float) -> void:
 	if get_parent() is Camera3D:
 		field = tan(deg_to_rad((get_parent() as Camera3D).fov) * .5) / .7673
 	var width := aspect * field / 1.77778
+	if _lantern.visible:
+		var pendulum := sin(_pace - .62) * _weight + .24 * sin(_time * 1.64)
+		_lantern.scale = Vector3.ONE * .85 * minf(field, width)
+		_lantern.position = Vector3(-.309*width + .009*pendulum, -.226*field + .007*bob, -.56)
+		_lantern.rotation = Vector3(-.12 + .023*bob, .47 + .054*sway, .063*pendulum)
+		if _flame.visible:
+			var shimmer := .087*sin(17.3*_time) + .056*sin(23.7*_time) + .042*sin(8.4*_time)
+			_flame.scale = Vector3(1.0 - .4*shimmer, 1.0 + shimmer, 1.0)
+			_flame.rotation.z = -.13*pendulum + .052*sin(_time*12.7)
+			_panes.set_shader_parameter("ember", 1.0 + shimmer)
 	if _bell.visible:
-		_ring_time += delta
+		_ring_time = minf(1.4, _ring_time + delta)
 		var t := _ring_time
 		var lift := smoothstep(0.0, .21, t) - smoothstep(.88, 1.4, t)
 		var stroke := maxf(t - .135, 0.0)
 		var wave := sin(stroke * 17.0) * exp(-stroke * 3.9)
-		_bell.position = Vector3((-.35 + .044*lift)*width + .004*sway,
-				(-.50 + .428*lift)*field + .004*bob, -.5 + .018*wave)
-		_bell.scale = Vector3.ONE * minf(field, width)
-		_bell.rotation = Vector3(-.29 - .52*wave, .52, -.13 + .34*wave)
+		_bell.position = Vector3((.357 - .051*lift)*width + .009*sway,
+				(-.174 + .102*lift)*field + .007*bob, -.5 + .018*wave)
+		_bell.scale = Vector3.ONE * (.88 + .12*lift) * minf(field, width)
+		_bell.rotation = Vector3(-.29 - .52*wave, -.52, .13 - .34*wave + .038*sway)
 		# The iron tongue lags behind the wrist, then settles inside the rim.
 		_clapper.rotation.x = .63 * sin(stroke * 21.0) * exp(-stroke * 3.3)
 		if t >= 1.4:
-			stow_bell()
+			_bell.visible = _bell_selected
+			_clapper.rotation.x = 0.0
 	_shown_load = move_toward(_shown_load, _load, delta * 3.1)
 	if _bag.visible:
 		_bag.position = Vector3(-.795 * width - .014*sway, -.355*field + .012*bob, -.736)
@@ -203,7 +273,7 @@ func _start_mesh(seed_value: int) -> void:
 
 func _finish(tint: Color, kind: int) -> void:
 	_surface.set_color(tint.srgb_to_linear())
-	_surface.set_uv2(Vector2(float(kind), [.81, .49, .92, .34, .87][kind]))
+	_surface.set_uv2(Vector2(float(kind), [.81, .49, .92, .34, .87, 1.0][kind]))
 
 
 func _point(p: Vector3, n: Vector3, uv: Vector2) -> void:
@@ -285,6 +355,99 @@ func _block(at: Vector3, size: Vector3, bevel: float) -> void:
 				for point: Vector3 in [center,row[j],row[j-1]] if k == 3 else [center,row[j-1],row[j]]:
 					_point(point,top,Vector2(point.x,point.z)*3.3)
 		prev = row
+
+
+func _oil_lantern() -> void:
+	var iron := Color("38322a")
+	var brass := Color("aa7539")
+	var worn := Color("d6aa66")
+	var patina := Color("486056")
+	_start_mesh(391)
+	# Oil tank, wick adjuster, flared hood and slotted chimney.
+	for ring_data: Vector4 in [
+			Vector4(-.108,-.102,.059,.071), Vector4(-.102,-.094,.071,.071),
+			Vector4(-.094,-.078,.065,.065), Vector4(-.078,-.066,.065,.055),
+			Vector4(-.066,-.059,.071,.071), Vector4(.063,.070,.073,.073),
+			Vector4(.070,.093,.073,.035), Vector4(.093,.116,.032,.032),
+			Vector4(.116,.122,.042,.042), Vector4(.122,.132,.042,.012)]:
+		_finish(brass if is_equal_approx(ring_data.z, .065) else iron, 3)
+		_tube(Vector3.UP*ring_data.x,Vector3.UP*ring_data.y,ring_data.z,ring_data.w,24)
+	for y in [-.102,-.079,-.062,.065,.093,.116]:
+		var radius := .073 if y < .08 else (.035 if y < .1 else .043)
+		if y == -.079:
+			radius = .066
+		_finish(worn if y != -.079 else patina,3)
+		_tube(Vector3.UP*y,Vector3.UP*(y+.0025),radius,radius,24,false)
+	_finish(brass,3)
+	_tube(Vector3.DOWN*.060,Vector3.DOWN*.048,.029,.018,18)
+	_tube(Vector3.DOWN*.048,Vector3.DOWN*.041,.013,.013,18)
+	_tube(Vector3(0,-.086,.064),Vector3(0,-.086,.080),.006,.006,12)
+	_badge(Vector3(0,-.086,.080),.013,worn)
+	_finish(Color("1a1410"),0)
+	_tube(Vector3.DOWN*.041,Vector3.DOWN*.033,.005,.004)
+	for i in range(18):
+		var normal := Vector3.BACK.rotated(Vector3.UP, TAU*i/18)
+		var top := normal*.032 + Vector3.UP*.112
+		_tube(top,top+Vector3.DOWN*.013,.0026,.0026,8)
+	# Riveted uprights. Each pair of ribs frames a pointed arch.
+	for i in range(6):
+		var a := Vector3.BACK.rotated(Vector3.UP, (i-.5)*TAU/6)
+		var b := Vector3.BACK.rotated(Vector3.UP, (i+.5)*TAU/6)
+		var base := a*.065
+		_finish(iron.lightened(.045),3)
+		_tube(base+Vector3.DOWN*.060,base+Vector3.UP*.064,.004,.004,10)
+		_finish(brass.lerp(patina,_rng.randf_range(0,.36)),3)
+		_tube(base+Vector3.DOWN*.059,base+Vector3.DOWN*.041,.007,.0048)
+		_tube(base+Vector3.UP*.032,base+Vector3.UP*.063,.0046,.007)
+		_tube(a*.067+Vector3.UP*.069,a*.032+Vector3.UP*.093,.0015,.0015,6)
+		for y in [-.05,.044]:
+			_finish(worn,3)
+			_tube(base+Vector3.UP*y,a*.073+Vector3.UP*y,.0034,.0023,8)
+		for corner: Vector3 in [a,b]:
+			var start := corner*.065 + Vector3.UP*.013
+			var peak := (a+b)*.0325 + Vector3.UP*.062
+			var control := corner*.065 + Vector3.UP*.046
+			var last := start
+			for k in range(1,7):
+				var t := k/6.0
+				var next := start.lerp(control,t).lerp(control.lerp(peak,t),t)
+				_tube(last,next,.0019,.0019,7,false)
+				last = next
+	# Swinging bail, brass pivots and a dark leather grip.
+	for side in [-1,1]:
+		_finish(brass,3)
+		_tube(Vector3(side*.059,.067,0),Vector3(side*.081,.067,0),.009,.007,14)
+		_finish(iron.lightened(.07),3)
+		_tube(Vector3(side*.075,.067,0),Vector3(side*.065,.139,0),.0035,.0035)
+	for k in range(24):
+		var a := PI*k/24
+		var b := PI*(k+1)/24
+		var grip := k >= 8 and k < 16
+		var r := .007 if grip else .0035
+		_finish(Color("522a17") if grip else iron.lightened(.07),2 if grip else 3)
+		_tube(Vector3(.065*cos(a),.139+.052*sin(a),0),
+				Vector3(.065*cos(b),.139+.052*sin(b),0),r,r,10,grip)
+	_lantern.mesh = _surface.commit()
+	_start_mesh(392)
+	for i in range(6):
+		var left := Vector3.BACK.rotated(Vector3.UP,(i-.5)*TAU/6)*.061
+		var right := Vector3.BACK.rotated(Vector3.UP,(i+.5)*TAU/6)*.061
+		var n := (left+right).normalized()
+		for uv: Vector2 in [Vector2.ZERO,Vector2.ONE,Vector2.RIGHT,Vector2.ZERO,Vector2.DOWN,Vector2.ONE]:
+			_point(left.lerp(right,uv.x)+Vector3.UP*lerpf(-.06,.065,uv.y),n,uv)
+	_glass.mesh = _surface.commit()
+	var shader := Shader.new()
+	shader.code = GLASS_SHADER
+	_panes.shader = shader
+	_start_mesh(393)
+	_finish(Color("fff1a4"),5)
+	_tube(Vector3.ZERO,Vector3(.001,.014,0),.004,.009,14)
+	_finish(Color("ffb23a"),5)
+	_tube(Vector3(.001,.014,0),Vector3(-.002,.032,0),.009,.004,14)
+	_finish(Color("e97019"),5)
+	_tube(Vector3(-.002,.032,0),Vector3(.004,.052,0),.004,.0004,14)
+	_flame.position = Vector3.DOWN * .034
+	_flame.mesh = _surface.commit()
 
 
 func _survey_bell() -> void:

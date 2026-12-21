@@ -64,4 +64,10 @@
   <g id="close" transform="translate(224 192)"><path d="M7 7L25 25M25 7L7 25" stroke-width="2.6"/></g>
   <g id="survey" transform="translate(0 224)"><path d="M14 10V5Q16 1 18 5V10M11 11H21M6 24Q10 20 10 16Q10 11 16 11T22 16Q22 20 26 24ZM9 21H23M14 27Q16 30 18 27" fill="#fff" fill-opacity=".23"/><path d="M7 8Q3 11 3 16M25 8Q29 11 29 16M16 15V18"/></g>
   <g id="landmark" transform="translate(32 224)"><path d="M16 29Q5 19 5 13A11 11 0 1 1 27 13Q27 19 16 29Z" fill="#fff" fill-opacity=".14"/><path d="M16 6L18 11L23 13L18 15L16 20L14 15L9 13L14 11Z"/></g>
+  <g id="door" transform="translate(64 224)"><path d="M5 28V13Q5 6 16 2Q27 6 27 13V28M2 28H30M10 28V13Q10 9 16 6Q22 9 22 13V28M10 15H22M10 24H22"/><circle cx="18" cy="19" r="1"/></g>
+  <g id="wheel" transform="translate(96 224)"><path d="M5 12V20A8 8 0 0 0 21 20V12A8 8 0 0 0 5 12ZM5 15H21M13 8V12" fill="#fff" fill-opacity=".15"/><path d="M27 7V25M24 10L27 6L30 10M24 22L27 26L30 22"/></g>
+  <g id="middle_mouse" transform="translate(128 224)"><rect x="6" y="3" width="20" height="26" rx="9"/><rect x="14" y="7" width="4" height="7" rx="2" fill="#fff"/><path d="M6 17H26"/></g>
+  <g id="kit" transform="translate(160 224)"><path d="M4 10H28V26H4ZM10 10V8Q10 5 13 5H19Q22 5 22 8V10M4 15L16 20L28 15" fill="#fff" fill-opacity=".15"/><path d="M9 23V19M23 23V19M14 18H18V22H14Z" fill="#fff"/></g>
+  <g id="lamp_off" transform="translate(192 224)"><path d="M6 11L12 7H20L26 11ZM8 12L10 24H22L24 12M10 24L7 28H25L22 24M13 7V5Q16 1 19 5V7M14 21H18"/></g>
+  <g id="nudge" transform="translate(224 224)"><path d="M3 24L9 11L18 13L22 24L10 28ZM9 11L14 20L10 28M14 20L22 24" fill="#fff" fill-opacity=".14"/><path d="M16 5Q26 6 28 16M23 13L28 17L30 11"/></g>
 </svg>

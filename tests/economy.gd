@@ -3,6 +3,7 @@ extends SceneTree
 ## This test uses an isolated save and never touches the player's progress.
 
 const Ledger := preload("res://scripts/ledger.gd")
+enum LanternPlan { SKIP, EARLY, AFTER_SORTING }
 var failures: int = 0
 
 
@@ -17,11 +18,15 @@ func _initialize() -> void:
 	run_checks(path)
 	check_open_map(path)
 	check_floor_poses(path)
+	check_equipment(path)
 	check_bell(path)
 	check_station(path)
 	for buy_bell in [false, true]:
 		check_upgrades(path, false, buy_bell)
 		check_upgrades(path, true, buy_bell)
+	check_upgrades(path, true, true, LanternPlan.EARLY)
+	check_upgrades(path, false, true, LanternPlan.AFTER_SORTING)
+	check_upgrades(path, false, true, LanternPlan.EARLY)
 	check_v2(path + ".new", path + ".previous", path + ".old")
 	for stage in [3, 4, 5]:
 		check_migration(path + ".new", path + ".old", int(stage))
@@ -30,7 +35,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(target):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(target))
 	if failures == 0:
-		print("Economy checks passed, including cleanup progress, Survey Bell, floor movement, station assignments and free-order saves.")
+		print("Economy checks passed, including equipment, lantern, cleanup progress, floor movement, station assignments and saves.")
 	quit(0 if failures == 0 else 1)
 
 
@@ -214,6 +219,44 @@ func check_floor_poses(path: String) -> void:
 	check(resumed.poses.is_empty() and game.load_game() and game.poses.is_empty(), "reset restores original spawns")
 
 
+func check_equipment(path: String) -> void:
+	var game := Ledger.new(path)
+	check(game.equipped == Ledger.HAND and game.can_equip(0), "start with hand")
+	for slot in [-1, 1, 2, 3]:
+		check(not game.can_equip(slot) and not game.equip(slot) and game.equipped == 0, "unavailable equipment")
+	check(not game.lantern and not game.lantern_lit and not game.toggle_lantern(), "starts without light")
+	for i in range(5):
+		check(not game.buy_lantern(), "insufficient lantern funds")
+		check(game.clean(1, i) == 1 and game.sell() == 3, "earn lantern cost")
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	for field in ["lantern", "lantern_lit", "equipped"]:
+		old.erase(field)
+	check(game.gold == 15 and game.buy_lantern() and game.lantern_lit and game.gold == 0, "lantern lights on purchase")
+	check(game.total_earned() == 15 and game.equipped == 0, "lantern is independent of selected item")
+	var resumed := Ledger.new(path)
+	check(resumed.load_game() and resumed.lantern and resumed.lantern_lit, "purchase and light persist")
+	check(resumed.toggle_lantern() and resumed.load_game() and not resumed.lantern_lit, "extinguish and reload")
+	for slot in range(5):
+		check(resumed.clean(4, slot) == 1 and resumed.sell() == 3, "earn enough for duplicate")
+	check(not resumed.buy_lantern() and resumed.gold == 15 and not resumed.lantern_lit, "single purchase")
+	check(resumed.toggle_lantern() and resumed.lantern_lit, "relight")
+	for field in ["lantern", "lantern_lit", "equipped"]:
+		var invalid_values: Array = [1, "true", null] if field != "equipped" else [-1, 1, 2, 3, 1.5, true, "0", null]
+		for invalid in invalid_values:
+			var bad := old.duplicate()
+			bad[field] = invalid
+			check(write_fixture(path, bad) and not resumed.load_game() and resumed.lantern_lit, "reject invalid equipment")
+	var unpaid := old.duplicate()
+	unpaid["lantern"] = true
+	check(write_fixture(path, unpaid) and not resumed.load_game(), "reject unpaid lantern")
+	var impossible := old.duplicate()
+	impossible["lantern_lit"] = true
+	check(write_fixture(path, impossible) and not resumed.load_game(), "reject unowned light")
+	check(write_fixture(path, old) and resumed.load_game() and resumed.equipped == 0, "old save defaults to hand")
+	check(not resumed.lantern and not resumed.lantern_lit and resumed.gold == 15, "no retroactive lantern purchase")
+	resumed.reset()
+
+
 func check_bell(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(game.total_pieces() == 1632 and game.progress_text() == "0.00%", "global cleanup starts empty")
@@ -251,8 +294,18 @@ func check_bell(path: String) -> void:
 	state.erase("bell")
 	check(write_fixture(path, state) and resumed.load_game() and not resumed.bell, "v3 without bell receipt")
 	check(resumed.bell_unlocked() and resumed.buy_bell(), "existing campaign can purchase bell")
+	check(resumed.buy_lantern() and resumed.can_equip(2) and resumed.equip(2), "select Bell with lantern lit")
+	check(game.load_game() and game.equipped == 2 and game.lantern_lit and game.hand == resumed.hand, "slot persists with cargo")
+	check(game.upgrade(1) and game.upgrade(1) and game.upgrade(0), "buy broom while Bell selected")
+	check(game.can_equip(1) and game.equip(1) and game.lantern_lit and game.equipped == 1, "switch to broom")
+	check(game.toggle_lantern() and game.equipped == 1 and not game.lantern_lit, "light preserves slot")
+	check(game.equip(0) and not game.equip(0) and game.load_game() and game.equipped == 0, "keep hand with broom owned")
+	var older: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	older.erase("equipped")
+	check(write_fixture(path, older) and game.load_game() and game.equipped == 1, "old save defaults to owned broom")
 	resumed.reset()
 	check(game.load_game() and not game.bell and not game.bell_unlocked(), "reset clears bell")
+	check(game.equipped == 0 and not game.lantern and not game.lantern_lit, "reset clears equipment")
 
 
 func check_station(path: String) -> void:
@@ -261,6 +314,7 @@ func check_station(path: String) -> void:
 	# A Sanctuary find funds the bag, broom and dispatch unlock.
 	for slot in range(game.left[95]):
 		check(game.clean(95, slot) == 1 and game.sell() == 1, "hand delivery before dispatch")
+	check(game.claim_find(game.find_at(95)), "claim Sanctuary idol")
 	check(game.sell_find(game.find_at(95)) == 300, "station equipment funds")
 	for tool in [1, 1, 0, 0, 3]:
 		check(game.upgrade(tool), "dispatch prerequisite")
@@ -287,7 +341,7 @@ func check_station(path: String) -> void:
 	check(game.load_game() and game.station == 0, "reset restores nave station")
 
 
-func check_upgrades(path: String, with_finds: bool, buy_bell: bool) -> void:
+func check_upgrades(path: String, with_finds: bool, buy_bell: bool, light := LanternPlan.SKIP) -> void:
 	# Sell at capacity and every area boundary. Buy one available rank per line,
 	# prioritizing sorting. Buying the bell without selling finds requires one
 	# extra handover in the Sanctuary to afford the last rank before the ending.
@@ -303,6 +357,8 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool) -> void:
 				check(false, "upgrade route stalled")
 				return
 			pieces += 1
+			if with_finds and game.left[pile] == 0 and game.find_at(pile) >= 0:
+				check(game.claim_find(game.find_at(pile)), "claim before appraisal")
 			if pieces == 1631:
 				check(game.progress_text() == "99.93%", "last floor piece keeps percentage below 100")
 			check(game.clean(pile, slot) == 0, "duplicate at every equipment rank")
@@ -317,6 +373,9 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool) -> void:
 					game.sell_finds()
 				if game.total_left() == 0:
 					continue
+				var want_light := light == LanternPlan.EARLY or (light == LanternPlan.AFTER_SORTING and game.bonus() >= 4)
+				if want_light and not game.lantern and game.gold >= Ledger.LANTERN_PRICE:
+					check(game.buy_lantern(), "buy lantern")
 				if buy_bell and not game.bell and game.bell_unlocked() and game.gold >= Ledger.BELL_PRICE:
 					check(game.buy_bell(), "buy bell on first affordable handover")
 				for tool in [2, 1, 0, 3]:
@@ -328,18 +387,30 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool) -> void:
 				if purchases == 31 and first_max < 0:
 					first_max = floori(pile / 6.0)
 	check(pieces == 1632 and game.completed, "single piece per target at every rank")
-	var latest_area := 15 if buy_bell and not with_finds else 14
-	check(first_max >= 0 and first_max <= latest_area, "all upgrades affordable before final handover")
+	var find_income := 2500 if with_finds else 0
+	if light == LanternPlan.EARLY and not with_finds:
+		# Delaying sorting costs more than the lantern itself. Recover the last
+		# broom rank with one optional find, even after the final handover.
+		var idol := game.find_at(95)
+		check(game.claim_find(idol) and game.sell_find(idol) == 300, "late claim funds final rank")
+		check(game.upgrade(0), "finish early-lantern route after cleanup")
+		find_income = 300
+		first_max = 15
+	else:
+		var latest_area := 15 if buy_bell and not with_finds else 14
+		check(first_max >= 0 and first_max <= latest_area, "all upgrades affordable before final handover")
 	check(game.power() == 16 and game.capacity() == 140 and game.bonus() == 7, "maximum tiers")
 	check(game.reach() == 6.5 and game.warden_radius() == 6.5, "maximum ranges")
 	check(game.load_game() and game.levels == [9, 9, 7, 6], "all upgrades restored")
 	var spent := 9254 + (Ledger.BELL_PRICE if buy_bell else 0)
-	check(game.bell == buy_bell and game.total_earned() == game.gold + spent, "full upgrade and bell receipts")
-	check(game.sale_total() == (2500 if with_finds else 0), "optional finds")
+	spent += Ledger.LANTERN_PRICE if light != LanternPlan.SKIP else 0
+	check(game.lantern == (light != LanternPlan.SKIP) and game.bell == buy_bell, "accessories restored")
+	check(game.total_earned() == game.gold + spent, "full upgrade and accessory receipts")
+	check(game.sale_total() == find_income, "optional finds")
 	for i in range(4):
 		check(game.cost(i) == -1 and not game.upgrade(i), "maximum tier")
-	print("Route | finds sold %s | bell %s | %d handovers | all ranks in area %d | %d gold left" % [
-		with_finds, buy_bell, trips, first_max + 1, game.gold])
+	print("Route | finds %dg | bell %s | light %s | %d handovers | all ranks in area %d | %d gold left" % [
+		find_income, buy_bell, LanternPlan.keys()[light], trips, first_max + 1, game.gold])
 
 
 func write_fixture(path: String, state: Dictionary) -> bool:

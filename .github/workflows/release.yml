@@ -20,7 +20,7 @@ jobs:
           set -eu
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
-          for check in economy finds hud field motion survey smoke finds_ui explore; do
+          for check in economy finds hud controls field motion survey doors smoke finds_ui explore; do
             timeout 180 "$engine" --headless --script "res://tests/$check.gd"
           done
       - name: Export the Windows game and package the source
@@ -29,10 +29,24 @@ jobs:
           exe="$RUNNER_TEMP/Reconsecration.exe"
           "$RUNNER_TEMP/engine/godot" --headless --export-release 'Windows Desktop' "$exe"
           python3 Distribution/assemble.py "$exe"
+      - name: Capture the pause and equipment screens
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/screens"
+          if timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
+              --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
+              --resolution 1440x810 --fixed-fps 60 --script res://tests/controls.gd \
+              -- --screens "$RUNNER_TEMP/screens"; then
+            cp "$RUNNER_TEMP/screens/"*.png release/
+          else
+            echo "::warning::Menu image capture unavailable. The headless controls suite passed."
+          fi
       - name: Publish both downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           version=$(cat Distribution/version.txt)
-          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · The Survey Bell" --notes-file Distribution/notes.md release/*
+          gh release create "$version" --target "$GITHUB_SHA" --title "Reconsecration · In Hand and on the Belt" --notes-file Distribution/notes.md release/*

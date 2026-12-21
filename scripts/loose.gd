@@ -78,7 +78,7 @@ func _fits(p: Vector2, radius: float) -> bool:
 
 func _clear(p: Vector2) -> bool:
 	var cell := Vector2i((p / _grid.cell_size).round())
-	return _grid.region.has_point(cell) and not _grid.is_point_solid(cell)
+	return _grid.region.has_point(cell) and not _grid.is_point_solid(cell) and not _game.doors.blocks(p)
 
 
 func _cluster(i: int, pool: Array) -> void:

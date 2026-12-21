@@ -1,6 +1,8 @@
 extends SceneTree
-## Input, compass and fixed station checks. The economy test covers affordability.
+## Context actions, kit, purchases, compass and fixed station checks.
 const Scene = preload("res://temple.tscn")
+const CEMETERY := Vector3(1.4, .02, 25.75)
+const POST := Vector3(.25, .02, -3.75)
 var game
 var slot := "user://field-%d.json" % Time.get_ticks_usec()
 var failures := 0
@@ -16,32 +18,174 @@ func check(value: bool, message: String) -> void:
 		push_error(message)
 
 
-func key(code: Key, pressed: bool = true) -> void:
+func ticks(count: int) -> void:
+	for frame in range(count):
+		await physics_frame
+
+
+func press(code: Key) -> void:
 	var e := InputEventKey.new()
 	e.keycode = code
-	e.pressed = pressed
+	e.pressed = true
 	game._input(e)
+	e.pressed = false
+	game._input(e)
+	await ticks(2)
 
 
-func mouse(button: MouseButton, pressed: bool) -> void:
+func click(button: MouseButton, hold: int = 0) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = button
-	e.pressed = pressed
+	e.pressed = true
 	game._input(e)
+	await ticks(hold)
+	e.pressed = false
+	game._input(e)
+	await ticks(2)
+
+
+func face_warden() -> void:
+	var offset: Vector3 = game.warden.global_position - game.eyes.global_position
+	game.player.rotation.y = atan2(-offset.x, -offset.z)
+	game.eyes.rotation.x = atan2(offset.y, Vector2(offset.x, offset.z).length())
+
+
+func cemetery() -> void:
+	game.player.position = CEMETERY
+	game.player.rotation.y = 0.0
+	game.eyes.rotation.x = -.82
+	await ticks(3)
+
+
+func order() -> void:
+	await press(KEY_TAB)
+	check(game.mode == "kit", "Tab opens the kit")
+	game.order_station()
+	check(game.mode == "walk", "Ordering a post resumes walking")
+	await ticks(2)
 
 
 func dispatch(room: int) -> void:
 	check(game.area == room, "Player in dispatch area")
-	key(KEY_R)
-	await physics_frame
-	key(KEY_R, false)
-	check(game.book.station == room and game.warden.moving, "R assigns the new post")
+	await order()
+	check(game.book.station == room and game.warden.moving, "Kit assigns the new post")
 	check(not game._in_range(), "No handover during dispatch")
 	for t in range(48):
 		if not game.warden.moving:
 			break
 		game.warden.tick(.5)
 	check(not game.warden.moving and game.area_at(game.warden_plan()) == room, "Arrived at assigned post")
+
+
+func first_pickup() -> void:
+	var book = game.book
+	await cemetery()
+	check(game.area == 12 and game.target == 72, "Fresh campaign targets distant cemetery salvage")
+	check(not game.guide_warden and game.guide_distance == 0, "Fresh vigil starts without a salvage guide")
+	await click(MOUSE_BUTTON_WHEEL_DOWN)
+	await click(MOUSE_BUTTON_MIDDLE)
+	check(book.equipped == 0 and not book.lantern and not game.lamp.visible, "Only hands available at spawn")
+	for code in [KEY_SPACE, KEY_E, KEY_U]:
+		await press(code)
+		check(game.mode == "walk" and book.price() == 0, "Ordinary litter ignores %s" % OS.get_keycode_string(code))
+	await press(KEY_N)
+	check(game.mode == "notes", "N opens field notes")
+	await press(KEY_ESCAPE)
+	await press(KEY_H)
+	check(game.mode == "walk" and game.hud.visible, "H leaves the HUD visible")
+	await press(KEY_M)
+	check(game.mode == "map" and not game.muted, "M opens the map")
+	await press(KEY_M)
+	check(game.mode == "walk" and not game.muted, "M returns to play")
+	await order()
+	check(book.station == 0 and not game.warden.moving, "Dispatch requires Warden II")
+	await press(KEY_X)
+	check(game.guide_warden and game.guide_distance > 25, "Find the station with an empty hand")
+	await press(KEY_X)
+	check(not game.guide_warden and game.guide_distance == 0, "X switches off the Warden guide")
+	await click(MOUSE_BUTTON_LEFT)
+	check(book.trash == 1 and book.price() == 1 and is_instance_valid(game.carried), "First hand pickup")
+	var snapshot = game.Ledger.new(slot)
+	check(snapshot.load_game() and snapshot.hand == book.hand and snapshot.hand.x == 72, "Held prop survived reload")
+	check(snapshot.remaining(0) == 36 and snapshot.remaining(12) == 131, "Independent progress survived reload")
+	check(game.guide_warden and not game.near_warden(), "Guidance after hand pickup")
+	await press(KEY_X)
+	check(game.guide_warden and game.guide_distance > 25, "A full hand always points home")
+	await press(KEY_E)
+	check(book.gold == 0 and book.trash == 1, "Remote sale rejected")
+	game.player.position = POST
+	face_warden()
+	await ticks(3)
+	await press(KEY_Q)
+	check(book.gold == 0 and book.trash == 1, "Q has no settlement action")
+	await press(KEY_E)
+	check(book.gold == 1 and book.trash == 0 and not is_instance_valid(game.carried), "E delivers at Warden")
+	await press(KEY_E)
+	check(game.mode == "tools", "E opens upgrades at the Warden when empty")
+	await press(KEY_ESCAPE)
+
+
+func lantern() -> void:
+	var book = game.book
+	# Finance every purchase through Warden II with ordinary scrap receipts.
+	for pile in [79, 82, 91, 94]:
+		while book.clean(pile):
+			book.sell()
+		game.size_pile(pile)
+	game.loose.reset()
+	var gold: int = book.gold
+	await cemetery()
+	game.open("tools")
+	game.buy_lantern()
+	check(not book.lantern and book.gold == gold, "Lantern purchase requires a visit to the Warden")
+	game.open("walk")
+	game.player.position = POST
+	face_warden()
+	await ticks(3)
+	await press(KEY_E)
+	game.buy_lantern()
+	check(book.lantern and book.lantern_lit and game.lamp.visible and book.gold == gold - 15,
+			"15 gold buys a lit lantern")
+	game.buy_lantern()
+	check(book.gold == gold - 15, "Lantern charged once")
+	game.open("walk")
+	var lit: bool = book.lantern_lit
+	await click(MOUSE_BUTTON_MIDDLE)
+	check(book.lantern_lit != lit and game.lamp.visible == book.lantern_lit, "Middle button toggles the light")
+	await press(KEY_F)
+	check(book.lantern_lit != lit and game.lamp.visible == book.lantern_lit, "F leaves the light alone")
+	var snapshot = game.Ledger.new(slot)
+	check(snapshot.load_game() and snapshot.lantern and snapshot.lantern_lit == book.lantern_lit, "Saved lantern state")
+	await click(MOUSE_BUTTON_MIDDLE)
+	check(game.lamp.visible == lit and book.lantern_lit == lit, "Second middle click restores the light")
+
+
+func equipment() -> void:
+	var book = game.book
+	game.buy(1)
+	await cemetery()
+	await click(MOUSE_BUTTON_LEFT, 50)
+	check(book.trash == 1 and book.capacity() == 5, "Holding left click by hand takes exactly one")
+	game.buy(1)
+	game.buy(0)
+	check(book.equipped == 1, "First broom auto-equips")
+	await press(KEY_B)
+	check(book.equipped == 1 and book.trash == 1, "B leaves the broom alone")
+	await click(MOUSE_BUTTON_RIGHT)
+	check(book.trash == 2, "Straw broom gathers one")
+	game.buy(0)
+	await ticks(42)
+	await click(MOUSE_BUTTON_RIGHT, 43)
+	check(book.trash == 6, "Two held birch strokes gather two each")
+	check(book.remaining(0) == 36 and book.remaining(12) == 125, "Brooms work outside before cleaning the nave")
+	var masks: Array = book.masks.duplicate()
+	await click(MOUSE_BUTTON_WHEEL_DOWN)
+	check(book.equipped == 0 and book.masks == masks, "Wheel skips unowned bell and preserves the floor")
+	await press(KEY_TAB)
+	game.equip(1)
+	check(game.mode == "walk" and book.equipped == 1, "Kit equips the broom and resumes walking")
+	await click(MOUSE_BUTTON_WHEEL_UP)
+	check(book.equipped == 0 and book.masks == masks, "Wheel up returns to hands")
 
 
 func run() -> void:
@@ -51,104 +195,28 @@ func run() -> void:
 	game.open("walk")
 	var station: Transform3D = game.warden.global_transform
 	check(game.area_at(game.warden_plan()) == 0, "Warden stationed in the nave")
-	for t in range(5):
-		await physics_frame
+	await ticks(5)
 	var book = game.book
-	# Start the campaign outside, facing the first cluster on Central Walk.
-	game.player.position = Vector3(1.4, .02, 25.75)
-	game.eyes.rotation.x = -.82
-	await physics_frame
-	check(game.area == 12 and game.target == 72, "Fresh campaign targets distant cemetery salvage")
-	check(not game.guide_warden and game.guide_distance == 0, "Fresh vigil starts without a salvage guide")
-	key(KEY_R)
-	await physics_frame
-	key(KEY_R, false)
-	check(book.station == 0 and not game.warden.moving, "Dispatch requires Warden II")
-	key(KEY_X)
-	await physics_frame
-	check(game.guide_warden and game.guide_distance > 25, "Find the station with an empty hand")
-	key(KEY_X, false)
-	key(KEY_X)
-	await physics_frame
-	key(KEY_X, false)
-	check(not game.guide_warden and game.guide_distance == 0, "X switches off the Warden guide")
-	key(KEY_E)
-	for t in range(4):
-		await physics_frame
-	key(KEY_E, false)
-	check(book.trash == 1 and book.price() == 1 and is_instance_valid(game.carried), "First hand pickup")
-	var snapshot = game.Ledger.new(slot)
-	check(snapshot.load_game() and snapshot.hand == book.hand and snapshot.hand.x == 72, "Held prop survived reload")
-	check(snapshot.remaining(0) == 36 and snapshot.remaining(12) == 131, "Independent progress survived reload")
-	check(game.guide_warden and not game.near_warden(), "Guidance after hand pickup")
-	key(KEY_X)
-	await physics_frame
-	key(KEY_X, false)
-	check(game.guide_warden and game.guide_distance > 25, "A full hand always points home")
-	key(KEY_Q)
-	await physics_frame
-	check(book.gold == 0 and book.trash == 1, "Remote sale rejected")
-	game.player.position = Vector3(.25, .02, -3.75)
-	key(KEY_Q)
-	await physics_frame
-	check(book.gold == 1 and book.trash == 0 and not is_instance_valid(game.carried), "Gold at Warden")
-	# Fund the first equipment purchases with a real, reloadable find sale.
-	while book.clean(95):
-		book.sell()
-	book.sell_find(book.find_at(95))
-	game.loose.reset()
-	game.size_pile(95)
-	game.buy(1)
-	game.player.position = Vector3(1.4, .02, 25.75)
-	key(KEY_E)
-	for t in range(35):
-		await physics_frame
-	key(KEY_E, false)
-	check(book.trash == 1 and book.capacity() == 5, "Holding E takes exactly one piece")
-	game.buy(1)
-	game.buy(0)
-	check(game.broom_equipped and game.push_mode, "New broom starts in push mode")
-	key(KEY_B)
-	key(KEY_B, false)
-	check(not game.push_mode, "B selects gather mode")
-	mouse(MOUSE_BUTTON_LEFT, true)
-	mouse(MOUSE_BUTTON_LEFT, false)
-	await physics_frame
-	check(book.trash == 2, "Straw broom takes one")
-	game.buy(0)
-	game.wait = 0
-	mouse(MOUSE_BUTTON_LEFT, true)
-	mouse(MOUSE_BUTTON_LEFT, false)
-	await physics_frame
-	check(book.trash == 4, "Birch broom takes two")
-	check(book.remaining(0) == 36 and book.remaining(12) == 127, "Brooms work outside before cleaning the nave")
-	key(KEY_B)
-	key(KEY_B, false)
-	check(game.push_mode, "B returns to push mode")
-	var saved_mask = book.masks.duplicate()
-	mouse(MOUSE_BUTTON_RIGHT, true)
-	check(not game.broom_equipped and book.masks == saved_mask, "Stowing preserves the floor")
+	await first_pickup()
+	await lantern()
+	await equipment()
 	game.buy(3)
 	game.buy(3)
-	key(KEY_X)
-	for t in range(12):
-		await physics_frame
-	key(KEY_X, false)
-	check(game.guide_warden and not game.near_warden() and book.trash == 4, "Rank II directs the player home")
+	await press(KEY_R)
+	check(book.station == 0 and not game.warden.moving, "R leaves the unlocked Warden at his post")
+	await press(KEY_X)
+	check(game.guide_warden and not game.near_warden() and book.trash == 6, "Rank II directs the player home")
 	check(game.warden.global_transform == station, "X must leave the station fixed")
-	key(KEY_X)
-	await physics_frame
-	key(KEY_X, false)
+	await press(KEY_X)
 	check(not game.guide_warden and game.guide_distance == 0, "Partial bag allows switching off the guide")
 	game.player.position = Vector3(0, .02, -23)
-	await physics_frame
+	await ticks(2)
 	await dispatch(15)
 	var post: Transform3D = game.warden.global_transform
 	var reassigned = game.Ledger.new(slot)
-	check(reassigned.load_game() and reassigned.station == 15 and reassigned.trash == 4, "Post and cargo survived reload")
-	game.player.position = Vector3(1.4, .02, 25.75)
-	for t in range(12):
-		await physics_frame
+	check(reassigned.load_game() and reassigned.station == 15 and reassigned.trash == 6, "Post and cargo survived reload")
+	await cemetery()
+	await ticks(12)
 	check(game.warden.global_transform == post and not game.warden.moving, "Warden stays put when the player leaves")
 	# The economy suite checks affordability of the remaining range ranks.
 	book.gold = 2000
@@ -158,8 +226,7 @@ func run() -> void:
 		if not book.clean(73):
 			break
 	game.loose.reset()
-	for t in range(30):
-		await physics_frame
+	await ticks(30)
 	check(book.trash + book.scrap == book.capacity() and game.guide_warden, "Full bag directs player home at IV")
 	check(game.warden.global_transform == post and not game.near_warden(), "Rank IV keeps Warden at the assigned post")
 	game.buy(3)
@@ -168,21 +235,17 @@ func run() -> void:
 	var price: int = book.price()
 	await physics_frame
 	check(book.price() == price and price > 0 and book.gold == gold_before, "Rank VI requires a return trip")
-	game.player.position = Vector3(.25, .02, -3.75)
-	await physics_frame
+	game.player.position = POST
+	await ticks(2)
 	await dispatch(0)
 	var returned: Transform3D = game.warden.global_transform
 	check(returned.origin.is_equal_approx(station.origin), "Warden returned to the original nave post")
-	for t in range(5):
-		await physics_frame
+	face_warden()
+	await ticks(5)
 	check(game.near_warden() and book.price() == price and book.gold == gold_before, "Rank VI waits for manual delivery")
-	key(KEY_E)
-	await physics_frame
-	key(KEY_E, false)
+	await press(KEY_E)
 	check(book.price() == 0 and book.gold == gold_before + price, "Manual settlement at rank VI")
 	check(game.warden.global_transform == returned, "Warden remained fixed during settlement")
-	# Visit the first cluster in each area and issue an explicit order there.
-	# Each post must be reachable by the drone and usable by the player.
 	for i in range(1, 17):
 		var room := i % 16
 		var anchor: Vector2 = game.points[room * 6]
@@ -194,12 +257,13 @@ func run() -> void:
 		game.warden.tick(.5)
 		check(game.warden.global_transform == resting, "Fixed post %d" % room)
 	game.restart()
-	check(game.loose.piece(73, 0).visible and not game.broom_equipped and book.capacity() == 1, "Fresh vigil")
+	check(game.loose.piece(73, 0).visible and book.equipped == 0 and book.capacity() == 1, "Fresh vigil")
+	check(not book.lantern and not game.lamp.visible, "Lantern reset")
 	check(game.warden.global_transform.is_equal_approx(station) and book.station == 0, "Nave station after restart")
 	check(not game.guide_warden and game.guide_distance == 0, "Guide off after restart")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not failures:
-		print("PASS | cemetery first | hand, bag, brooms, X compass | R dispatch, 16 fixed posts, manual sales")
+		print("PASS | hand, kit, lantern, broom, X, 16 fixed posts, E delivery, retired controls")
 	quit(1 if failures else 0)

@@ -144,6 +144,22 @@ func take(index: int, piece: int) -> bool:
 	return check(false, "Could not lift piece %d/%d at %s" % [index,piece,point])
 
 
+func recover_find(index: int) -> bool:
+	# Use world targeting and the same recovery path as E. Check all 25
+	# authored placements against the actual walls, pews and door colliders.
+	var point := game.find_points[index]
+	for angle in range(16):
+		var around := Vector2(point.x, -point.z) + Vector2.RIGHT.rotated(angle*TAU/16)*1.18
+		stand(Vector2(game._nearest_cell(around)) * game.STEP)
+		aim(point)
+		game._focus_interaction()
+		if game.focus_kind == "find" and game.focus_index == index:
+			var cargo := game.book.price()
+			game.interact()
+			return check(game.book.price() == cargo and game.book.discovered(index), "Recover find %d" % index)
+	return check(false, "No interaction angle for find %d at %s" % [index, point])
+
+
 func clear_pile(i: int) -> bool:
 	var book := game.book
 	var room := floori(i / 6.0)
@@ -174,6 +190,10 @@ func clear_pile(i: int) -> bool:
 			check(not book.discovered(find_no), "Premature discovery at pile %d" % i)
 	check(book.left[i] == 0, "Debris still present in pile %d" % i)
 	if find_no >= 0:
+		check(book.exposed(find_no) and not book.discovered(find_no) and game.find_models[find_no].visible,
+				"Find %d should wait for interaction" % find_no)
+		if not recover_find(find_no):
+			return false
 		check(game.pickup == find_no and book.discovered(find_no), "Missing discovery %d" % find_no)
 		check(game.find_models[find_no] != null and not game.find_models[find_no].visible, "Visible find %d" % find_no)
 	return errors == 0

@@ -29,12 +29,13 @@ far = 85.0
 fov = 73.0
 
 [node name="Lamp" type="SpotLight3D" parent="Player/Eyes"]
-position = Vector3(0.15, -0.14, 0)
-light_color = Color(1, 0.893, 0.708, 1)
+visible = false
+position = Vector3(-0.2, -0.26, 0)
+light_color = Color(1, 0.80, 0.52, 1)
 light_energy = 4.6
 spot_range = 12.0
 spot_attenuation = 1.7
-spot_angle = 36.0
+spot_angle = 52.0
 spot_angle_attenuation = 2.3
 shadow_enabled = true
 shadow_bias = 0.055

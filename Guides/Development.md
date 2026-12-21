@@ -10,6 +10,8 @@ The following commands use a Godot 4.8 executable named godot. Run them in the d
 
 ```sh
 godot --headless --editor --import
+godot --headless --script res://tests/controls.gd
+godot --headless --script res://tests/doors.gd
 godot --headless --script res://tests/field.gd
 godot --headless --script res://tests/motion.gd
 godot --headless --script res://tests/survey.gd
@@ -22,7 +24,7 @@ godot --headless --script res://tests/hud.gd
 godot --headless --export-release "Windows Desktop" ../build/Reconsecration.exe
 ```
 
-The field test begins in the cemetery and exercises controls, dispatch and all 16 fixed stations. Motion checks contact between boots and litter, momentum transfer, walls, passage through a doorway, persistence and collection. Survey checks the halfway threshold, purchase at the Warden, tracking a moving piece and expiry. Smoke plays through the areas in mixed order, aims at individual objects and checks transactions, saves, journal, ending and restart. Explore uses simulated movement keys and the real collision capsule to walk to all 96 clusters. The economy and finds tests cover save migrations, prices and completion. The Windows executable embeds its game data. Include Licenses with redistributions.
+Controls drives the pause tabs and equipment cards through the viewport. Doors tests both faces of each of the eight paired doors, obstruction, player and debris collision and passage of the Warden. The field test begins in the cemetery and exercises controls, dispatch and all 16 fixed stations. Motion checks contact between boots and litter, momentum transfer, walls, passage through a doorway, persistence and collection. Survey checks the halfway threshold, purchase at the Warden, tracking a moving piece and expiry. Smoke plays through the areas in mixed order, aims at individual objects and checks transactions, saves, journal, ending and restart. Explore uses simulated movement keys and the real collision capsule to walk to all 96 clusters. The economy and finds tests cover save migrations, prices and completion. The Windows executable embeds its game data. Include Licenses with redistributions.
 
 ## Debris and reconsecration
 
@@ -30,13 +32,21 @@ The floor simulation in scripts/motion.gd indexes pieces by their current positi
 
 Temple Reconsecration counts collected IDs across the grounds. The percentage reaches 100 on the final pickup. The last handover finishes the game. The Survey Bell stores a purchase flag with the ledger. Its temporary mark follows one live ID until pickup or expiry.
 
+## Equipment and interactions
+
+The controller routes mouse actions through the selected item. The wheel and Equipment cards share one selection path. Menu entry and tool changes release pending clicks. The bag and belt lantern are independent of that selection. World actions use the E interaction path. A directly targeted find or door has priority over the Warden’s trading range.
+
+Doors occupy eight original gallery thresholds. They start open. The navigation graph keeps routes through closed doors so the compass can lead the player up to the threshold. The leaves stop the player, sight lines and moving debris. An assigned Warden can open a door on his route.
+
+A cleared site exposes a special item. Its journal claim and subsequent sale use separate persistent IDs. Existing campaigns with automatic journal entries retain those discoveries. The lantern, flame state, main item and Survey Bell are saved separately.
+
 ## Interface symbols
 
-The 58 vector marks in [marks.svg](../assets/marks.svg) use an eight-column grid. Each symbol occupies a 32-unit square and imports at 128 pixels. Keep the group IDs in the same order as the MARKS list in [hud.gd](../scripts/hud.gd). Area symbols appear in the HUD, journal and plan. The help diagram and the upgrade branches use the same marks as the interactive controls.
+The 64 vector marks in [marks.svg](../assets/marks.svg) use an eight-column grid. Each symbol occupies a 32-unit square and imports at 128 pixels. Keep the group IDs in the same order as the MARKS list in [hud.gd](../scripts/hud.gd). Area symbols appear in the HUD, journal and plan. The help diagram and the upgrade branches use the same marks as the interactive controls.
 
 ## Release builds
 
-Pushing a new Distribution/version.txt on main runs the Windows export and both archive builds from that commit. The Linux runner checks the editor and export templates against Distribution/godot.sha512 and runs the nine test suites before exporting. With a local Windows export ready, run `python3 Distribution/assemble.py ../build/Reconsecration.exe` in a clean checkout with Python 3.11 or newer. The two ZIPs and their SHA-256 checksums go in release/.
+Pushing a new Distribution/version.txt on main runs the Windows export and both archive builds from that commit. The Linux runner checks the editor and export templates against Distribution/godot.sha512 and runs the eleven test suites before exporting. With a local Windows export ready, run `python3 Distribution/assemble.py ../build/Reconsecration.exe` in a clean checkout with Python 3.11 or newer. The two ZIPs and their SHA-256 checksums go in release/. To capture the current menu screens on a graphical development machine, run `godot --resolution 1440x810 --script res://tests/controls.gd -- --screens release` with that directory present. Older screenshots under Guides document earlier builds.
 
 ## Blender 4.3
 

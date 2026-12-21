@@ -45,16 +45,21 @@ var exterior := 0.0
 var footfall := 0.0
 var stride := 0
 var wait := 0.0
-var held := false
+# A short click survives until the next physics tick. Only broom strokes repeat.
+var pressed_button := MOUSE_BUTTON_NONE
+var held_button := MOUSE_BUTTON_NONE
 var tap := false
-var click := false
-var delivery := false
+var focus_kind := ""
+var focus_index := -1
 var station_order := false
 var guide_warden := false
 var delivery_requested := false
 var target_slot := -1
-var broom_equipped := false
-var push_mode := true
+var broom_equipped: bool:
+	get:
+		return book != null and book.equipped == Ledger.BROOM
+var doors := preload("res://scripts/doors.gd").new()
+var lantern_glow := OmniLight3D.new()
 var gear := preload("res://scripts/gear.gd").new()
 var loose := preload("res://scripts/loose.gd").new()
 var warden := preload("res://scripts/flight.gd").new()
@@ -217,26 +222,52 @@ func _tick_ping(dt: float) -> void:
 	pulse.position = loose.piece(ping_id.x, ping_id.y).position + Vector3.UP * .027
 	pulse.scale = Vector3.ONE * (.92 + .86 * t)
 	pulse_material.albedo_color.a = (.93 - .72 * t) * minf(1.0, ping_time * 2)
-	pulse.visible = not hidden_ui
+	pulse.show()
+
+
+func buy_lantern() -> void:
+	if book.lantern:
+		sales = "Lantern owned"
+	elif not near_warden() or not _in_range():
+		sales = "Visit the Warden to buy the lantern"
+	elif book.buy_lantern():
+		sales = "Lantern lit"
+		_sync_gear()
+		play("ignite")
+	else:
+		sales = "Lantern   ·   Requires %d more gold" % (book.LANTERN_PRICE - book.gold)
+	hud.queue_redraw()
 
 
 func buy_bell() -> void:
 	if book.bell:
-		sales = "Survey Bell owned   ·   G to ring"
+		sales = "Survey Bell owned"
 	elif not book.bell_unlocked():
 		sales = "Survey Bell   ·   Available at 50% reconsecration"
 	elif book.total_left() == 0:
 		sales = "The temple is clean"
 	elif not near_warden() or not _in_range():
-		sales = "Buy the Survey Bell at the Warden   ·   X to locate him"
+		sales = "Visit the Warden to buy the Survey Bell"
 	elif book.buy_bell():
-		sales = "Survey Bell acquired   ·   G to ring"
+		book.equip(Ledger.SURVEY_BELL)
+		_sync_gear()
+		sales = "Survey Bell equipped"
 		play("sell", -3, 1.12)
 	else:
 		sales = "Survey Bell   ·   Requires %d more gold" % (book.BELL_PRICE - book.gold)
 	if mode == "walk":
 		notify(sales)
 	hud.queue_redraw()
+
+
+func silence_bell() -> void:
+	_end_ping()
+	gear.silence()
+	for stream in voices:
+		if stream.playing and stream.stream == samples.get("survey"):
+			stream.stop()
+	_guide()
+	toast = ""
 
 
 func ring_bell() -> void:
@@ -424,7 +455,7 @@ func size_pile(i: int, _animate: bool = true) -> void:
 
 	var find_no := book.find_at(i)
 	if find_no >= 0 and find_models[find_no]:
-		find_models[find_no].visible = book.left[i] > 0
+		find_models[find_no].visible = not book.discovered(find_no)
 
 
 # The journal, map, shop and pause screens all share one return stack. In
@@ -441,7 +472,6 @@ var pickup := -1
 var pickup_time := 0.0
 var selected := 0
 var muted := false
-var hidden_ui := false
 var sales := ""
 
 
@@ -459,7 +489,15 @@ func _ready() -> void:
 	eyes.add_child(gear)
 	add_child(warden)
 	warden.setup(self)
-	broom_equipped = book.levels[0] > 0
+	add_child(doors)
+	doors.setup(self)
+	lantern_glow.name = "LanternGlow"
+	lantern_glow.light_color = Color("ffbf75")
+	lantern_glow.light_energy = 1.15
+	lantern_glow.omni_range = 4.8
+	lantern_glow.light_size = .19
+	lantern_glow.position = Vector3(-.27, -.33, -.19)
+	eyes.add_child(lantern_glow)
 	_sync_gear()
 	if book.hand.x >= 0:
 		_lift(book.hand.x, book.hand.y, false, true)
@@ -497,12 +535,8 @@ func _show(page: String) -> void:
 	if page != "walk":
 		loose.motion.flush()
 	mode = page
-	held = false
-	click = false
-	tap = false
-	delivery = false
+	_release_actions()
 	station_order = false
-	wait = 0.0
 	player.velocity = Vector3.ZERO
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == "walk" else Input.MOUSE_MODE_VISIBLE
 	sales = ""
@@ -533,13 +567,14 @@ func quit_game() -> void:
 
 func restart() -> void:
 	book.reset()
+	doors.reset()
 	loose.reset()
 	_end_ping()
 	ping_wait = 0.0
 	gear.stow_bell()
 	loose.highlight(-1, -1)
-	broom_equipped = false
-	push_mode = true
+	focus_kind = ""
+	focus_index = -1
 	delivery_requested = false
 	_clear_hand()
 	_sync_gear()
@@ -551,24 +586,16 @@ func restart() -> void:
 	player.position = START
 	player.rotation = Vector3.ZERO
 	eyes.rotation.x = -.085
-	lamp.visible = true
 	target = -1
 	pickup = -1
 	selected = 0
 	toast = ""
 	area = 0
-	hidden_ui = false
 	note_time = 6.0
 	marker.visible = false
 	open("walk")
 	_guide()
 	play("door")
-
-
-func hide_ui() -> void:
-	hidden_ui = not hidden_ui
-	if mode != "walk":
-		open("walk")
 
 
 func mute() -> void:
@@ -579,7 +606,67 @@ func mute() -> void:
 	notify("Sound off" if muted else "Sound on")
 
 
+func _release_actions() -> void:
+	pressed_button = MOUSE_BUTTON_NONE
+	held_button = MOUSE_BUTTON_NONE
+	tap = false
+
+
+func equip(index: int) -> void:
+	if not book.can_equip(index):
+		return
+	_release_actions()
+	if book.equip(index):
+		_sync_gear()
+		target = -1
+		target_slot = -1
+		loose.highlight(-1)
+	if mode != "walk":
+		open("walk")
+
+
+func cycle_tool(direction: int) -> void:
+	var choice := book.equipped
+	for _step in range(3):
+		choice = posmod(choice + direction, 3)
+		if book.can_equip(choice):
+			equip(choice)
+			return
+
+
+func toggle_lantern() -> void:
+	if book.toggle_lantern():
+		_sync_gear()
+		play("ignite" if book.lantern_lit else "creak", -8, 1.12)
+		if mode != "walk":
+			open("walk")
+	else:
+		notify("Lantern available from the Warden   ·   %d gold" % book.LANTERN_PRICE, 1.25)
+
+
+func toggle_guide() -> void:
+	var compulsory := book.trash + book.scrap >= book.capacity() or (book.total_left() == 0 and book.price() > 0)
+	_end_ping()
+	if not compulsory:
+		delivery_requested = not delivery_requested
+	if mode != "walk":
+		open("walk")
+	_guide()
+	notify("Compass   ·   Warden" if guide_warden else "Compass off", 1.25)
+
+
+func order_station() -> void:
+	if mode != "walk":
+		open("walk")
+	station_order = true
+
+
 func _sync_gear() -> void:
+	lamp.visible = book.lantern and book.lantern_lit
+	lantern_glow.visible = lamp.visible
+	if is_instance_valid(carried):
+		carried.visible = book.equipped == Ledger.HAND
+	gear.set_accessories(book.lantern, book.lantern_lit, book.equipped == Ledger.SURVEY_BELL)
 	gear.equip(book.levels[0], book.levels[1], broom_equipped)
 	gear.fill_ratio(float(book.trash + book.scrap) / book.capacity())
 
@@ -601,33 +688,77 @@ func _in_range() -> bool:
 	return not warden.moving and plan().distance_to(warden_plan()) <= book.warden_radius() and _visible_from_here(warden.global_position)
 
 
+# World interactions are independent of the equipped item. A deliberate aim
+# at a find or door wins over the Warden's proximity-based trading radius.
+func _focus_interaction() -> void:
+	focus_kind = ""
+	focus_index = -1
+	var best := .977
+	for i in range(find_points.size()):
+		if not find_models[i] or not find_models[i].visible:
+			continue
+		var delta := find_points[i] - eyes.global_position
+		if Vector2(delta.x, delta.z).length_squared() > REACH * REACH:
+			continue
+		var aim := -eyes.global_basis.z.dot(delta.normalized())
+		if aim > best and _visible_from_here(find_points[i]):
+			focus_kind = "find"
+			focus_index = i
+			best = aim
+	if focus_index >= 0:
+		return
+	focus_index = doors.focus()
+	if focus_index >= 0:
+		focus_kind = "door"
+	elif near_warden():
+		focus_kind = "warden"
+
+
+func interact() -> void:
+	match focus_kind:
+		"door":
+			doors.interact(focus_index)
+		"warden":
+			if book.price() > 0:
+				sell()
+			else:
+				open("tools")
+		"find":
+			if not book.exposed(focus_index):
+				notify("Clear the loose pieces around this find to recover it.", 2.2)
+				return
+			if book.claim_find(focus_index):
+				find_models[focus_index].hide()
+				selected = focus_index
+				pickup = focus_index
+				pickup_time = 5.5
+				toast = ""
+				marker.visible = false
+				play("ignite")
+				focus_index = -1
+				focus_kind = ""
+
+
 func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
-	if book.completed:
-		return "Vigil complete   ·   J   Finds"
-	if broom_equipped and push_mode and target >= 0 and target_slot >= 0:
-		return "Left click   ·   Push   ·   " + loose.label(target, target_slot)
+	match focus_kind:
+		"door":
+			return "Close doors" if doors.is_open(focus_index) else "Open doors"
+		"find":
+			var verb := "Recover" if book.exposed(focus_index) else "Examine"
+			return "%s   ·   %s" % [verb, book.finds[focus_index]["name"]]
+		"warden":
+			if book.price() > 0:
+				return "Warden   ·   Sell load for %d gold" % book.price()
+			return "Warden   ·   Equipment and upgrades"
 	if warden.moving and guide_warden:
 		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
-	if book.price() > 0 and (guide_warden or target < 0 and near_warden()):
-		if near_warden():
-			return "E   ·   Hand over for %d gold" % book.price()
-		return "Bring the load to Warden   ·   %.1f m" % guide_distance
-	if ping_time > 0.0 and book.trash + book.scrap >= book.capacity():
-		return "Load full   ·   X to locate the Warden"
 	if target >= 0 and target_slot >= 0:
-		var action := "Left click   ·   Gather" if broom_equipped else "E   ·   Take"
-		return "%s   ·   %s" % [action, loose.label(target, target_slot)]
-	if guide_warden:
-		return "Warden   ·   %s   ·   %.1f m" % [book.rooms[book.station]["name"], guide_distance]
+		return loose.label(target, target_slot)
 	if ping_time > 0.0:
-		return "Survey Bell   ·   %s   ·   %.1f m" % [loose.label(ping_id.x, ping_id.y), guide_distance]
-	if near_warden() and book.bell_unlocked() and not book.bell and book.total_left() > 0:
-		return "U   ·   Survey Bell available   ·   %d gold" % book.BELL_PRICE
-	if broom_equipped:
-		return "Hold left click to push" if push_mode else "Hold left click to gather"
-	return "Look down at a loose piece   ·   E to take"
+		return "%s   ·   %.1f m" % [loose.label(ping_id.x, ping_id.y), guide_distance]
+	return ""
 
 
 # The reticle chooses a real object. A shallow downward assist keeps pieces
@@ -674,6 +805,9 @@ func _candidates(brushing: bool, many: bool) -> Array[Vector2i]:
 
 
 func _pick() -> int:
+	if book.equipped == Ledger.SURVEY_BELL:
+		target_slot = -1
+		return -1
 	var hits := _candidates(broom_equipped, false)
 	target_slot = -1 if hits.is_empty() else hits[0].y
 	return -1 if hits.is_empty() else hits[0].x
@@ -710,6 +844,7 @@ func _lift(i: int, slot: int, brushing: bool, resumed: bool = false) -> void:
 	if in_hand:
 		_clear_hand()
 		carried = prop
+		carried.visible = book.equipped == Ledger.HAND
 		flight_tween = tween
 	else:
 		tween.chain().tween_callback(prop.queue_free)
@@ -724,15 +859,15 @@ func collect(index: int) -> int:
 	return _gather(hits, false)
 
 
-func sweep() -> int:
+func sweep(push: bool = true) -> int:
 	if not broom_equipped or book.levels[0] <= 0:
 		return 0
-	if not push_mode and book.trash + book.scrap >= book.capacity():
+	if not push and book.trash + book.scrap >= book.capacity():
 		return 0
 	wait = .69 - .049 * book.levels[0]
-	gear.swing(wait, push_mode)
+	gear.swing(wait, push)
 	var hits := _candidates(true, true)
-	if push_mode:
+	if push:
 		play("brush", -2, randf_range(.96, 1.04))
 		var forward := Vector2(-sin(player.rotation.y), cos(player.rotation.y))
 		return loose.motion.push(hits, forward, book.levels[0])
@@ -755,9 +890,7 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 		if book.left[i] == 0:
 			var found := book.find_at(i)
 			if found >= 0:
-				selected = found
-				pickup = found
-				pickup_time = 5.5
+				notify("Uncovered   ·   " + str(book.finds[found]["name"]), 3.5)
 				marker.position = find_points[found] + Vector3.UP * .38
 				marker.visible = true
 				marker_fade = .82
@@ -796,6 +929,7 @@ func sell() -> void:
 	warden.paid()
 	if is_instance_valid(carried):
 		flight_tween.kill()
+		carried.show()
 		carried.reparent(self, true)
 		var tween := carried.create_tween().set_parallel()
 		tween.tween_property(carried, "global_position", warden.global_position, .29)
@@ -805,7 +939,7 @@ func sell() -> void:
 	gear.fill_ratio(0.0)
 	notify("+%d gold" % gain)
 	if book.levels[1] < 2 and book.gold >= book.cost(1):
-		notify("+%d gold   ·   U to upgrade your bag" % gain)
+		notify("+%d gold   ·   Bag upgrade available" % gain)
 	play("sell")
 	if book.completed:
 		open("end")
@@ -822,13 +956,11 @@ func trade(all: bool = false) -> void:
 
 
 func buy(i: int) -> void:
-	if book.total_left() == 0:
-		return
 	if book.locked(i):
 		sales = book.requirement(i)
 	elif book.upgrade(i):
-		if i == 0:
-			broom_equipped = true
+		if i == 0 and book.levels[0] == 1:
+			book.equip(Ledger.BROOM)
 		if i == 1:
 			_clear_hand()
 		_sync_gear()
@@ -846,73 +978,84 @@ func _notification(what: int) -> void:
 		open("pause")
 
 
+func _mouse(event: InputEventMouseButton) -> void:
+	match event.button_index:
+		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				held_button = event.button_index
+				pressed_button = event.button_index
+			elif held_button == event.button_index:
+				held_button = MOUSE_BUTTON_NONE
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+			if event.pressed:
+				cycle_tool(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		MOUSE_BUTTON_MIDDLE:
+			if event.pressed:
+				toggle_lantern()
+
+
+func _use_tool() -> void:
+	var button := pressed_button
+	if button == MOUSE_BUTTON_NONE and broom_equipped:
+		button = held_button
+	if button == MOUSE_BUTTON_NONE:
+		return
+	# Queue the most recent stroke until the previous animation finishes.
+	if broom_equipped and wait > 0.0:
+		return
+	var first := pressed_button != MOUSE_BUTTON_NONE
+	pressed_button = MOUSE_BUTTON_NONE
+	var primary := button == MOUSE_BUTTON_LEFT
+	var full := book.trash + book.scrap >= book.capacity()
+	match book.equipped:
+		Ledger.HAND:
+			if target < 0:
+				return
+			if primary:
+				if full:
+					notify("Load full", .85)
+				else:
+					collect(target)
+			else:
+				var forward := Vector2(-sin(player.rotation.y), cos(player.rotation.y))
+				loose.motion.nudge(Vector2i(target, target_slot), forward)
+		Ledger.BROOM:
+			if not primary and full:
+				if first:
+					notify("Load full", .85)
+				return
+			sweep(primary)
+		Ledger.SURVEY_BELL:
+			if primary:
+				ring_bell()
+			else:
+				silence_bell()
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and mode == "walk" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.rotate_y(-event.relative.x * .00225)
 		eyes.rotation.x = clampf(eyes.rotation.x - event.relative.y * .00225, -1.53, 1.5)
 	elif event is InputEventMouseButton and mode == "walk":
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			held = event.pressed
-			click = click or held
-		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and book.levels[0] > 0:
-			held = false
-			click = false
-			broom_equipped = not broom_equipped
-			_sync_gear()
-	elif event is InputEventKey and not event.echo:
-		if event.keycode in [KEY_E, KEY_SPACE] and mode == "walk":
-			tap = tap or event.pressed
-			return
-
-		if not event.pressed:
-			return
+		_mouse(event)
+	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			back()
 			return
-		if mode == "restart":
+		if mode in ["front", "restart"]:
 			return
 		match event.keycode:
-			KEY_J: open("finds")
-			KEY_U, KEY_TAB: open("tools")
+			KEY_E:
+				if mode == "walk":
+					tap = true
+			KEY_TAB:
+				if mode in ["walk", "pause", "kit"]:
+					open("kit")
 			KEY_N: open("notes")
-			KEY_P: open("map")
-			KEY_M: mute()
-			KEY_H:
-				if mode in ["walk", "pause"]:
-					hide_ui()
-			KEY_F:
-				if mode == "walk":
-					lamp.visible = not lamp.visible
-					play("ignite", -6)
-			KEY_B:
-				if mode == "walk" and broom_equipped:
-					push_mode = not push_mode
-					held = false
-					click = false
-					wait = 0.0
-					notify("Broom   ·   Push" if push_mode else "Broom   ·   Gather", 1.2)
-			KEY_G:
-				if mode == "walk":
-					ring_bell()
-			KEY_5, KEY_KP_5:
-				if mode in ["walk", "tools"]:
-					buy_bell()
-			KEY_Q:
-				if mode == "walk":
-					delivery = true
+			KEY_M: open("map")
 			KEY_X:
-				if mode == "walk":
-					var compulsory := book.trash + book.scrap >= book.capacity() or book.total_left() == 0
-					_end_ping()
-					if not compulsory:
-						delivery_requested = not delivery_requested
-					notify("Compass   ·   Warden" if delivery_requested or compulsory else "Compass off", 1.25)
-			KEY_R:
-				if mode == "walk":
-					station_order = true
-			KEY_1, KEY_2, KEY_3, KEY_4:
-				if mode == "tools":
-					buy(event.keycode - KEY_1)
+				if mode in ["walk", "pause", "kit"]:
+					toggle_guide()
 		if mode == "finds":
 			var delta := 0
 			match event.keycode:
@@ -945,6 +1088,7 @@ func _physics_process(delta: float) -> void:
 		player.position = START
 		player.velocity = Vector3.ZERO
 	var here := plan()
+	doors.tick(delta)
 	loose.motion.step(old, here, delta)
 	_tick_ping(delta)
 	var current := area_at(here)
@@ -975,29 +1119,17 @@ func _physics_process(delta: float) -> void:
 	warden.tick(delta)
 	dropoff = _in_range()
 	target = _pick()
+	_focus_interaction()
 	wait = maxf(0, wait - delta)
-	var full := book.trash + book.scrap >= book.capacity()
-	var looking_at_drone := -eyes.global_basis.z.dot((warden.global_position - eyes.global_position).normalized()) > .955
-	if delivery:
-		sell()
-	elif (tap or (click and not broom_equipped)) and dropoff and book.price() > 0 and (full or guide_warden or looking_at_drone or target < 0):
-		sell()
-	elif not full and (tap or (click and not broom_equipped)):
-		var hand := _candidates(false, false)
-		if not hand.is_empty():
-			_gather(hand, false)
-		elif target >= 0:
-			notify("Move closer to collect by hand", .75)
-	elif (held or click) and broom_equipped and wait <= 0.0:
-		sweep()
-	tap = false
-	click = false
-	delivery = false
 	station_order = false
-	if book.trash + book.scrap >= book.capacity() and not (broom_equipped and push_mode):
-		loose.highlight(-1, -1)
+	if tap:
+		_release_actions()
+		interact()
+		if mode != "walk":
+			return
 	else:
-		loose.highlight(target, target_slot)
+		_use_tool()
+	loose.highlight(target, target_slot)
 
 	_guide()
 	var offset := guide - here
@@ -1006,6 +1138,11 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if mode == "walk":
+		if lamp.visible:
+			var t := Time.get_ticks_msec() * .001
+			var flicker := 1.0 + .021 * sin(8.5 * t) + .014 * sin(17.4 * t + sin(3.5 * t))
+			lamp.light_energy = 4.6 * flicker
+			lantern_glow.light_energy = 1.15 * flicker
 		note_time = maxf(0.0, note_time - delta)
 		toast_time -= delta
 		pickup_time -= delta
