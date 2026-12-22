@@ -48,12 +48,27 @@ func sample(rect: Rect2) -> float:
 func courtyard_fence() -> bool:
 	# Look through the north rails in daylight, with the stone walls behind
 	# them. Cover both wings and the join beside the west service tower.
+	var verge := game.courtyard.get_node_or_null("NorthVerge") as MeshInstance3D
+	if not verge or not verge.is_visible_in_tree():
+		return false
+	var cover := (verge.global_transform * verge.get_aabb()).grow(.01)
 	var ok := true
-	for x: float in [-17.5, -11.6, 18.25]:
-		game.player.position = Vector3(x,.03,2.8)
+	for place: Vector3 in [Vector3(-17.5,.03,2.25), Vector3(-11.6,.03,2.8),
+			Vector3(14.,.03,2.25), Vector3(18.25,.03,2.8), Vector3(15.6,.03,5.65)]:
+		game.player.position = place
 		game.player.velocity = Vector3.ZERO
 		game.player.rotation = Vector3.ZERO
 		game.eyes.rotation = Vector3.ZERO
+		if place.z < 2.5:
+			# Aim between the bars at the exposed gap below the wings.
+			var moss := Vector3(place.x,-.06,-3.)
+			game.eyes.look_at(moss)
+			ok = ok and cover.has_point(moss) and cover.has_point(Vector3(place.x,-.06,0.))
+		if place.z > 5.:
+			# Both belfry windows and the eaves viewed through the rail at 07:34.
+			game.book.hours.time = 7. + 34./60.
+			game._sunlight()
+			game.eyes.look_at(Vector3(26.5,4.45,-3.3))
 		game.player.reset_physics_interpolation()
 		await physics_frame
 		var frame := await capture()
@@ -61,6 +76,8 @@ func courtyard_fence() -> bool:
 		# stone should have contrast without patches of saturated purple.
 		var size := frame.get_size()
 		var patch := Rect2i(size.x/8, size.y/3, size.x*3/4, size.y*2/5)
+		if place.z > 5.:
+			patch = Rect2i(size.x/4,size.y/4,size.x*5/8,size.y/3)
 		var purple := 0
 		var dim := 1.
 		var bright := 0.
@@ -72,7 +89,7 @@ func courtyard_fence() -> bool:
 				bright = maxf(bright,light)
 				if c.b > .44 and c.b > c.g+.18 and c.r > c.g+.12 and c.b > c.r-.1:
 					purple += 1
-		print("Court fence | x %.2f | purple pixels %d / %d | contrast %.3f" % [x,purple,patch.get_area(),bright-dim])
+		print("Court fence | x %.2f | purple pixels %d / %d | contrast %.3f" % [place.x,purple,patch.get_area(),bright-dim])
 		ok = ok and bright-dim > .08 and purple < patch.get_area()*.001
 	return ok
 
@@ -333,6 +350,31 @@ func bottle_grip() -> bool:
 	return mini(fingers_front,glass_front) >= 8
 
 
+func hunter() -> bool:
+	# A real rendered contact frame, including the full-screen impact pass.
+	game.set_physics_process(false)
+	game.spirits.show()
+	game._sleep_fade.hide()
+	var mask = game.spirits.mask
+	mask.begin()
+	mask.step(.21)
+	var frame := await capture()
+	var size := frame.get_size()
+	var eyes := [0,0]
+	var bone := 0
+	for y in range(size.y/12, size.y*3/4):
+		for x in range(size.x/5, size.x*4/5):
+			var c := frame.get_pixel(x,y)
+			if c.r > .42 and c.r - maxf(c.g,c.b) > .16:
+				eyes[int(x > size.x/2)] += 1
+			if c.get_luminance() > .38:
+				bone += 1
+	print("Hunter | red eyes %s | lit mask %d" % [eyes,bone])
+	mask.close()
+	game.scare.finish()
+	return eyes.min() > 14 and bone > 1000 and game.eyes.current
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
@@ -348,7 +390,7 @@ func run() -> void:
 		push_error("Check the temple walls and ironwork through the north courtyard fence")
 	game.player.position = Vector3(-13.4,.03,12.5)
 	game.player.rotation.y = -PI*.5
-	game.eyes.rotation.x = -.69
+	game.eyes.rotation = Vector3(-.69,0.,0.)
 	game.book.hours.time = 12
 	game._sunlight()
 	var noon := await luminance()
@@ -384,9 +426,12 @@ func run() -> void:
 	var held := await bottle_grip()
 	if not held:
 		push_error("Check that the fingers wrap around the held bottle")
+	var contact := await hunter()
+	if not contact:
+		push_error("Check the hunter's mask at contact")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not pass_test:
 		push_error("Check illumination at night")
-	quit(0 if fence and pass_test and readable and visible_bell and visible_shrine and visible_jars and visible_eyes and held else 1)
+	quit(0 if contact and fence and pass_test and readable and visible_bell and visible_shrine and visible_jars and visible_eyes and held else 1)

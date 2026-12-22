@@ -101,7 +101,7 @@ func prepare(book: Ledger) -> void:
 	check(book.claim_find(game.catacombs._key),"Enter by either mausoleum")
 	check(book.buy_lantern(),"Buy the lantern before the descent")
 	game._sync_gear()
-	await aim(Vector3(-14.15,.03,9.45),game.warden.global_position,"warden")
+	await aim(game.warden.global_position + Vector3(-1.15,-1.4,.45),game.warden.global_position,"warden")
 	await press(KEY_E)
 	await settle()
 	await action("pouch")

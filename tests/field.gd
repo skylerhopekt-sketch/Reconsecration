@@ -2,7 +2,8 @@ extends SceneTree
 ## Context actions, kit, purchases, compass and fixed station checks.
 const Scene = preload("res://temple.tscn")
 const CEMETERY := Vector3(1.4, .02, 25.75)
-const POST := Vector3(-14.15,.02,9.45)
+const WARDEN := preload("res://scripts/courtyard.gd").WARDEN
+const POST := Vector3(WARDEN.x - 1.15,.02,.45 - WARDEN.y)
 var game
 var slot := "user://field-%d.json" % Time.get_ticks_usec()
 var failures := 0
@@ -103,7 +104,9 @@ func first_pickup() -> void:
 	await order()
 	check(book.station == 11 and not game.warden.moving, "Dispatch requires Warden II")
 	await press(KEY_X)
-	check(game.guide_warden and game.guide_distance > 20, "Find the station with an empty hand")
+	check(game.guide_warden and game.guide_distance > 16 and not game.path.is_empty()
+			and game.path[-1].is_equal_approx(WARDEN), "Find the central station through the graveyard gate")
+	var distance: float = game.guide_distance
 	await press(KEY_X)
 	check(not game.guide_warden and game.guide_distance == 0, "X switches off the Warden guide")
 	await click(MOUSE_BUTTON_LEFT)
@@ -115,7 +118,7 @@ func first_pickup() -> void:
 			and snapshot.price() == price, "Independent progress and quote survived reload")
 	check(game.guide_warden and not game.near_warden(), "Guidance after hand pickup")
 	await press(KEY_X)
-	check(game.guide_warden and game.guide_distance > 20, "A full hand always points home")
+	check(game.guide_warden and is_equal_approx(game.guide_distance,distance), "A full hand always points home")
 	game.sell()
 	check(book.gold == 0 and book.trash == 1, "Remote sale rejected")
 	game.player.position = POST
@@ -178,12 +181,16 @@ func lantern() -> void:
 	var lit: bool = book.lantern_lit
 	await click(MOUSE_BUTTON_MIDDLE)
 	check(book.lantern_lit != lit and game.lamp.visible == book.lantern_lit, "Middle button toggles the light")
+	check(not game.gear._lantern.visible and not game.gear._flame.visible and not game.lantern_glow.visible
+			and game.gear.arms._left.get_blend_shape_value(0) < .7, "Stow lamp and release the handle")
 	await press(KEY_F)
 	check(book.lantern_lit != lit and game.lamp.visible == book.lantern_lit, "F leaves the light alone")
 	var snapshot = game.Ledger.new(slot)
 	check(snapshot.load_game() and snapshot.lantern and snapshot.lantern_lit == book.lantern_lit, "Saved lantern state")
 	await click(MOUSE_BUTTON_MIDDLE)
 	check(game.lamp.visible == lit and book.lantern_lit == lit, "Second middle click restores the light")
+	check(game.gear._lantern.visible and game.gear._flame.visible and game.lantern_glow.visible
+			and game.gear.arms._left.get_blend_shape_value(0) > .99, "Draw lantern into the left hand")
 
 
 # Return to the assigned post for purchases. The inventory shortcut lets
@@ -281,6 +288,10 @@ func check_departure() -> void:
 	await cemetery()
 	await order()
 	check(book.station == 11 and trip.away() and not game.guide_warden, "Dispatch and Warden guidance wait for return")
+	game.tick_voyage(1.5)
+	game.warden.tick(.1)
+	check(game.warden.global_position.is_finite() and game.warden.position.y > game.warden.HEIGHT
+			and game.warden.visible, "Launch from the central post into the open courtyard")
 	game.tick_voyage(60.0)
 	game.warden.tick(.5)
 	game.player.position = POST

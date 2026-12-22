@@ -9,12 +9,10 @@ func _delivery(hud, at: Vector2) -> void:
 	hud.draw_rect(strip,hud.RULE,false)
 	hud._corners(strip,hud.GOLD)
 	hud._icon("warden",at+Vector2(52,46),77)
-	hud._label("The Warden leaves for one minute",at.x+103,at.y+40,319,20,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-	hud._label("All sales and purchases pause until he returns.",at.x+103,at.y+65,325,15,hud.PAPER)
+	hud._label("Shop closed for 1 min",at.x+103,at.y+54,319,20,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	hud._icon("arrow",at+Vector2(455,47),30,hud.GOLD)
 	hud._icon("storage",at+Vector2(521,47),48,hud.GOLD)
-	hud._label("Delivery to the workbench",at.x+564,at.y+40,314,20,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-	hud._label("Pay now. Materials go straight into stock.",at.x+564,at.y+65,314,15,hud.PAPER)
+	hud._label("Workbench delivery",at.x+564,at.y+54,314,20,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 
 
 func _materials(hud, at: Vector2, active: bool, can_add: bool) -> void:
@@ -67,26 +65,21 @@ func draw(hud) -> void:
 	var can_order: bool = active and valid and total > 0 and total <= limit and book.can_spend(cost)
 	var at: Vector2 = hud._window("Order materials",994,752)
 	hud._icon("gold",at+Vector2(65,65),36,hud.BRIGHT)
-	hud._label("Available",at.x+97,at.y+54,145,15,hud.PAPER)
-	hud._label(str(book.gold),at.x+96,at.y+85,165,26,hud.BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._label(str(book.gold),at.x+96,at.y+74,165,26,hud.BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	_delivery(hud,at+Vector2(45,116))
 	_materials(hud,at+Vector2(45,244),active,can_add)
-	hud._label("One trip",at.x+53,at.y+606,124,20,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._icon("bag",at+Vector2(69,599),30,hud.GOLD)
 	for i in limit:
-		hud._diamond(at+Vector2(165+18*i,599),5,hud.GOLD if i < total else Color("555045"))
-	hud._label("%d / %d pieces" % [total,limit],at.x+395,at.y+605,173,17,hud.PAPER)
-	hud._label("Total due",at.x+632,at.y+605,130,17,hud.PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
+		hud._diamond(at+Vector2(108+18*i,599),5,hud.GOLD if i < total else Color("555045"))
+	hud._label("%d / %d" % [total,limit],at.x+108+18*limit,at.y+605,140,17,hud.PAPER)
+	hud._label("Total",at.x+632,at.y+605,130,17,hud.PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
 	hud._icon("gold",at+Vector2(806,599),29,hud.BRIGHT)
 	hud._label(str(cost),at.x+835,at.y+607,101,25,hud.BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	var hint: String = hud.game.sales
 	if book.voyage.away():
 		hint = book.voyage.status()
-	elif shortage == 0:
-		hint = "Materials stocked"
-	elif hint.is_empty() and total == limit:
-		hint = "Hold full"
-	elif hint.is_empty() and not can_add and total < shortage:
+	elif hint.is_empty() and not can_add and total < mini(shortage,limit):
 		hint = "Insufficient gold"
 	hud._center(hint,at.x+497,at.y+648,893,16,hud.PAPER)
-	hud._button(Rect2(at+Vector2(142,674),Vector2(262,47)),"Back   Esc","back")
-	hud._button(Rect2(at+Vector2(422,674),Vector2(430,47)),"Place order   ·   Pay %d gold" % cost,"place_order",-1,can_order,true)
+	hud._button(Rect2(at+Vector2(142,674),Vector2(262,47)),"Back","back")
+	hud._button(Rect2(at+Vector2(422,674),Vector2(430,47)),"Place order","place_order",-1,can_order,true)

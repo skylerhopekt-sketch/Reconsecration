@@ -470,6 +470,8 @@ func run() -> void:
 		await key(KEY_TAB)
 	await click("lantern")
 	check(game.mode == "walk" and game.broom_equipped and not game.lamp.visible, "Independent lantern slot")
+	check(game.book.lantern and not game.gear._lantern.visible and not game.gear._glass.is_visible_in_tree(),
+			"Inventory stows the lantern and frees the left hand")
 	check(game.held_button == MOUSE_BUTTON_NONE and game.pressed_button == MOUSE_BUTTON_NONE
 			and game.book.total_left() == before and game.wait == 0, "Menu clicks stay in menus")
 	if not folder.is_empty():

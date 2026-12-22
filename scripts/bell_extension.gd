@@ -83,11 +83,14 @@ static func _masonry(node: MeshInstance3D) -> void:
 			var b := points[ids[j+1]]
 			var c := points[ids[j+2]]
 			var bays := _bays(key,a.min(b).min(c),a.max(b).max(c))
-			for k in 3:
-				if bays & NEAR:
+			# Keep each triangle's three corners in the same bay. Interleaving
+			# the two copies stretches faces and their UVs across the seam.
+			if bays & NEAR:
+				for k in 3:
 					faces.append(ids[j+k])
-				if bays & FAR:
-					repeat = true
+			if bays & FAR:
+				repeat = true
+				for k in 3:
 					faces.append(points.size()+ids[j+k])
 		# Retain the original UVs, normals, surface names and materials
 		# for both bays so each long wall can still be washed as one face.

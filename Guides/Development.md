@@ -118,7 +118,7 @@ Each compartment holds up to eight pieces. scripts/storage.gd places the cabinet
 
 A special find can be claimed on sight within reach. Its journal claim and subsequent sale use separate persistent IDs. Clearing the associated pile gives a journal hint if the player missed it. Moving items in and out of storage leaves those receipts intact. The Grave Robber’s Key uses the journal discovery flag for both mausoleums. Its sale leaves the flag set. `catacombs.gd` controls the thresholds and local map. `catacomb_hall.gd` builds the underground stairs, chapel, ossuary and cistern on first entry. `crypt_plan.gd` defines the walls, obstacles and six debris sites in each wing. `levels.gd` separates the underground plan from the surface grid.
 
-The Warden starts in the courtyard, at station 11. He turns his armor and targeting meshes together while remaining at his assigned post. When a v8 save first loads, the original nave post moves to the courtyard. Other assigned posts persist. The game keeps the original file as `reconsecration-v8.json.pre-courtyard` for players returning to the previous executable. `bells.gd` animates the original iron clappers and synthesizes two separate tolls.
+The Warden starts at station 11 in the center of the courtyard, halfway between the temple doors and the graveyard gate. He turns his armor and targeting meshes together while remaining at his assigned post. When a v8 save first loads, the original nave post moves to the courtyard. Other assigned posts persist. The game keeps the original file as `reconsecration-v8.json.pre-courtyard` for players returning to the previous executable. `bells.gd` animates the original iron clappers and synthesizes two separate tolls.
 
 ## Office, provisions and prayers
 

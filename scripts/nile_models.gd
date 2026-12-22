@@ -104,6 +104,122 @@ static func apparition() -> Node3D:
 	return woman
 
 
+# Close work for the instant beneath the water. The travelling figure
+# stays translucent above the cistern. Here the sockets and throat are
+# recessed into a solid head, lit by the same cold glow at every hour.
+const DROWNED := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform float cry = 0.0;
+varying vec3 face;
+void vertex() {
+	face = VERTEX * 1000.0;
+	VERTEX.y += 0.063 * (1.0 - cry) * smoothstep(44.0,154.0,-face.y);
+}
+void fragment() {
+	vec2 p = face.xy;
+	float x = abs(p.x);
+	vec3 black = vec3(0.002,0.005,0.012);
+	vec3 ice = vec3(0.34,0.84,0.81);
+	float ripple = sin(p.y * 0.32 + 3.0*sin(0.05*p.x));
+	float rim = smoothstep(21.0,110.0,face.z);
+	float grain = sin(p.x*3.6 + ripple) * sin(p.y*2.4 + sin(p.x));
+	vec3 skin = mix(black,vec3(0.24,0.49,0.49),rim*rim);
+	skin *= 0.83 + 0.07*ripple + 0.05*grain + 0.18*sin(p.x*0.061);
+	// Rivulets of dark water below the sockets and a pair of bright
+	// irises suspended inside them. Keep the eyes open as the jaw drops.
+	vec2 e = vec2(x-38.0,p.y-12.0-0.1*(x-38.0));
+	float tear = abs(sin(x*0.37 + 0.33*sin(p.y*0.18)));
+	skin *= 1.0 - (1.0-smoothstep(0.1,0.66,tear)) * 0.83 *
+		(1.0-smoothstep(2.0,21.0,abs(e.x))) * smoothstep(-84.0,-10.0,p.y);
+	float socket = length(e/vec2(26.0,18.0));
+	skin = mix(black,skin,smoothstep(0.72,1.4,socket));
+	float iris = length(e);
+	skin += ice * (1.0-smoothstep(4.2,6.3,iris)) * 1.9;
+	skin *= 0.03+0.97*smoothstep(2.0,2.7,iris);
+	skin += vec3(0.94,1.0,1.0)*(1.0-smoothstep(0.45,1.35,length(e-vec2(2.1,2.6))));
+	float nose = length(vec2((x-8.0)/5.4,(p.y+34.0)/2.6));
+	skin = mix(black,skin,smoothstep(0.44,1.25,nose));
+	vec2 lips = vec2(p.x/31.0,(p.y+95.0)/50.0);
+	float mouth = length(lips);
+	skin = mix(vec3(0.035,0.023,0.044),skin,smoothstep(0.92,1.24,mouth));
+	skin = mix(black,skin,smoothstep(0.91,0.99,mouth));
+	float tip = 0.73 + 0.19*pow(abs(sin(p.x*0.42)),2.0);
+	float teeth = smoothstep(tip,tip+0.05,abs(lips.y)) * (1.0-smoothstep(0.92,0.98,mouth));
+	skin += vec3(0.35,0.48,0.37)*teeth;
+	skin *= 1.0-smoothstep(68.0,100.0,p.y+0.005*x*x);
+	ALBEDO = skin;
+}
+"""
+
+
+static func drowned() -> MeshInstance3D:
+	const SIDES := 80
+	const ROWS := 92
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ROWS+1:
+		var y := lerpf(-.166,.145,float(i)/ROWS)
+		var radius := sqrt(maxf(0.,1.-pow((y+.0105)/.1555,2.)))
+		var jaw := smoothstep(.041,.165,-y)
+		for j in SIDES+1:
+			var a := TAU*j/SIDES
+			var x := sin(a)*radius*(.094-.026*jaw)
+			var z := cos(a)*radius*.108+.044*jaw
+			var eye := Vector2((absf(x)-.038)/.038,(y-.012)/.029)
+			var throat := Vector2(x/.031,(y+.095)/.050)
+			var ridge := Vector2(x/.018,(y+.022)/.043)
+			if cos(a) > 0.:
+				z -= .021*(1.-smoothstep(.18,1.13,eye.length()))
+				z -= .050*(1.-smoothstep(.46,.99,throat.length()))
+				z += .027*(1.-smoothstep(.13,1.,ridge.length()))
+			st.add_vertex(Vector3(x,y,z))
+			if i and j:
+				var b := i*(SIDES+1)+j
+				for k in [b-SIDES-2,b-1,b,b-SIDES-2,b,b-SIDES-1]:
+					st.add_index(k)
+	var head := MeshInstance3D.new()
+	head.name = "The singer beneath the water"
+	head.mesh = st.commit()
+	var shader := Shader.new()
+	shader.code = DROWNED
+	var skin := ShaderMaterial.new()
+	skin.shader = shader
+	head.material_override = skin
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Wet strands float outward. Each ribbon curls separately around the
+	# face, clearing the eyes and the copper drops on both ears.
+	st.clear()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var first := 0
+	for side: int in [-1,1]:
+		for strand in 33:
+			var phase := strand*2.396
+			var start := Vector3(side*(.034+.031*sin(phase)),.125,.065)
+			var ear := Vector3(side*(.093+.015*cos(phase)),.008,.051+.019*sin(phase))
+			var end := Vector3(side*(.192+.147*sin(phase)),.238*cos(phase)-.165,.095+.085*sin(phase*2.))
+			for j in 25:
+				var t := j/24.
+				var center := start.lerp(ear,t*2.) if t <= .5 else ear.lerp(end,2.*t-1.)
+				center.x += .009*sin(phase+8.*t)
+				center.z += .019*cos(12.*t+phase)
+				var width := (.003+.006*(strand%3))*(1.-t*t)
+				for edge in [-1,1]:
+					st.set_color(Color("102031") if edge == 1 else Color("315963"))
+					st.add_vertex(center+Vector3.RIGHT*edge*width)
+				if j:
+					for k in [first-2,first-1,first,first-1,first,first+1]:
+						st.add_index(k)
+				first += 2
+	var locks := _mesh(head,st.commit(),Vector3.ZERO,Color.WHITE)
+	locks.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	locks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for side: int in [-1,1]:
+		var drop := _oval(head,Vector3(side*.096,-.053,.09),Vector3(.014,.051,.014),Color("cf9650"))
+		drop.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return head
+
+
 static func shroud() -> Node3D:
 	var bag := Node3D.new()
 	bag.name = "Bound canvas"

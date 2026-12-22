@@ -126,13 +126,12 @@ func _layout(id: String, body: String, face: Font, credited := false, sections: 
 
 func _index(hud, p: Vector2) -> void:
 	var unread: int = hud.book.archive.unread_count()
-	hud._label("Collected papers",p.x+44,p.y+136,332,26,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-	hud._label("%d unread" % unread if unread else "%d collected" % records.size(),p.x+362,p.y+133,145,15,hud.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+	hud._label("Papers",p.x+44,p.y+136,332,26,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._label("%d unread" % unread if unread else str(records.size()),p.x+362,p.y+133,145,15,hud.GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 	hud._rule(p.x+44,p.y+154,464)
 	if records.is_empty():
 		hud._badge("journal",p+Vector2(276,332),50,hud.MUTED)
-		hud._center("No papers collected",p.x+276,p.y+430,436,24,hud.IVORY,hud.serif)
-		hud._center("Recovered documents will appear here.",p.x+276,p.y+464,431,16,hud.PAPER)
+		hud._center("Empty",p.x+276,p.y+430,436,24,hud.IVORY,hud.serif)
 	for row in ROWS:
 		var i := index_page*ROWS+row
 		if i >= records.size():
@@ -158,11 +157,13 @@ func _index(hud, p: Vector2) -> void:
 		hud._rule(pos.x+58,pos.y+66,406)
 	if index_pages() > 1:
 		hud._button(Rect2(p.x+44,p.y+593,102,34),"Earlier","index_page",-1,index_page>0)
-		hud._center("Index   %d / %d" % [index_page+1,index_pages()],p.x+276,p.y+616,210,15,hud.PAPER)
+		hud._center("%d / %d" % [index_page+1,index_pages()],p.x+276,p.y+616,210,15,hud.PAPER)
 		hud._button(Rect2(p.x+406,p.y+593,102,34),"Later","index_page",1,index_page+1<index_pages())
 	hud._rule(p.x+44,p.y+649,464)
 	if record_id.is_empty():
-		hud._button(Rect2(p.x+155,p.y+684,242,47),"Return to Finds","finds")
+		hud._button(Rect2(p.x+155,p.y+684,242,47),"Finds","finds")
+		return
+	if paper_pages() <= 1:
 		return
 	hud._button(Rect2(p.x+44,p.y+683,141,47),"Previous","paper_page",-1,paper_page>0)
 	hud._center("Page %d / %d" % [paper_page+1,paper_pages()],p.x+276,p.y+712,158,16,hud.GOLD)
@@ -178,15 +179,14 @@ func _sheet(hud, record: Dictionary) -> void:
 	var w := 540*scale
 	var mid := pos.x+w*.5
 	if record.is_empty():
-		var title := "Journal" if records.is_empty() else "Select a document"
 		hud._icon("clue",Vector2(mid,pos.y+213),87,SEPIA)
-		hud._center(title,mid,pos.y+299,w,31,TEXT,hud.serif)
+		hud._center("Journal",mid,pos.y+299,w,31,TEXT,hud.serif)
 		hud._rule(mid-105,pos.y+332,210,EDGE)
 		hud._diamond(Vector2(mid,pos.y+332),4,SEPIA)
-		hud._center("Flyers   ·   Letters   ·   Reports",mid,pos.y+382,w,18,SEPIA,hud.serif)
 		return
 	hud._label(record.kind.to_upper(),pos.x,pos.y+15,w*.45,14,SEPIA)
-	hud._label("%d   /   %d" % [paper_page+1,paper_pages()],mid,pos.y+15,w*.5,14,SEPIA,HORIZONTAL_ALIGNMENT_RIGHT)
+	if paper_pages() > 1:
+		hud._label("%d   /   %d" % [paper_page+1,paper_pages()],mid,pos.y+15,w*.5,14,SEPIA,HORIZONTAL_ALIGNMENT_RIGHT)
 	hud._center(record.title,mid,pos.y+54,w,28,TEXT,hud.serif)
 	if not section_pages.is_empty():
 		hud._rule(pos.x,pos.y+70,w,EDGE)
@@ -236,10 +236,10 @@ func _discovery(hud, selected: Dictionary) -> void:
 	_sheet(hud,selected)
 	var header := Vector2(left,top+37)
 	hud._icon("journal",header+Vector2(12,-6),27,hud.IVORY)
-	hud._label("Journal    /    Documents",left+38,header.y,width-39,18,hud.IVORY)
-	hud._button(Rect2(right-175,top+7,175,47),"Close    Esc","back")
+	hud._label("Journal",left+38,header.y,width-39,18,hud.IVORY)
+	hud._button(Rect2(right-175,top+7,175,47),"Close","back")
 	var y := top+116
-	hud._label("COLLECTED  PAPERS",left,y-19,width-72,14,hud.BRIGHT)
+	hud._label("PAPERS",left,y-19,width-72,14,hud.BRIGHT)
 	hud._label("%02d" % records.size(),left+width-70,y-19,70,15,hud.IVORY,HORIZONTAL_ALIGNMENT_RIGHT)
 	hud._rule(left,y-6,width,hud.GOLD)
 	for row in ROWS:
@@ -257,10 +257,7 @@ func _discovery(hud, selected: Dictionary) -> void:
 			hud._diamond(rect.position+Vector2(17,30),5,tint)
 		var pos := rect.position+Vector2(34,0)
 		hud._label(entry.get("short_title",entry.title),pos.x,pos.y+26,width-48,20,ink,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-		var caption: String = entry.kind.capitalize()
-		if entry.id == hud.game.discovery_id:
-			caption += "   ·   Just found"
-		hud._label(caption,pos.x,pos.y+47,width-48,14,tint)
+		hud._label(entry.kind.capitalize(),pos.x,pos.y+47,width-48,14,tint)
 	if index_pages() > 1:
 		var nav := y+ROWS*62+12
 		hud._button(Rect2(left,nav,95,36),"Earlier","index_page",-1,index_page>0)
@@ -273,8 +270,7 @@ func _discovery(hud, selected: Dictionary) -> void:
 		hud._button(Rect2(x+132,nav,122,42),"Next","paper_page",1,paper_page+1<paper_pages())
 	var foot := paper_rect.end.y-46
 	hud._icon("check",Vector2(left+13,foot-6),25,hud.VERDIGRIS)
-	hud._label("Filed in your journal",left+37,foot,width-40,19,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-	hud._label("J    ·    Read again",left+37,foot+27,width-40,15,hud.BRIGHT)
+	hud._label("Filed",left+37,foot,width-40,19,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 
 
 func draw(hud, entering: bool, discovery := false) -> void:

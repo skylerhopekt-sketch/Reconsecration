@@ -17,13 +17,13 @@ Extract the Windows ZIP, open **Reconsecration.exe** and press **Enter**. The un
 You wake in the trailer office on the west side of the courtyard at **04:30**. Apparitions hunt outside until daylight. Turn right to face the bed and press **E** to sleep until **07:00**. The bed is available from 18:00 until morning. A full day and night pass in **16 minutes** of play. Black candles ring the chalk drawing by the altar. One candle pays for your first bag.
 
 1. Equip **Hand** and left-click a loose object. The piece stays in your hand at every bag rank. Right-click to bag it or left-click again to throw it where you’re looking. Right-click with an empty hand to retrieve the last piece you bagged. Your first carrying slot holds one piece. Aim at the Warden to sell it.
-2. Follow the gold arrow to the Warden by the trailer stairs. He turns to face you and stays at his post. Aim at his armor and **left-click** to sell as much cargo as his hold can take. This works with any tool equipped.
+2. Follow the gold arrow to the Warden in the middle of the courtyard, halfway between the temple doors and the graveyard gate. He turns to face you and stays at his post. Aim at his armor and **left-click** to sell as much cargo as his hold can take. This works with any tool equipped.
 3. Aim at him and press **E** to shop with your remaining cargo intact. Buy **Bag I** for 5 gold to carry five pieces. **Bag II** costs 14, doubles capacity to ten and unlocks the first broom for 20.
 4. Press **Tab** to inspect your hand, equipment, cargo, prices and crafting materials. The 39 ordinary item types have distinct base prices. A paper cup brings 1 gold, a candle 5 and reading glasses 27. Hover over an item picture for a closer look.
 
 The shop opens with the bag, lantern, wash kit and Warden hold. New branches appear as you meet their requirements. You can also reach **Esc → Upgrades** while targeting the Warden.
 
-The **lantern** costs **15 gold** and arrives lit with ten minutes of lamp oil. Middle-click or select the lantern slot to toggle the flame. Only a lit lantern burns oil. The clock and remaining burn time appear beneath the area name. At ten minutes or less, the Warden can sell you another ten-minute flask for **5 gold**. A full reserve lasts twenty minutes. Time of day and oil consumption pause in menus.
+The **lantern** costs **15 gold** and arrives lit with ten minutes of lamp oil. Middle-click or select the lantern slot to draw or stow the lantern. Stowing it puts out the flame and stops oil consumption. The clock and remaining burn time appear beneath the area name. At ten minutes or less, the Warden can sell you another ten-minute flask for **5 gold**. A full reserve lasts twenty minutes. Time of day and oil consumption pause in menus.
 
 ## The journal and supply pouch
 

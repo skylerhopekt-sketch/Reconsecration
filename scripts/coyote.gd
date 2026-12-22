@@ -207,5 +207,5 @@ func draw_dialogue(hud) -> void:
 	for i in lines.size():
 		hud._diamond(Vector2(mid+(i-4)*19.,h-31.),4. if i == line else 2.,ink if i <= line else hud.RULE)
 	if line > 0:
-		hud._label("←   Previous",mid-span*.5,h-25,220,16,hud.PAPER)
-	hud._label("E   /   Click     Continue   →",mid+span*.5-290,h-25,290,16,hud.PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
+		hud._label("←",mid-span*.5,h-25,220,16,hud.PAPER)
+	hud._label("E   /   Click   →",mid+span*.5-290,h-25,290,16,hud.PAPER,HORIZONTAL_ALIGNMENT_RIGHT)

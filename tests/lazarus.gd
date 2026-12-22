@@ -38,7 +38,7 @@ func provisions(book: Ledger) -> void:
 	check(old._restore(stock) and not old.can_buy_white_candle(), "Stop at exactly 45 white candles")
 	var index: int = game.catacombs._key
 	check(book.claim_find(index) and book.sell_find(index) > 0, "Trade the catacombs key")
-	await aim(Vector3(-14.15, .03, 9.45), game.warden.global_position, "warden")
+	await aim(game.warden.global_position + Vector3(-1.15, -1.4, .45), game.warden.global_position, "warden")
 	game.buy_kit()
 	await press(KEY_E)
 	await settle()
@@ -121,11 +121,27 @@ func fatal_wash(book: Ledger) -> void:
 	check(book.ward_lit and book.equipped == Ledger.WASH and not book.lazarus.ready() and not book.wash_lazarus(),
 		"The burning ward cannot complete an unfinished vigil")
 	sponge(true)
-	await ticks(150)
+	var vigil = game.lazarus
+	await ticks(9)
+	check(vigil.busy() and vigil._hit and game.scare.last == "lazarus", "The first stroke triggers an immediate attack")
+	if vigil.busy():
+		check(vigil._camera.current and not game.eyes.visible and vigil.actor._grin.visible,
+			"The attack replaces the wash view")
+		game.eyes.rotation.x = -1.33
+		game.player.rotation.y += PI
+		await ticks(18)
+		check(vigil.busy() and vigil.actor.is_visible_in_tree(), "The close-up lasts at least 300 ms")
+		if vigil.busy():
+			var gaze: Vector3 = vigil._camera.to_local(vigil.actor.face_frame()*Vector3(0,0,.112))
+			check(absf(gaze.x) < .02 and absf(gaze.y) < .05 and gaze.z > -.26 and gaze.z < -.17,
+				"The divided eyes stay in frame while both hands close in")
+	await ticks(123)
 	sponge(false)
 	await settle()
 	check(not game.catacombs.inside() and game.player.position.distance_to(game.START) < .5,
 		"Premature scrubbing kills Fague and returns him to the trailer")
+	check(game.eyes.current and game.eyes.visible and not vigil.busy() and game.scare.last.is_empty(),
+		"The player camera returns after the attack")
 	check(not book.lazarus.released and book.lazarus.tapers == stages and book.lazarus.prayed == prayed
 		and book.white_candles == wax, "Keep the vigil intact on waking")
 	var saved := Ledger.new(slot)

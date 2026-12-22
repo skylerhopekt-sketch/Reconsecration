@@ -151,10 +151,11 @@ func _fingers(posture: int) -> Array:
 		[27+24*cup,18,24+8*cup,18.4,18],[21+19*cup,21,30+14*cup,18.4,18],
 		[10+18*cup,24,34+18*cup,17,15],[5+12*cup,25,35+17*cup,10,10]],
 		{0:[LEATHER,2]},12)
-	# The thumb closes across the index finger on the broom, and opposes
-	# the fingertips at the back of the lemon.
+	# At rest the thumb follows the side of the palm. Its two exposed
+	# phalanges bend back toward the index, leaving the web relaxed.
+	# Keep the separate grips for the tool shaft and the back of the lemon.
 	var thumb: Array = [
-		[Vector3(24,23,45),Vector3(-6,39,36),Vector3(-28,49,15),Vector3(-38,52,-11)],
+		[Vector3(24,23,45),Vector3(9,31,27),Vector3(2,37,3),Vector3(6,35,-17)],
 		[Vector3(21,20,42),Vector3(-10,24,30),Vector3(-32,22,11),Vector3(-43,-3,-9)],
 		[Vector3(28,24,54),Vector3(-5,30,49),Vector3(-33,26,37),Vector3(-49,18,11)]
 	][posture]
@@ -319,12 +320,14 @@ func animate(delta: float, width: float, field: float, sway: float, bob: float) 
 	var lift := sin(PI*minf(_lamp_touch/.44,1.))
 	if _gear._lantern.visible:
 		var lamp: MeshInstance3D = _gear._lantern
+		# Raise the handle before solving the wrist so the glove comes up with it.
+		lamp.position.y -= .56 * field * (1. - smoothstep(0., .25, _lamp_touch))
 		lamp.position += Vector3(.046*lift,.04*lift,0)*_scale
 		lamp.rotation.z -= .19*lift
 		_pose(true,lamp.transform*Vector3(.021,.186,0),lamp.basis.orthonormalized()*Basis(Vector3.BACK,-PI*.5),1.)
 	else:
 		var free := Vector3((-.353-.014*sway)*width,(-.288+.009*bob)*field,-.419)
-		_pose(true,free,Basis.from_euler(Vector3(.1,.49,-.69)),.31)
+		_pose(true,free,Basis.from_euler(Vector3(.13,.41,-.85)),.31)
 	var phase := 1. if _action.is_empty() else _elapsed/float(DURATIONS[_action])
 	var reach := smoothstep(0.,.39,phase)-smoothstep(.48,1.,phase)
 	var lower := (1.-smoothstep(0.,.32,_switch))*.139

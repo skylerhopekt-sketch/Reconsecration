@@ -144,7 +144,7 @@ func pick_up(index: int) -> bool:
 	if held >= 0 or index < 0 or index != focus():
 		return false
 	if _game.book.hand.x >= 0:
-		_game.notify("Free your hand before lifting the robot")
+		_game.notify("Hand full")
 		return false
 	_game.equip(Ledger.HAND)
 	var unit := _units[index]
@@ -194,7 +194,7 @@ func place() -> bool:
 		return false
 	var p := _placement()
 	if not p.is_finite():
-		_game.notify("Aim at clear floor within reach", 1.3)
+		_game.notify("Cannot place here", 1.3)
 		return false
 	var index := held
 	held = -1
@@ -332,7 +332,7 @@ func deploy(index: int) -> bool:
 	if not unit.body.visible:
 		_station(index, here, _game.area_at(here))
 		return true
-	_game.notify("Find a clear patch of floor", 1.5)
+	_game.notify("Space blocked", 1.5)
 	return false
 
 
@@ -573,7 +573,7 @@ func _handoff(unit: Unit, index: int) -> void:
 	if _game.book.voyage.away():
 		_game._depart(gold)
 	else:
-		_game.notify("Robot %d   ·   +%d gold" % [index + 1, gold])
+		_game.notify("+%d gold" % gold)
 	_game._guide()
 	if _load_count(index) == 0:
 		unit.job = Job.RETURN

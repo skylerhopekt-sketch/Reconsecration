@@ -205,15 +205,15 @@ func _warden_passage(door: Door) -> bool:
 func _obstruction(door: Door) -> String:
 	var player := door.offsets(_game.plan())
 	if player.x < door.half_width + .34 and player.y < .46:
-		return "Step clear of the threshold"
+		return "Door blocked"
 	if _warden_passage(door):
-		return "The Warden needs passage"
+		return "Warden crossing"
 	if door.hold > 0 or _game.robots.in_threshold(door):
-		return "A robot is in the doorway"
+		return "Robot crossing"
 	for piece in _game.loose.motion.nearby(door.center, door.half_width + .35):
 		var d := door.offsets(piece.p)
 		if d.x < door.half_width and d.y < .33:
-			return "Sweep the threshold clear"
+			return "Debris in doorway"
 	return ""
 
 
@@ -221,7 +221,7 @@ func interact(index: int) -> void:
 	if index < 0 or index != focus():
 		return
 	if locked(index):
-		_game.notify("Locked   ·   %s key required" % _game.book.door_name(index), 1.8)
+		_game.notify("Locked", 1.3)
 		return
 	var door := _doors[index]
 	if door.opening:

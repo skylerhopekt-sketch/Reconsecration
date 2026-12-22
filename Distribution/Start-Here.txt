@@ -3,7 +3,8 @@ RECONSECRATION    /    @VERSION@
 Extract the ZIP and run Reconsecration.exe. Press Enter to begin.
 
 You wake in the trailer office on the west side of the courtyard at
-04:30. The Warden’s post is by the steps. A full day passes in sixteen
+04:30. The Warden waits in the middle of the courtyard, halfway between
+the temple doors and the graveyard gate. A full day passes in sixteen
 minutes of play. The bed is available from 18:00 until 07:00.
 
 MOVEMENT AND INTERACTION
@@ -13,7 +14,7 @@ Mouse        Look around. Aim at the object you want to use.
 E            Interact. Hold when the action calls for it.
 Esc          Pause, review controls or close a menu.
 Wheel        Cycle through owned tools.
-Middle click Toggle the lantern.
+Middle click Draw or stow the lantern.
 G            Toggle the alternate lantern fuel.
 Q            Return a heavy load to the winch.
 X            Toggle the Warden’s direction marker.

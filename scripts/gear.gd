@@ -158,13 +158,16 @@ func action(kind: String) -> void:
 
 
 func set_accessories(lantern_owned: bool, lit: bool, bell_selected: bool) -> void:
-	if _lantern.visible and _flame.visible != lit:
-		action("light")
-	if lantern_owned and not _lantern.mesh:
+	# Both fuels use the same handle. A dark lamp stays in the pack, so
+	# sleep, exhausted oil and a resumed save all use the empty-hand pose.
+	var drawn := lantern_owned and lit
+	if drawn and not _lantern.mesh:
 		_oil_lantern()
-	_lantern.visible = lantern_owned
-	_flame.visible = lantern_owned and lit
-	if lantern_owned and not lit:
+	if drawn and not _lantern.visible:
+		action("light")
+	_lantern.visible = drawn
+	_flame.visible = drawn
+	if not drawn:
 		_panes.set_shader_parameter("ember", 0.0)
 	if bell_selected and not _bell.mesh:
 		_survey_bell()

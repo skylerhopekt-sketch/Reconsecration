@@ -341,8 +341,6 @@ func _journal(hud) -> void:
 				hud._rule(mid-161,row.end.y+3,322,Color(SEPIA,.24))
 	hud._rule(mid-168,page.position.y+464,336,Color(SEPIA,.48))
 	hud._diamond(Vector2(mid,page.position.y+464),5,SEPIA)
-	if not record.has("document"):
-		hud._center(record.effect,mid,page.position.y+495,375,16,SEPIA)
 
 
 func draw(hud, entering: bool) -> void:

@@ -29,6 +29,40 @@ func wait_watch() -> void:
 	check(false,"The eye failed to open")
 
 
+func check_belfry_mesh() -> void:
+	# Both nine-metre bays face the courtyard. Interleaved indices used to
+	# join opposite bays and collapse the wall's texture into thin streaks.
+	var draw: MeshInstance3D = game.get_node("Architecture/East Bell Chamber masonry")
+	var mesh := draw.mesh as ArrayMesh
+	var areas := Vector2.ZERO
+	var stretched := 0
+	var collapsed := 0
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var stone := mesh.surface_get_name(i) == "limestone"
+		for j in range(0,ids.size(),3):
+			var a := points[ids[j]]
+			var b := points[ids[j+1]]
+			var c := points[ids[j+2]]
+			var lo := a.min(b).min(c)
+			var hi := a.max(b).max(c)
+			if hi.x - lo.x > 9.01:
+				stretched += 1
+			if not stone or absf(lo.z + 3.3) > .001 or absf(hi.z + 3.3) > .001:
+				continue
+			var bay := 0 if (a.x+b.x+c.x)/3. < 27.9 else 1
+			areas[bay] += .5 * (b-a).cross(c-a).length()
+			var origin := uv[ids[j]]
+			if absf((uv[ids[j+1]]-origin).cross(uv[ids[j+2]]-origin)) < .00001:
+				collapsed += 1
+	check(stretched == 0,"Every masonry triangle stays within one belfry bay")
+	check(areas.distance_to(Vector2(67.5,67.5)) < .05 and collapsed == 0,
+			"Both courtyard walls have full limestone coverage and usable UVs")
+
+
 func warning() -> void:
 	var book = game.book
 	for i in 7:
@@ -76,13 +110,24 @@ func crossing() -> void:
 	check(actor.phase == actor.Phase.QUIET and actor.eye.openness == 0.,"Standing still survives the peal")
 	game.muted = true
 	await wait_watch()
-	await press(KEY_SPACE,10)
+	game.player.rotation.y += PI
+	await press(KEY_SPACE,3)
 	check(actor.striking() and actor.apparition.visible,"Jumping during a muted peal calls the apparition")
 	check(actor.apparition.position.distance_to(actor.ARCH) < .5,"Emerge from the arch")
-	await ticks(62)
-	check(actor.apparition.position.distance_to(actor.ARCH) > 3.,"Rush down the aisle")
-	await ticks(47)
-	check(game.player.position.distance_to(game.START) < .5 and not actor.apparition.visible,"Die and return to the office")
+	await ticks(21)
+	var lens := root.get_camera_3d()
+	var mask: Vector3 = actor.apparition.global_position
+	check(actor._impact and lens == actor._camera and game.scare.last == "bell" and not game.eyes.visible,
+		"The apparition takes the frame")
+	check(mask.distance_to(actor.ARCH) > 3. and lens.global_position.distance_to(mask) < .45
+		and -lens.global_basis.z.dot(lens.global_position.direction_to(mask)) > .98,
+		"Rush from the arch into view while the player faces the exit")
+	await ticks(17)
+	check(actor.striking() and actor.elapsed < actor.CLOSE and root.get_camera_3d() == lens,
+		"The eye holds before the fade")
+	await ticks(78)
+	check(game.player.position.distance_to(game.START) < .5 and not actor.apparition.visible
+		and game.eyes.current and game.eyes.visible and game.scare.last.is_empty(),"Die and restore the office view")
 	check(game.book.archive.has("death_token") and game.book.keys_held.count(true) == 8,"Keep notes and keys after death")
 	game.muted = false
 	await aim(Vector3(24,.03,-8),bell.POINTS[0])
@@ -171,6 +216,7 @@ func run() -> void:
 	root.add_child(game)
 	game.open("walk")
 	await ticks(4)
+	check_belfry_mesh()
 	await warning()
 	if not failures:
 		await crossing()

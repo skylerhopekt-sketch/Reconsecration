@@ -3,7 +3,7 @@ extends Node3D
 ## the entrance walk and the ends of the cemetery wall.
 const Parts := preload("res://scripts/candles.gd")
 const Office := preload("res://scripts/site_office.gd")
-const WARDEN := Vector2(-13, -9)
+const WARDEN := Vector2(0, -9)
 const SPAWN := Vector3(-21.35, .87, 9)
 const YAW := -PI * .5
 const BED := Vector3(-20, 1.37, 12.48)

@@ -8,7 +8,8 @@ const CENTER := Vector3(-20.2,-13,54.05)
 const BED := Vector3(-29.806,-12.02,54.87)
 const BLOOD := Altar.BLOOD
 const APPROACH := Vector3(-28.28,-12.97,53.74)
-const STRIKE := 1.05
+const CONTACT := .09
+const STRIKE := .57
 const REST := 2.8
 var _game
 var actor: Model
@@ -21,6 +22,7 @@ var _camera: Camera3D
 var _fill: OmniLight3D
 var _shot := 0.
 var _dying := false
+var _hit := false
 
 
 func setup(game) -> void:
@@ -112,7 +114,7 @@ func label(kind: String) -> String:
 		return ""
 	if book.equipped != book.WASH:
 		return "E   ·   Equip wash kit"
-	return "Hold left   ·   Wash" if _game.suds else "Right click   ·   Lather"
+	return "Hold LMB   ·   Wash" if _game.suds else "RMB   ·   Lather"
 
 
 func interact(kind: String) -> void:
@@ -123,7 +125,6 @@ func interact(kind: String) -> void:
 		if book.take_taper(_bank):
 			_game.gear.action("open")
 			_game.play("paper2",-6,.81)
-			_game.notify("Black taper")
 		elif book.replace_taper(_bank):
 			_game.gear.action("set")
 			_game.play("ignite",-5,1.07)
@@ -180,15 +181,20 @@ func _start_shot(dying: bool) -> void:
 	_prayer = 0.
 	_dying = dying
 	_shot = 0.
+	_hit = false
 	_camera = Camera3D.new()
 	add_child(_camera)
 	_camera.environment = _game.eyes.environment
+	_camera.near = .018
 	_game.eyes.hide()
 	_camera.make_current()
 	actor.show()
 	actor.rotation = Vector3.ZERO
-	_game.play("creak" if dying else "bell",-3,.66)
+	if not dying:
+		_game.play("bell",-3,.66)
 	_frame(0.)
+	actor.reset_physics_interpolation()
+	_camera.reset_physics_interpolation()
 
 
 func _end_shot() -> void:
@@ -208,13 +214,21 @@ func lay_to_rest() -> void:
 
 func _frame(t: float) -> void:
 	if _dying:
+		# Track the plane of his eyes through the lunge. The hands close
+		# on the sides of the lens while the tattoos stay in sharp focus.
+		var rush := minf(1.,_shot/CONTACT)
+		var settle := smoothstep(CONTACT,CONTACT+.13,_shot)
 		actor.position = CENTER
-		_pose(t,0.)
-		var rush := smoothstep(.06,.78,t)
-		_camera.fov = 49.
-		_camera.position = CENTER + Vector3(.06*(1.-rush),1.90,lerpf(1.83,.75,rush))
-		_camera.look_at(CENTER+Vector3(0,lerpf(1.71,2.054,rush),.43*rush))
-		_light(CENTER+Vector3(-.29,1.97,.94),Color("ff9376"),.64)
+		_pose(rush,0.)
+		var head := actor.face_frame()
+		var roll := lerpf(.19,-.095,rush)+.054*settle
+		var eye := Vector3(.044*(1.-rush),-.032,lerpf(.71,.31,rush)+.017*settle)
+		_camera.fov = 44.
+		_camera.global_transform = head*Transform3D(Basis(Vector3.BACK,roll),eye)
+		_light(to_local(head*Vector3(-.146,-.114,.315)),Color("ffd4bc"),.18)
+		if not _hit and _shot >= CONTACT:
+			_hit = true
+			_game.scare.hit("lazarus")
 	else:
 		_rest(smoothstep(.04,.89,t))
 		_camera.fov = 54.
@@ -233,9 +247,9 @@ func tick(delta: float) -> void:
 		if t >= 1.:
 			_end_shot()
 			if _dying:
-				_game._wake_after_death("Dimidium-Lazarus took you at the tomb. You wake in the trailer.")
-			else:
-				_game.notify(_game._completion() if _game.book.finished_work() else "The vigil ends. Dimidium-Lazarus lies at rest.",5.)
+				_game._wake_after_death()
+			elif _game.book.finished_work():
+				_game.notify(_game._completion(),5.)
 		return
 	if _prayer > 0.:
 		_prayer += delta
@@ -247,8 +261,6 @@ func tick(delta: float) -> void:
 
 func draw_signal(hud) -> bool:
 	if busy():
-		if _dying:
-			hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.12,.006,.01,smoothstep(.69,.96,_shot/STRIKE)))
 		return true
 	if _prayer > 0.:
 		var mid: float = hud.size.x*.5

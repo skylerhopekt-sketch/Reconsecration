@@ -92,6 +92,7 @@ var courtyard := Courtyard.new()
 var olive := preload("res://scripts/olive.gd").new()
 var devotionals := preload("res://scripts/devotional_finds.gd").new()
 var spirits := preload("res://scripts/spirits.gd").new()
+var scare := preload("res://scripts/scare.gd").new()
 var _sleep_fade := ColorRect.new()
 var _day_lights: Dictionary[Light3D, float] = {}
 var orchard := preload("res://scripts/orchard.gd").new()
@@ -359,26 +360,26 @@ func _tick_ping(dt: float) -> void:
 
 func buy_roll() -> void:
 	if not targeting_warden():
-		sales = "Visit the Warden for bag rolls"
+		sales = "Out of reach"
 	elif book.buy_roll():
 		book.equip(Ledger.ROLL)
 		_sync_gear()
 		play("paper1")
-		sales = "Bag roll equipped   ·   %d bags" % book.bags_left
+		sales = "Bags × %d" % book.bags_left
 	else:
-		sales = "Requires Bag I and %d gold" % Ledger.ROLL_PRICE
+		sales = "Unavailable" if book.levels[1] == 0 else "Insufficient gold"
 	hud.queue_redraw()
 
 
 func buy_robot() -> void:
 	if not targeting_warden():
-		sales = "Visit the Warden for a robot"
+		sales = "Out of reach"
 	elif book.buy_robot():
 		robots.deploy(book.robots - 1)
 		sales = "Robot dispatched"
 		play("ignite")
 	else:
-		sales = "Robot available at 25%" if not book.robot_unlocked() else "Robot unavailable"
+		sales = "Robot unavailable"
 	hud.queue_redraw()
 
 
@@ -386,7 +387,7 @@ func upgrade_robot(index: int) -> void:
 	if mode != "fleet" or not targeting_warden() or not book.upgrade_robot(index):
 		return
 	play("tin2", -4, 1.16)
-	sales = "%s %s fitted to every robot" % [["Bin","Drive","Suction"][index],["","I","II"][book.robot_levels[index]]]
+	sales = "%s %s" % [["Bin","Drive","Suction"][index],["","I","II"][book.robot_levels[index]]]
 	hud.queue_redraw()
 
 
@@ -399,31 +400,30 @@ func call_robot() -> void:
 	if robots.held >= 0 or not robots.deploy(next_robot):
 		return
 	open("walk")
-	notify("Robot %d assigned here" % (next_robot + 1))
 	next_robot = (next_robot + 1) % book.robots
 
 
 func buy_kit() -> void:
 	if not targeting_warden():
-		sales = "Aim at the Warden to trade"
+		sales = "Out of reach"
 	elif book.take_kit():
 		workbench.refresh()
 		_sync_gear()
 		sales = "Wash kit equipped"
 		play("ignite")
 	else:
-		sales = "Wash kit owned" if book.restore.kit else "Requires %d gold" % book.KIT_PRICE
+		sales = "Already owned" if book.restore.kit else "Insufficient gold"
 	hud.queue_redraw()
 
 
 func buy_hold() -> void:
 	var price := book.voyage.cost()
 	if not targeting_warden():
-		sales = "Visit the Warden for cargo upgrades"
+		sales = "Out of reach"
 	elif price < 0:
 		sales = "Cargo hold complete"
 	elif book.gold < price:
-		sales = "Requires %d more gold" % (price - book.gold)
+		sales = "Short %d gold" % (price - book.gold)
 	else:
 		book.gold -= price
 		book.voyage.rank += 1
@@ -437,10 +437,10 @@ func buy_supply(id: String) -> void:
 	if mode != "pouch" or not targeting_warden():
 		return
 	if book.buy_supply(id):
-		sales = "%s   ·   %d in pouch" % [book.rites.SUPPLIES[id].name, book.rites.count(id)]
+		sales = "%s × %d" % [book.rites.SUPPLIES[id].name, book.rites.count(id)]
 		play("sell")
 	else:
-		sales = "Check your gold and pouch space"
+		sales = "Pouch full" if book.rites.count(id) >= book.rites.MAX_STOCK else "Insufficient gold"
 	hud.queue_redraw()
 
 
@@ -467,7 +467,7 @@ func prepare(action: String) -> void:
 
 func buy_oil() -> void:
 	if targeting_warden() and book.buy_oil():
-		sales = "Holy oil   ·   %s remaining" % book.hours.reserve()
+		sales = "Holy oil   ·   %s" % book.hours.reserve()
 		play("sell")
 	hud.queue_redraw()
 
@@ -476,13 +476,13 @@ func buy_lantern() -> void:
 	if book.lantern:
 		sales = "Lantern owned"
 	elif not targeting_warden():
-		sales = "Visit the Warden to buy the lantern"
+		sales = "Out of reach"
 	elif book.buy_lantern():
 		sales = "Lantern lit"
 		_sync_gear()
 		play("ignite")
 	else:
-		sales = "Lantern   ·   Requires %d more gold" % (book.LANTERN_PRICE - book.gold)
+		sales = "Short %d gold" % (book.LANTERN_PRICE - book.gold)
 	hud.queue_redraw()
 
 
@@ -490,18 +490,18 @@ func buy_bell() -> void:
 	if book.bell:
 		sales = "Survey Bell owned"
 	elif not book.bell_unlocked():
-		sales = "Survey Bell   ·   Available at 50% reconsecration"
+		sales = "Bell unavailable"
 	elif book.finished_work():
 		sales = "The temple is clean"
 	elif not targeting_warden():
-		sales = "Visit the Warden to buy the Survey Bell"
+		sales = "Out of reach"
 	elif book.buy_bell():
 		book.equip(Ledger.SURVEY_BELL)
 		_sync_gear()
 		sales = "Survey Bell equipped"
 		play("sell", -3, 1.12)
 	else:
-		sales = "Survey Bell   ·   Requires %d more gold" % (book.BELL_PRICE - book.gold)
+		sales = "Short %d gold" % (book.BELL_PRICE - book.gold)
 	if mode == "walk":
 		notify(sales)
 	hud.queue_redraw()
@@ -525,16 +525,13 @@ func ring_bell() -> void:
 		notify("Bell unavailable")
 		return
 	if ping_wait > 0.0:
-		notify("Survey Bell   ·   Ready in %d s" % ceili(ping_wait), .9)
+		notify("Bell   ·   %d s" % ceili(ping_wait), .9)
 		return
 	var id := loose.nearest(plan())
 	if id == NO_PING:
 		id = _nearest_work(plan())
 	if id == NO_PING:
-		if not catacombs.unlocked() and book.left.slice(Levels.CRYPT_PILE,Levels.CELLAR_ROOM*6).max() > 0:
-			notify("The sound fades underground.")
-			return
-		notify("No echo" if book.total_left() > 0 else "The temple is clean")
+		notify("No echo")
 		return
 	ping_id = id
 	ping_time = PING_SECONDS
@@ -905,6 +902,8 @@ func _ready() -> void:
 	$Canvas.add_child(_sleep_fade)
 	_sleep_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_audio()
+	$Canvas.add_child(scare)
+	scare.setup(self)
 	hud.game = self
 	eyes.rotation.x = -.085
 	open("walk")
@@ -932,7 +931,13 @@ func take_lift(destination: int) -> void:
 	lift.start(destination)
 
 
+func _in_shot() -> bool:
+	return spirits.caught() or naddaha.striking() or death_token.striking() or sanshi.striking() or lazarus.busy()
+
+
 func open(page: String) -> void:
+	if mode == "walk" and _in_shot():
+		return
 	if mode == "coyote" or page == "coyote":
 		return
 	if book.nile.hauling and page in ["kit","lift","tools","fleet","orders","storage","bench","pouch","shrine"]:
@@ -952,7 +957,7 @@ func open(page: String) -> void:
 		return
 	if page in ["tools", "orders", "fleet"]:
 		if robots.held >= 0:
-			notify("Set down the robot first")
+			notify("Hands full")
 			return
 		if not targeting_warden():
 			return
@@ -989,7 +994,7 @@ func _show(page: String) -> void:
 	if page != "walk":
 		loose.motion.flush()
 	if mode == "front" and page == "walk" and _returned_load:
-		notify("The bag slipped free.",6.)
+		notify("Bag dropped")
 		_returned_load = false
 	mode = page
 	_release_actions()
@@ -1036,16 +1041,19 @@ func _spawn() -> void:
 
 
 func drown() -> void:
-	_wake_after_death("You drowned in the cistern. You wake in the trailer, coughing up water.")
+	_wake_after_death()
 
 
 func die_at_bell() -> void:
 	bells.silence_great_bell()
 	death_token.reset()
-	_wake_after_death("The bell tolled for you. You died in the Bell Chamber and woke in the trailer.")
+	_wake_after_death()
 
 
-func _wake_after_death(message: String) -> void:
+func _wake_after_death() -> void:
+	scare.finish()
+	toast = ""
+	pickup = -1
 	sanshi.reset()
 	_release_actions()
 	if robots.held >= 0:
@@ -1065,11 +1073,12 @@ func _wake_after_death(message: String) -> void:
 	focus_kind = ""
 	last_goal = -1
 	_sleep_fade.modulate.a = 1.0
-	create_tween().tween_property(_sleep_fade,"modulate:a",0.0,1.8).set_ease(Tween.EASE_IN)
-	notify(message,6.0)
+	create_tween().tween_property(_sleep_fade,"modulate:a",0.0,1.25).set_delay(.22).set_ease(Tween.EASE_IN)
 
 
 func restart() -> void:
+	scare.finish()
+	_sleep_fade.modulate.a = 0.
 	catacombs.reset()
 	cellar.reset()
 	book.reset()
@@ -1131,7 +1140,6 @@ func mute() -> void:
 	if muted:
 		for stream in voices:
 			stream.stop()
-	notify("Sound off" if muted else "Sound on")
 
 
 func _release_actions() -> void:
@@ -1146,7 +1154,7 @@ func _release_actions() -> void:
 
 func equip(index: int) -> void:
 	if robots.held >= 0 and index != Ledger.HAND:
-		notify("Set down the robot first")
+		notify("Hands full")
 		return
 	if not book.can_equip(index):
 		return
@@ -1188,7 +1196,6 @@ func _sleep() -> void:
 	_sleep_fade.modulate.a = 1.0
 	create_tween().tween_property(_sleep_fade,"modulate:a",0.0,1.4).set_ease(Tween.EASE_IN)
 	play("bell",-9,.85)
-	notify("07:00   ·   Morning in the courtyard",4.0)
 
 
 func recipe_prayer() -> String:
@@ -1227,7 +1234,6 @@ func toggle_ward() -> void:
 		_sync_gear()
 		spirits.tick(0,_daylight)
 		play("ignite" if book.ward_lit else "creak",-7,1.20)
-		notify("Consecrated oil lit" if book.ward_lit else "Lantern extinguished")
 
 
 func toggle_lantern() -> void:
@@ -1251,7 +1257,6 @@ func toggle_guide() -> void:
 	if mode != "walk":
 		open("walk")
 	_guide()
-	notify("Compass   ·   Warden" if guide_warden else "Compass off", 1.25)
 
 
 func order_station() -> void:
@@ -1324,15 +1329,12 @@ func _wash_step(delta: float) -> void:
 		if pressed_button == MOUSE_BUTTON_RIGHT:
 			suds = 3
 			play("brush", -3, .78)
-			notify("Sponge soaped", .9)
 		elif (focus_kind == "wash" or eye or tomb) and (pressed_button == MOUSE_BUTTON_LEFT or held_button == MOUSE_BUTTON_LEFT):
 			if tomb and not book.lazarus.ready():
 				lazarus.strike()
 				return
 			if suds > 0:
 				active = true
-			elif pressed_button == MOUSE_BUTTON_LEFT:
-				notify("Dip the sponge in the bucket")
 	if scrub_id != -1 and (not active or scrub_id != site):
 		_stop_scrubbing()
 	workbench.animate(delta, active)
@@ -1358,14 +1360,14 @@ func _wash_step(delta: float) -> void:
 			suds -= 1
 			death_token.reset()
 			bells.silence_great_bell()
-			_restored("The blood washes away. The curse is broken.")
+			_restored()
 			_stop_scrubbing()
 		return
 	washing.scrub(scrub_id, scrub_fraction)
 	if scrub_fraction >= 1.0 and book.wash(scrub_id):
 		suds -= 1
 		washing.refresh()
-		_restored("Washed   ·   " + washing.label(scrub_id))
+		_restored()
 		_stop_scrubbing()
 
 
@@ -1375,7 +1377,7 @@ func _completion() -> String:
 	return "Restoration complete" if book.completed else "Restoration complete   ·   Cargo outstanding"
 
 
-func _restored(message: String) -> void:
+func _restored() -> void:
 	_end_ping()
 	focus_kind = ""
 	focus_index = -1
@@ -1383,8 +1385,6 @@ func _restored(message: String) -> void:
 	if book.finished_work():
 		notify(_completion(), 6)
 		play("bell")
-	else:
-		notify(message + "   ·   " + book.progress_text(), 2.2)
 
 
 func begin_recipe(kind: String) -> void:
@@ -1420,7 +1420,7 @@ func bench_action(action: String, i: int = -1) -> void:
 		return
 	if action == "unlock_bench":
 		if book.unlock_bench():
-			sales = "Workbench unlocked"
+			sales = ""
 			play("ignite")
 			hud.queue_redraw()
 		return
@@ -1432,7 +1432,6 @@ func bench_action(action: String, i: int = -1) -> void:
 				return
 			workbench.refresh()
 			equip(Ledger.WASH)
-			notify("Wash kit equipped", 3.0)
 			return
 		"reclaim":
 			var count := book.reclaimable(i)
@@ -1442,7 +1441,7 @@ func bench_action(action: String, i: int = -1) -> void:
 			if book.hand.x < 0:
 				_clear_hand()
 			_sync_gear()
-			sales = "Reclaimed %d   ·   %s" % [count, book.restore.MATERIALS[i]]
+			sales = "%s × %d" % [book.restore.MATERIALS[i],count]
 		"craft":
 			if not book.craft(i):
 				return
@@ -1470,7 +1469,7 @@ func place_order() -> void:
 	if mode != "orders" or not targeting_warden():
 		return
 	if not book.order_materials(basket.duplicate()):
-		sales = "Review quantities and available gold"
+		sales = "Order declined"
 		return
 	basket.fill(0)
 	dropoff = false
@@ -1478,7 +1477,7 @@ func place_order() -> void:
 	delivery_requested = false
 	focus_kind = ""
 	open("walk")
-	notify("Warden dispatched   ·   Delivery to the bench in 1 minute", 4)
+	notify("Delivery   ·   1 min")
 	play("door", -5, .75)
 
 
@@ -1652,14 +1651,13 @@ func _harvest() -> void:
 		olive.refresh()
 		gear.action("take")
 		play("paper1",-6,1.2)
-		notify("Olive picked   ·   %d in pouch" % book.rites.count("olive"),1.4)
 	elif book.rites.olive_time[focus_index] <= 0.0:
 		notify("Pouch full")
 
 
 func interact() -> void:
 	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs","hatch","ladder"]:
-		notify("Set down the robot first")
+		notify("Hands full")
 		return
 	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document","bed","press","shrine"]:
 		gear.action("turn" if focus_kind in ["door","catacombs"] else "open")
@@ -1677,12 +1675,10 @@ func interact() -> void:
 			if candle_id == white_candles.focus() and white_candles.place(candle_id):
 				gear.action("set")
 				play("ignite",-7,1.21)
-				notify("White candle lit")
 				focus_kind = ""
 		"font":
 			if _at_font() and book.fill_bowl():
 				play("paper1",-6,.72)
-				notify("Bowl filled")
 		"pour","drain","haul","lay","funeral":
 			naddaha.interact(focus_kind)
 			papers.refresh()
@@ -1696,7 +1692,6 @@ func interact() -> void:
 				return
 			if book.press_oil():
 				play("creak",-3,.79)
-				notify("Olive oil pressed")
 			else:
 				notify("Not enough olives" if book.rites.count("olive") < 3 else "Pouch full")
 		"olive":
@@ -1720,7 +1715,7 @@ func interact() -> void:
 				gear.action("strike")
 				repairs.refresh()
 				play("tin2", -3, .79)
-				_restored("Restored   ·   " + repairs.label(focus_index))
+				_restored()
 			else:
 				notify("Missing part")
 		"lift":
@@ -1783,7 +1778,7 @@ func take_key() -> void:
 	if mode != "storage" or key < 0 or not book.claim_key(active_bin):
 		return
 	storage.refresh_contents()
-	sales = "%s key added to the ring." % book.door_name(key)
+	sales = "%s key" % book.door_name(key)
 	play("ignite", -5.0)
 	hud.queue_redraw()
 
@@ -1796,7 +1791,7 @@ func take_stored(id: Vector2i) -> void:
 		storage.refresh_contents()
 		sales = "Taken   ·   " + loose.label(id.x, id.y)
 	else:
-		sales = "Your hand is full." if book.capacity() == 1 else "Your bag is full."
+		sales = "Hands full" if book.capacity() == 1 else "Bag full"
 	hud.queue_redraw()
 
 
@@ -1812,9 +1807,9 @@ func deposit(id: Vector2i) -> void:
 		sales = "Stored   ·   " + loose.label(id.x, id.y)
 		play("paper1")
 	elif book.bins[active_bin].size() >= Plan.CAPACITY:
-		sales = "All eight spaces are occupied."
+		sales = "Storage full"
 	else:
-		sales = "Deliver this piece to the Warden."
+		sales = "Cannot store"
 	hud.queue_redraw()
 
 
@@ -1825,7 +1820,7 @@ func spill_bin() -> void:
 	if count > 0:
 		storage.refresh_contents()
 		play("tin2", -5.0)
-	sales = "Tipped onto floor   ·   %d" % count if book.bins[active_bin].is_empty() else "Clear some floor space first."
+	sales = "Emptied   ·   %d" % count if book.bins[active_bin].is_empty() else "No floor space"
 	hud.queue_redraw()
 
 
@@ -1840,9 +1835,9 @@ func _unload_robot() -> void:
 
 func prompt() -> String:
 	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs","hatch","ladder"]:
-		return "LMB   ·   Set down robot" if robots.can_place() else "Robot in hand"
+		return "LMB   ·   Set down" if robots.can_place() else ""
 	if not book.save_ok:
-		return "Save unavailable   ·   Keep this session open"
+		return "Save failed"
 	match focus_kind:
 		"hatch","ladder","tree","jar":
 			return cellar.label(focus_kind)
@@ -1853,22 +1848,22 @@ func prompt() -> String:
 		"vigil","lazarus":
 			return lazarus.label(focus_kind)
 		"taper":
-			return "E   ·   Place candle"
+			return "E   ·   Place"
 		"font":
-			return "E   ·   Fill bowl"
+			return "E   ·   Fill"
 		"pour","drain","haul","lay","funeral":
 			return naddaha.label(focus_kind)
 		"bed":
-			return "E   ·   Sleep" if book.hours.time < Ledger.SUNRISE or book.hours.time >= Ledger.DUSK else "Bed"
+			return "E   ·   Sleep" if book.hours.time < Ledger.SUNRISE or book.hours.time >= Ledger.DUSK else ""
 		"shrine":
 			return "E   ·   Consecrate"
 		"press":
-			return "E   ·   Oil press"
+			return "E   ·   Press"
 		"devotional":
-			return "E   ·   " + devotionals.label(focus_index)
+			return "E   ·   Take"
 		"olive":
 			var minutes := ceili(book.rites.olive_time[focus_index] * 1440.0 / Ledger.Hours.CYCLE)
-			return "Olive   ·   Ripe in %dh %02dm" % [minutes/60, minutes%60] if minutes > 0 else "E   ·   Pick olive"
+			return "Ripening   ·   %dh %02dm" % [minutes/60, minutes%60] if minutes > 0 else "E   ·   Pick"
 		"catacombs":
 			return catacombs.label(focus_index)
 		"bell":
@@ -1877,59 +1872,57 @@ func prompt() -> String:
 					return ""
 				if book.equipped == Ledger.WASH:
 					return "Hold LMB   ·   Wash" if suds > 0 else "RMB   ·   Dip"
-				return "E   ·   Ring"
-			return "Ring   ·   " + bells.label(focus_index)
+			return "E   ·   Ring"
 		"lemon":
 			var remaining := ceili(book.fruit_time[focus_index])
 			if remaining > 0:
 				return "Ripening   ·   %dm %02ds" % [floori(remaining / 60.0), remaining % 60]
-			return "Lemon   ·   %d gold" % book.LEMON_PRICE if book.equipped == Ledger.HAND else "Lemon   ·   Pick by hand"
+			if book.equipped == Ledger.HAND and book.hand.x < 0:
+				return "LMB   ·   Pick"
 		"bench":
 			return "E   ·   Workbench"
 		"wash":
 			if book.equipped != Ledger.WASH:
-				return "E   ·   Equip sponge" if book.restore.kit else ""
+				return "E   ·   Equip" if book.restore.kit else ""
 			if suds == 0:
-				return "Dip sponge   ·   Right click"
-			return "Scrub   ·   " + washing.label(focus_index)
+				return "RMB   ·   Dip"
+			return "Hold LMB   ·   Wash"
 		"repair":
 			var part: int = book.restore.Plan.PART_IDS[focus_index]
-			return "E   ·   Install " + book.restore.PARTS[part].to_lower() if book.restore.parts[part] else repairs.label(focus_index)
+			return "E   ·   Repair" if book.restore.parts[part] else ""
 		"lift":
-			return "Freight lift   ·   " + Levels.NAMES[level]
+			return "E   ·   Lift"
 		"document":
 			return "E   ·   Read"
 		"robot":
 			if book.equipped == Ledger.HAND and book.hand.x >= 0:
-				return "RMB   ·   Bag the held item first"
+				return "RMB   ·   Bag"
 			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
 			if load_count == 0:
-				return "Empty   ·   E to move"
+				return "Empty   ·   E   ·   Move"
 			return "E   ·   Move     Shift + RMB   ·   Unload %d" % load_count
 		"storage":
 			var empty := book.bins[focus_index].is_empty() and bin_key(focus_index) < 0
 			return ("Empty   ·   " if empty else "Search   ·   ") + storage.label(focus_index)
 		"door":
 			if doors.locked(focus_index):
-				return "Locked   ·   " + book.door_name(focus_index)
-			return "Close doors" if doors.is_open(focus_index) else "Open doors"
+				return "Locked"
+			return "E   ·   Close" if doors.is_open(focus_index) else "E   ·   Open"
 		"find":
-			return "Recover   ·   " + str(book.finds[focus_index]["name"])
+			return "E   ·   Take"
 		"warden":
 			if book.price() > 0:
-				return "Warden   ·   Deposit %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
+				return "LMB   ·   Deposit %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
 			return "E   ·   Trade"
 	if book.equipped == Ledger.HAND and book.hand.x >= 0:
-		return "LMB   ·   Throw " + book.title(book.hand)
+		return "LMB   ·   Throw     RMB   ·   Bag"
 	if warden.moving and guide_warden:
-		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
+		return "Warden   ·   %s" % book.rooms[book.station]["name"]
 	if target >= 0 and target_slot >= 0:
 		var id := Vector2i(target, target_slot)
-		var stock := book.salvage_label(id)
-		var details := "   ·   " + stock if not stock.is_empty() else ""
-		return "%s%s   ·   %d gold" % [loose.label(target, target_slot), details, book.value(id)]
+		return "%s   ·   %d gold" % [loose.label(target, target_slot),book.value(id)]
 	if book.equipped == Ledger.HAND and book.hand.x < 0 and not book.cargo.is_empty() and ping_time <= 0.:
-		return "RMB   ·   Retrieve " + book.title(book.cargo.back())
+		return "RMB   ·   Retrieve"
 	if ping_time > 0.0:
 		var destination := Levels.layer(Levels.plan(ping_point()))
 		if destination != level:
@@ -2014,7 +2007,7 @@ func _clear_hand() -> void:
 func _throw_hand() -> void:
 	var id := book.hand
 	if not loose.motion.launch(id):
-		notify("Step onto clear ground", .9)
+		notify("No room", .9)
 		return
 	gear.action("throw")
 	_clear_hand()
@@ -2088,7 +2081,6 @@ func sweep(push: bool = true) -> int:
 
 
 func _gather(hits: Array[Vector2i], brushing: bool, by_hand := false) -> int:
-	var had_offer := book.bell_unlocked()
 	var count := 0
 	for hit in hits:
 		var i := hit.x
@@ -2105,7 +2097,6 @@ func _gather(hits: Array[Vector2i], brushing: bool, by_hand := false) -> int:
 		if book.left[i] == 0:
 			var found := book.find_at(i)
 			if found >= 0 and not book.discovered(found):
-				notify("Nearby   ·   " + str(book.finds[found]["name"]), 3.5)
 				marker.position = find_points[found] + Vector3.UP * .38
 				marker.visible = true
 				marker_fade = .82
@@ -2117,13 +2108,6 @@ func _gather(hits: Array[Vector2i], brushing: bool, by_hand := false) -> int:
 	if book.finished_work():
 		notify(_completion(), 5)
 		play("bell")
-	elif book.total_left() == 0:
-		notify("All debris gathered", 4)
-	elif not had_offer and book.bell_unlocked():
-		notify("Survey Bell available at the Warden   ·   %d gold" % book.BELL_PRICE, 5)
-		play("bell")
-	elif count > 1:
-		notify("%d pieces swept" % count, .65)
 	if mode == "walk":
 		target = _pick()
 	return count
@@ -2137,7 +2121,7 @@ func sell() -> void:
 		notify("Nothing to deliver")
 		return
 	if warden.moving:
-		notify("Trading resumes at %s" % book.rooms[book.station]["name"])
+		notify("Warden in transit")
 		return
 	if not targeting_warden():
 		_end_ping()
@@ -2165,8 +2149,6 @@ func sell() -> void:
 		carried = null
 	gear.fill_ratio(float(book.cargo.size()) / book.capacity())
 	notify("+%d gold" % gain)
-	if book.levels[1] < 2 and book.gold >= book.cost(1):
-		notify("+%d gold   ·   Bag upgrade available" % gain)
 	play("sell")
 	if book.voyage.away():
 		_depart(gain)
@@ -2178,7 +2160,7 @@ func _depart(gain: int) -> void:
 	dropoff = false
 	guide_warden = false
 	delivery_requested = false
-	notify("+%d gold   ·   Hold full   ·   Warden due back in 1 minute" % gain, 4)
+	notify("+%d gold   ·   Hold full" % gain)
 	play("door", -5.0, .75)
 
 
@@ -2189,8 +2171,9 @@ func tick_voyage(delta: float) -> void:
 	if book.voyage.tick(delta):
 		var delivered := book.receive_order()
 		book.save_game()
-		sales = "Materials delivered to the workbench" if delivered else "The Warden has returned"
-		notify(sales)
+		sales = "Materials delivered" if delivered else ""
+		if delivered:
+			notify(sales)
 		play("bell")
 	elif prior != ceili(book.voyage.seconds / 10.0):
 		book.save_game()
@@ -2212,12 +2195,12 @@ func trade(all: bool = false) -> void:
 		gear.action("give")
 		book.voyage.accept(slots)
 		book.save_game()
-		sales = "Sold for %d gold" % gain
+		sales = "+%d gold" % gain
 		if book.voyage.away():
 			_depart(gain)
 		play("sell")
 	else:
-		sales = "No finds available to sell"
+		sales = "Nothing to sell"
 	hud.queue_redraw()
 
 
@@ -2226,20 +2209,20 @@ func buy(i: int) -> void:
 		sales = book.voyage.status()
 		return
 	if not targeting_warden():
-		sales = "Aim at the Warden to trade"
+		sales = "Out of reach"
 		return
 	if book.locked(i):
-		sales = book.requirement(i)
+		sales = "Unavailable"
 	elif book.upgrade(i):
 		if i == 0 and book.levels[0] == 1:
 			book.equip(Ledger.BROOM)
 		_sync_gear()
 		play("sell", -3, 1.18)
-		sales = "%s upgraded" % book.tools[i]["name"]
+		sales = "%s   ·   %d" % [book.tools[i]["name"],book.levels[i]]
 	elif book.cost(i) < 0:
-		sales = "Fully upgraded"
+		sales = "Maximum rank"
 	else:
-		sales = "Requires %d more gold" % (book.cost(i) - book.gold)
+		sales = "Short %d gold" % (book.cost(i) - book.gold)
 	hud.queue_redraw()
 
 
@@ -2290,7 +2273,6 @@ func _use_tool() -> void:
 				gear.arms.pickup.stow(gear.arms,carried)
 				carried = null
 			play("paper2",-6,1.08)
-			notify("Bagged   ·   %d / %d" % [book.cargo.size(),book.capacity()],1.15)
 		return
 	if button == MOUSE_BUTTON_RIGHT and book.equipped == Ledger.HAND and not nudge_requested and book.retrieve_last():
 		_release_actions()
@@ -2329,7 +2311,6 @@ func _use_tool() -> void:
 					orchard.refresh()
 					gear.fill_ratio(float(book.cargo.size()) / book.capacity())
 					play("paper1", -6, 1.15)
-					notify("Lemon picked   ·   %d gold" % book.LEMON_PRICE, 1.2)
 				return
 			if target < 0:
 				return
@@ -2350,7 +2331,6 @@ func _use_tool() -> void:
 			sweep(primary)
 		Ledger.ROLL:
 			if target < 0 or target_slot < 0:
-				notify("Aim at a clump of loose debris")
 				return
 			var id := Vector2i(target, target_slot)
 			if primary:
@@ -2361,15 +2341,13 @@ func _use_tool() -> void:
 						ping_id = id
 					_sync_gear()
 					play("paper2")
-					notify("Tied %d pieces   ·   %d bags left" % [count,book.bags_left])
 				else:
-					notify("Gather two or more loose pieces together")
+					notify("Too few pieces")
 			elif loose.untie(id):
 				gear.action("open")
 				play("paper1")
-				notify("Sack opened")
 			else:
-				notify("Aim at a tied sack with space around it")
+				notify("Cannot untie")
 		Ledger.SURVEY_BELL:
 			if primary:
 				ring_bell()
@@ -2378,9 +2356,7 @@ func _use_tool() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if mode == "walk" and (death_token.striking() or sanshi.striking() or lazarus.busy()):
-		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-			back()
+	if mode == "walk" and _in_shot():
 		return
 	if mode == "coyote":
 		coyote.handle(event)
@@ -2416,7 +2392,6 @@ func _input(event: InputEvent) -> void:
 			KEY_Q:
 				if mode == "walk" and book.drop_bag():
 					naddaha.reset()
-					notify("Bag released")
 			KEY_SPACE:
 				if mode == "walk":
 					jump_requested = true
@@ -2464,7 +2439,7 @@ func _physics_process(delta: float) -> void:
 		var ripe_olives := book.rites.olive_time.count(0.0)
 		if book.tick_hours(delta):
 			_sync_gear()
-			notify("Consecrated oil spent   ·   The ward has faded" if ward else "The lantern has burned through its lamp oil", 3.0)
+			notify("Ward faded" if ward else "Out of lamp oil")
 		if book.rites.olive_time.count(0.0) != ripe_olives:
 			olive.refresh()
 		if floori(book.hours.time * 60.0) != _last_sky:
@@ -2477,6 +2452,12 @@ func _physics_process(delta: float) -> void:
 			_guide()
 		return
 	if mode != "walk":
+		return
+	if spirits.caught():
+		spirits.finish_attack(delta)
+		return
+	if naddaha.striking():
+		naddaha.tick(delta)
 		return
 	if lazarus.busy():
 		lazarus.tick(delta)
@@ -2543,13 +2524,13 @@ func _physics_process(delta: float) -> void:
 	_walk_speed = old.distance_to(here) / maxf(delta, .0001) if player.is_on_floor() else 0.0
 	if station_order:
 		if book.levels[3] < 2:
-			notify("Station permit   ·   Requires Warden II")
+			notify("Station unavailable")
 		elif warden.moving:
 			notify("Warden in transit")
 		elif level != 0 or cellar.inside() or catacombs.inside():
-			notify("The Warden takes ground floor posts only")
+			notify("Station unavailable")
 		elif area == book.station:
-			notify("Warden already stationed here")
+			notify("Already stationed")
 		elif warden.dispatch(area):
 			notify("Station assigned   ·   %s" % book.rooms[area]["name"])
 		else:

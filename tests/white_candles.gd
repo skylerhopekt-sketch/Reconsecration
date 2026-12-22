@@ -25,7 +25,7 @@ func shop(book: Ledger) -> void:
 	check(old._restore(legacy) and old.white_candles == 0 and old.relit.is_empty(), "Open a pre-candle save")
 	game.hud._action("buy_white_candle")
 	check(book.white_candles == 0 and book.gold == 45, "No remote purchases")
-	await aim(Vector3(-14.15, .03, 9.45), game.warden.global_position)
+	await aim(game.warden.global_position + Vector3(-1.15, -1.4, .45), game.warden.global_position)
 	await press(KEY_E)
 	check(game.mode == "tools", "The Warden opens the shop")
 	game.hud._action("pouch")

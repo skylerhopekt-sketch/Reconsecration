@@ -87,6 +87,7 @@ var _hinge := Vector3.ZERO
 var _figure := Node3D.new()
 var _body: MeshInstance3D
 var _face: MeshInstance3D
+var _grin: MeshInstance3D
 var _upper: Array[MeshInstance3D] = []
 var _lower: Array[MeshInstance3D] = []
 var _hands: Array[MeshInstance3D] = []
@@ -278,6 +279,31 @@ func _head() -> void:
 	_oval(Vector3(0,-86,99),Vector3(23,5,7),Color("9e7268"))
 	_blackwork()
 	_face = _finish(_body,"The divided gaze")
+	# The corners peel back towards the cheeks. Anchor the teeth to a
+	# single curved gum line so they still fit the face on the lunge.
+	_start(Vector3(0,-81,108))
+	for row in 3:
+		for j in 49:
+			var u := j/24.-1.
+			var half_open := 17.*(1.-u*u)
+			var p := Vector3(51.*u,-81.+22.*u*u+half_open*(row-1),111.-27.*u*u)
+			var n := Vector3(u,.23*(row-1),1.).normalized()
+			_point(p,n,BLACK if row == 1 else BRUISE,MATTE,Vector2.ZERO,j,row,49)
+	for tooth in range(-6,7):
+		var u := tooth/7.
+		var y := -81.+22.*u*u
+		var z := 113.-27.*u*u
+		var height := 1.-u*u
+		for direction: int in [-1,1]:
+			var root := Vector3(7.25*tooth,y+direction*13.*height,z)
+			var tip := Vector3(7.0*tooth,y+direction*(3.2+sin(tooth*5.))*height,z+1.)
+			_rod(root,tip,3.54,1.72,BONE if direction > 0 else SKIN)
+	_grin = _finish(_face,"Rictus")
+	_grin.position = Vector3(0,-.081,.108)
+
+
+func face_frame() -> Transform3D:
+	return _face.global_transform
 
 
 func _shoes(s: int) -> void:
@@ -452,6 +478,8 @@ func pose(time: float, left_clear: bool, right_clear: bool, attack: float, rest:
 	_face.position = Vector3(0,.995,0)
 	_face.rotation = Vector3(.088*idle+.026*breath-.21*lunge,.061*idle*sin(time*.77),
 		.04*idle*cos(time*.61)+.024*recline)
+	_grin.visible = attack > .1
+	_grin.scale.y = .01+.99*smoothstep(.1,.96,attack)
 	for i in 2:
 		var s := 2.*i-1.
 		var reach := smoothstep(.09+i*.13,.9,attack)
@@ -459,13 +487,13 @@ func pose(time: float, left_clear: bool, right_clear: bool, attack: float, rest:
 		var shoulder := Vector3(.208*s,.671,0.)
 		var elbow := Vector3((.242+.004*breath)*s,.272,-.022)
 		var wrist := Vector3(.232*s,-.073,.058)
-		elbow = elbow.lerp(Vector3(.35*s,.71,.371),reach)
-		wrist = wrist.lerp(Vector3(.148*s,.805,.639),reach)
+		elbow = elbow.lerp(Vector3(.371*s,.64,.237),reach)
+		wrist = wrist.lerp(_face.transform*Vector3(.155*s,-.116,.135),reach)
 		elbow = elbow.lerp(Vector3(.272*s,.275,-.017),fold)
 		wrist = wrist.lerp(Vector3(.092*s,.119+i*.067,.186+i*.029),fold)
 		_link(_upper[i],shoulder,elbow,.397)
 		_link(_lower[i],elbow,wrist,.35)
 		var fingers := _hands[i]
 		fingers.position = wrist
-		fingers.rotation = Vector3(-.064*idle-1.81*reach-.14*fold,
-			.48*s*idle-.1*s*reach,-s*(.075+.09*reach+1.26*fold))
+		fingers.rotation = Vector3(-.064*idle-3.28*reach-.14*fold,
+			.48*s*idle-.1*s*reach,-s*(.075-.35*reach+1.26*fold))

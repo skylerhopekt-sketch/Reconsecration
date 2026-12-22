@@ -7,18 +7,21 @@ const SITES := [Vector3(7.24,.01,-2.15),Vector3(-9.78,5.6,-19.2),Vector3(6.9,15.
 const PLACES := ["Nave","Scriptorium","Nave roof"]
 const STOCK := {"paper":Vector3(-14,.875,-27.09),"ink":Vector3(-20.89,6.48,-18.58)}
 const REACH := 1.65
+const HIT := .22
+const CLOSE := .61
+const END := .74
 var _game
 var altars: Array[Altar] = []
 var worms: Array[Worm] = []
 var lamps: Array[OmniLight3D] = []
 var _supplies := {"paper":[], "ink":[]}
 var fed := -1
-var warning := ""
 var _time := 0.
 var _attack := -1
 var _elapsed := 0.
 var _start := Vector3.ZERO
-var _facing := Vector2.ZERO
+var _camera: Camera3D
+var _impact := false
 var _vanish := -1
 var _fade := 0.
 
@@ -135,10 +138,16 @@ func _refresh_stock() -> void:
 
 
 func reset() -> void:
+	if _camera:
+		_game.eyes.show()
+		_game.eyes.make_current()
+		_camera.queue_free()
+		_camera = null
+	_impact = false
+	_elapsed = 0.
 	fed = -1
 	_attack = -1
 	_vanish = -1
-	warning = ""
 	_refresh_stock()
 	for i in altars.size():
 		_refresh(i)
@@ -179,6 +188,8 @@ func focus() -> String:
 	for kind: String in STOCK:
 		if _remaining(kind) > 0 and _aim(STOCK[kind]+Vector3.UP*.12,2.55,.97):
 			return kind
+	if fed == i or _game.book.sanshi.cleared[i] or _game.book.offering().is_empty():
+		return ""
 	for h in [1.42,.91]:
 		if _aim(altars[i].to_global(Vector3(0,h,.48)),2.9,.928):
 			return "sanshi"
@@ -240,7 +251,6 @@ func tick(delta: float) -> bool:
 	var i: int = _game.level
 	_time += delta
 	_refresh_stock()
-	warning = ""
 	if striking():
 		_strike(delta)
 		return true
@@ -268,46 +278,57 @@ func tick(delta: float) -> bool:
 	else:
 		worms[i].show()
 		_idle(i)
-	if fed == i or distance > 3.75 or _game.book.offering() or _game.book.ward_lit:
+	if fed == i or distance > REACH or _game.book.offering() or _game.book.ward_lit:
 		return false
 	if not _game._visible_from_here(altars[i].to_global(Vector3(0,1.41,.48))):
 		return false
-	warning = "Something stirs inside the shrine."
-	if distance > REACH:
-		return false
 	_attack = i
 	_elapsed = 0.
+	_impact = false
 	_start = worms[i].global_position
-	_facing = Vector2(_game.player.rotation.y,_game.eyes.rotation.x)
 	_game._release_actions()
 	_game.player.velocity = Vector3.ZERO
-	_game.play("creak",-1,.43)
+	_game._walk_speed = 0.
+	_game.focus_kind = ""
+	_game.toast = ""
+	_game.loose.highlight(-1,-1)
+	# The attack cuts to the vessel even if the player backs into it.
+	_camera = Camera3D.new()
+	add_child(_camera)
+	_camera.environment = _game.eyes.environment
+	_camera.near = .025
+	_camera.global_position = _game.eyes.global_position
+	_game.eyes.hide()
+	_camera.make_current()
+	_strike(0.)
 	return true
 
 
 func _strike(delta: float) -> void:
-	var worm := worms[_attack]
-	var eye: Vector3 = _game.eyes.global_position
-	var d := _start-eye
-	var turn := smoothstep(0.,.28,_elapsed)
-	_game.player.rotation.y = lerp_angle(_facing.x,atan2(-d.x,-d.z),turn)
-	_game.eyes.rotation.x = lerpf(_facing.y,atan2(d.y,Vector2(d.x,d.z).length()),turn)
-	var bite := smoothstep(.19,.76,_elapsed)
-	worm.position = _start.lerp(eye+d.normalized()*.485,bite)
-	worm.look_at(eye,Vector3.UP,true)
-	worm.scale = Vector3.ONE*lerpf(.79,1.25,bite)
-	worm.pose(_time,bite,0.)
-	if _elapsed < .63 and _elapsed+delta >= .63:
-		_game.play("stone2",1.,.45)
 	_elapsed += delta
-	if _elapsed >= 1.19:
-		_game._wake_after_death("The Sanshi devoured you." if _game.book.archive.has_read("sanshi") else "The worm devoured you.")
+	var worm := worms[_attack]
+	var eye := _camera.global_position
+	var axis := eye.direction_to(_start)
+	if axis.is_zero_approx():
+		axis = -altars[_attack].basis.z
+	var up := Vector3.BACK if absf(axis.y) > .999 else Vector3.UP
+	var rush := minf(1.,_elapsed/HIT)
+	var bite := smoothstep(HIT+.02,HIT+.23,_elapsed)
+	var distance := lerpf(maxf(eye.distance_to(_start),.42),.41,rush*rush)-.065*bite
+	worm.global_position = eye+axis*distance
+	worm.look_at(eye,up,true)
+	worm.rotate_object_local(Vector3.BACK,.4*rush-.61*bite)
+	worm.scale = Vector3.ONE*lerpf(.79,1.2,rush)
+	worm.pose(_time,.84*smoothstep(0.,HIT-.04,_elapsed)+.16*bite,0.)
+	_camera.look_at(worm.global_position,up)
+	_camera.fov = lerpf(69.,56.,rush)
+	if not _impact and _elapsed >= HIT:
+		_impact = true
+		_game.scare.hit("worm")
+	if _elapsed >= END:
+		_game._wake_after_death()
 
 
 func draw_signal(hud) -> void:
-	if striking():
-		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.055,.008,.004,smoothstep(.65,.92,_elapsed)))
-	elif warning:
-		var mid: float = hud.size.x*.5
-		hud.draw_rect(Rect2(mid-286,128,572,45),Color("190c09ed"))
-		hud._center(warning,mid,158,555,20,Color("ffbc82"),hud.serif)
+	if striking() and _elapsed > CLOSE:
+		hud.draw_rect(Rect2(Vector2.ZERO,hud.size),Color(.018,.002,.003,smoothstep(CLOSE,END,_elapsed)))

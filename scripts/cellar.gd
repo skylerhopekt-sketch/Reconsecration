@@ -182,7 +182,8 @@ func interact(kind: String) -> void:
 				var tree = _game.olive if _tree == 0 else _game.orchard
 				tree.refresh()
 				_game.firepit.recite(tree.rite_point())
-				_game.notify(_game._completion() if _game.book.knots_untied() else TREE[_tree]+"   ·   The first fruit has set")
+				if _game.book.knots_untied():
+					_game.notify(_game._completion())
 
 
 func _cross(down: bool) -> void:
@@ -230,7 +231,7 @@ func draw_map(hud) -> void:
 		var left := 0
 		for pile in range(room*6,room*6+6):
 			left += _game.book.left[pile]
-		hud._label("%d pieces left" % left,x,y+36,263,17,hud.GOLD)
+		hud._label("%d left" % left,x,y+36,263,17,hud.GOLD)
 		hud._center(_game.book.rooms[room].name,origin.x+175,p.y+225+i*198,262,20,hud.IVORY,hud.serif)
 		if _informed:
 			hud._center(TREE[i],at.x,at.y+31,100,15,tint)
@@ -250,5 +251,5 @@ func draw_map(hud) -> void:
 		marker-tip*4,marker+tip.rotated(-2.35)*10]),hud.VERDIGRIS)
 	hud._rule(p.x+46,p.y+581,780)
 	hud._icon("gate",p+Vector2(78,622),28)
-	hud._label("Ladder to the east aisle of the Nave",p.x+109,p.y+628,472,18,hud.PAPER)
+	hud._label("Nave   ·   East aisle",p.x+109,p.y+628,472,18,hud.PAPER)
 	hud._button(Rect2(p.x+613,p.y+599,205,46),"Back","back")

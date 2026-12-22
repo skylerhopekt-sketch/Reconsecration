@@ -13,6 +13,8 @@ const BIER := Vector3(0,-11.415,54.25)
 const HEARING := 2.7
 const LURE_TIME := 7.
 const FALL_TIME := 2.3
+const CONTACT := .10
+const STRIKE := .58
 const DRAIN_TIME := 2.6
 const RITES_TIME := 2.6
 const RELEASE_TIME := 5.8
@@ -21,6 +23,10 @@ var _game
 var _song := AudioStreamPlayer.new()
 var _overlay := Control.new()
 var _spirit: Node3D
+var _face: MeshInstance3D
+var _camera: Camera3D
+var _shot := 0.
+var _hit := false
 var _bag: Node3D
 var _rope: MeshInstance3D
 var _stream: MeshInstance3D
@@ -55,6 +61,9 @@ func setup(game) -> void:
 func _build() -> void:
 	_spirit = Models.apparition()
 	add_child(_spirit)
+	_face = Models.drowned()
+	_face.hide()
+	add_child(_face)
 	_bag = Models.shroud()
 	add_child(_bag)
 	_rope = Models.line(self,PULLEY-Vector3.UP,PULLEY,.028,Color("72563a"))
@@ -81,6 +90,14 @@ func _build() -> void:
 
 
 func reset() -> void:
+	if striking():
+		_game.eyes.show()
+		_game.eyes.make_current()
+		_camera.queue_free()
+		_camera = null
+		_face.hide()
+	_shot = 0.
+	_hit = false
 	_active = false
 	_holding = false
 	_exposure = 0.
@@ -109,7 +126,7 @@ func _process(_delta: float) -> void:
 	if not _active:
 		return
 	var walking: bool = _game.mode == "walk" and _game.catacombs._gate < 0
-	_overlay.visible = walking and (_exposure > 0. or _rite > 0. or hauling())
+	_overlay.visible = walking and not striking() and (_plunge > 0. or _rite > 0. or hauling())
 	_song.stream_paused = not walking or _game.muted or _game.book.nile.ears
 	if not walking:
 		_holding = false
@@ -118,6 +135,47 @@ func _process(_delta: float) -> void:
 
 func compelled() -> bool:
 	return _exposure >= LURE_TIME and not _game.book.nile.ears
+
+
+func striking() -> bool:
+	return is_instance_valid(_camera)
+
+
+func _strike() -> void:
+	# The full fall remains rescuable. Only the fatal instant cuts away
+	# to the submerged view, isolated beneath the cistern floor.
+	_song.stop()
+	_spirit.hide()
+	_overlay.hide()
+	_game._release_actions()
+	_game.player.velocity = Vector3.ZERO
+	_camera = Camera3D.new()
+	_camera.position = BED+Vector3.DOWN*5.
+	_camera.environment = _game.eyes.environment
+	_camera.near = .018
+	_camera.far = 1.4
+	_camera.fov = 45.
+	add_child(_camera)
+	_game.eyes.hide()
+	_camera.make_current()
+	_face.show()
+	_frame()
+	_camera.reset_physics_interpolation()
+	_face.reset_physics_interpolation()
+
+
+func _frame() -> void:
+	var surge := minf(1.,_shot/CONTACT)
+	var drift := smoothstep(CONTACT,STRIKE,_shot)
+	var gasp := smoothstep(.011,CONTACT+.07,_shot)
+	# Her head breaks upwards into view. The open mouth stays below the
+	# eyeline even as the current slowly rolls her past the lens.
+	_face.position = _camera.position+Vector3(.058*(1.-surge),lerpf(-.29,.032,surge)+.011*drift,lerpf(-.71,-.371,surge)+.013*drift)
+	_face.rotation = Vector3(lerpf(-.44,.045,surge),.17*(1.-surge),lerpf(.49,-.112,surge)+.155*drift)
+	_face.material_override.set_shader_parameter("cry",gasp)
+	if not _hit and _shot >= CONTACT:
+		_hit = true
+		_game.scare.hit("naddaha")
 
 
 func hauling() -> bool:
@@ -141,7 +199,7 @@ func guide(wish: Vector3, delta: float) -> Vector3:
 # Cross the rail with the camera only. The body stays on the navigable
 # side, so breaking the song with cotton always leaves a safe place to stand.
 func apply_camera() -> void:
-	if _plunge <= 0. or not _active or not compelled():
+	if _plunge <= 0. or not _active or not compelled() or striking():
 		return
 	var player: CharacterBody3D = _game.player
 	var progress := smoothstep(0.,1.84,_plunge)
@@ -175,8 +233,7 @@ func _sing(delta: float) -> bool:
 	if distance <= .55 or _plunge > 0.:
 		_plunge += delta
 		if _plunge >= FALL_TIME:
-			reset()
-			_game.drown()
+			_strike()
 			return true
 	return false
 
@@ -349,6 +406,12 @@ func _bindings() -> void:
 
 
 func tick(delta: float) -> bool:
+	if striking():
+		_shot += delta
+		_frame()
+		if _shot >= STRIKE:
+			_game.drown()
+		return true
 	if not _game.catacombs.inside():
 		if _active:
 			reset()
@@ -386,17 +449,7 @@ func _draw() -> void:
 	var tint := Color("9edece")
 	var title := ""
 	var fraction := 0.
-	if _exposure > 0.:
-		title = "A voice in the water."
-		fraction = _exposure/LURE_TIME
-		if compelled():
-			title = "Her voice fills your lungs."
-		for i in 3:
-			var crest := fmod(.56*_time+i/3.,1.)
-			var color := Color(tint,.44*fraction*(1.-crest))
-			_overlay.draw_arc(center,35.+crest*116.,0,TAU,80,color,2.,true)
-		_overlay.draw_rect(Rect2(Vector2.ZERO,_overlay.size),Color(.016,.083,.107,.22*fraction))
-	elif _rite > 0.:
+	if _rite > 0.:
 		title = "Hold E"
 		fraction = _rite/RITES_TIME
 		tint = Color("f2cd91")
@@ -412,4 +465,4 @@ func _draw() -> void:
 		_overlay.draw_string(_game.hud.plain,banner.position+Vector2(0,28),title,HORIZONTAL_ALIGNMENT_CENTER,464,18,tint)
 		_overlay.draw_rect(Rect2(banner.position+Vector2.DOWN*42.,Vector2(464.*fraction,2.)),tint)
 	if _plunge > 0.:
-		_overlay.draw_rect(Rect2(Vector2.ZERO,_overlay.size),Color(.012,.045,.065,smoothstep(.93,1.78,_plunge)))
+		_overlay.draw_rect(Rect2(Vector2.ZERO,_overlay.size),Color(.012,.045,.065,smoothstep(1.43,2.06,_plunge)))

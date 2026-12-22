@@ -209,8 +209,11 @@ func _airway() -> PackedVector2Array:
 		var end := Vector2i(((center+margin)/grid.cell_size).floor())+Vector2i.ONE
 		grid.fill_solid_region(Rect2i(first,end-first).intersection(grid.region),true)
 	var home := Vector2(global_position.x,-global_position.z)
-	var sky := Vector2(0,-9)
+	var sky := Levels.Courtyard.WARDEN
 	match _game.book.station:
+		# The courtyard post is itself the launch point for indoor flights.
+		# Give its own trips a short, clear run toward the graveyard gate.
+		11: sky += Vector2(0,-3)
 		12: sky = Vector2(0,-30)
 		13: sky = Vector2(-17,-30)
 		14: sky = Vector2(17,-30)

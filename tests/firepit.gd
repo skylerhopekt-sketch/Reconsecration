@@ -22,7 +22,7 @@ func supplies(book: Ledger) -> void:
 	await action("unlock_bench")
 	check(book.restore.unlocked, "Open the workbench for lumber orders")
 	game.open("walk")
-	await aim(Vector3(-14.15, .03, 9.45), game.warden.global_position, "warden")
+	await aim(game.warden.global_position + Vector3(-1.15, -1.4, .45), game.warden.global_position, "warden")
 	await press(KEY_E)
 	await settle()
 	await action("pouch")

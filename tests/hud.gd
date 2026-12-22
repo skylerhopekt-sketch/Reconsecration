@@ -484,6 +484,10 @@ func _equipment() -> void:
 	assert(mode == "kit" and _clickable("equip",0))
 	assert(not _clickable("equip",1) and not _clickable("equip",2))
 	assert(not _clickable("lantern") and not _clickable("station"))
+	assert(not _clickable("tool_toggle",book.SURVEY_BELL))
+	assert(hud._provisions(false).is_empty())
+	for row in hud._provisions(true):
+		assert(row[0] in ["olive_oil","rock_salt","sidr","Candle"])
 	for item in ["guide","notes","finds","map"]:
 		assert(_clickable(item))
 	book.gold = book.LANTERN_PRICE
@@ -733,7 +737,7 @@ func _practice() -> void:
 	assert(book.capacity() == 5 and _shop_choices() == [1])
 	await _click("buy",1)
 	assert(book.capacity() == 10 and _shop_choices() == [0,1])
-	assert(hud._tool_detail(0,0).contains("right click"))
+	assert(hud._tool_stats(1,2) == "10 slots" and _clickable("buy",0))
 	await _click("buy",0)
 	assert(_shop_choices() == [0,1,2])
 	await _click("buy",0)
@@ -748,7 +752,7 @@ func _practice() -> void:
 	drone = points[84]
 	warden.moving = false
 	assert(not hud._station_label().contains("→"))
-	assert(hud._tool_detail(3,2).contains("Station"))
+	assert(hud._tool_stats(3,2).ends_with(" m"))
 	target = 90
 	book.trash = book.capacity()
 	await _show_page("walk")
@@ -850,10 +854,19 @@ func _run() -> void:
 	for action in ["larger","smaller","width","fit","actual","back"]:
 		await _click(action)
 	assert(mode == "walk")
+	# Hidden finds give away neither their room nor a location pin.
 	for i in book.finds.size():
 		selected = i
+		var pile := int(book.finds[i].pile)
 		await _show_page("finds")
-		await _click("locate",int(book.finds[i].pile))
+		assert(not _clickable("locate") and not _clickable("select",i))
+		hud._action("locate",pile)
+		assert(mode == "finds" and hud.marked_site == -1)
+		book.left[pile] = 0
+		await _show_page("finds")
+		assert(_clickable("select",i))
+		await _click("locate",pile)
+		book.left[pile] = book.units(pile)
 		assert(mode == "map" and hud.marked_site == int(book.finds[i].pile))
 		assert(hud.focused_area == floori(hud.marked_site/6.0))
 		await _click("fit")

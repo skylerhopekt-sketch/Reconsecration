@@ -180,16 +180,13 @@ func action(command: String) -> void:
 					_game.back()
 					model.consume()
 					_game.play("ignite",-3,.8)
-					_game.notify(BANKS[id.y]+" taper burned")
 				return
 			if id.x == JAR:
 				if book.burn_jar(id.y):
 					_game.back()
 					model.consume()
 					_game.play("ignite",-3,.8)
-					_game.notify(ROOTS[id.y]+" jar reduced to ash")
 				return
-			var title: String = book.title(id)
 			if not book.burn_curse(id):
 				return
 			if book.hand.x < 0:
@@ -199,7 +196,8 @@ func action(command: String) -> void:
 			_game.back()
 			_game.play("ignite",-3,.8)
 			model.consume()
-			_game.notify(_game._completion() if book.completed else title+"   ·   Reduced to ash")
+			if book.completed:
+				_game.notify(_game._completion())
 
 
 func recite(at: Vector3) -> void:
@@ -241,7 +239,7 @@ func draw(hud) -> void:
 	if _candidates.is_empty() or not _game.book.pyre.active:
 		return
 	var book = _game.book
-	var p: Vector2 = hud._window("The consecrated fire",660,370)
+	var p: Vector2 = hud._window("Firepit",660,370)
 	var mid := p.x+330
 	var id := _candidates[_index]
 	var icon := "lamp"
@@ -255,12 +253,15 @@ func draw(hud) -> void:
 		_:
 			icon = book.kind(id)
 			title = "Black candle" if icon == "Candle" else "Spent black tapers"
-			cost = "   ·   Value %d gold" % book.value(id)
+			cost = "Value %d gold" % book.value(id)
 	hud._badge(icon,Vector2(mid,p.y+136),39,hud.GOLD)
 	hud._center(title,mid,p.y+218,420,24,hud.IVORY,hud.serif)
-	hud._center("%d / %d%s" % [_index+1,_candidates.size(),cost],mid,p.y+247,416,17,hud.GOLD)
 	if _candidates.size() > 1:
+		var count := "%d / %d" % [_index+1,_candidates.size()]
+		cost = count+"   ·   "+cost if cost else count
 		hud._button(Rect2(p.x+40,p.y+118,144,44),"Previous","pyre_prev")
 		hud._button(Rect2(p.x+476,p.y+118,144,44),"Next","pyre_next")
+	if cost:
+		hud._center(cost,mid,p.y+247,416,17,hud.GOLD)
 	hud._button(Rect2(mid-244,p.y+280,228,49),"Keep","back")
 	hud._button(Rect2(mid+16,p.y+280,228,49),"Burn","pyre_burn",-1,true,true)

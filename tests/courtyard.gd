@@ -66,7 +66,7 @@ func test_letter(book: Ledger) -> void:
 
 func test_morning(book: Ledger) -> void:
 	check(game.area == 11 and game.player.is_on_floor() and game.plan().distance_to(Vector2(-21.35,-9)) < .1,"Start on trailer deck")
-	check(game.warden_plan() == Vector2(-13,-9),"Warden on west paving")
+	check(game.warden_plan() == Vector2(0,-9),"Warden halfway between the temple and graveyard gate")
 	check(game.moon.light_energy < .02 and game.sky_world.ambient_light_energy < .02,"Night before the first dawn")
 	await test_letter(book)
 	await aim(Vector3(-21.35,.87,12.48),game.courtyard.BED)
@@ -104,9 +104,16 @@ func test_morning(book: Ledger) -> void:
 
 func test_warden(book: Ledger) -> void:
 	check(book.claim_find(0) and book.sell_find(0) == 45,"Fund the visit")
-	await aim(Vector3(-14.15,.03,9.45),game.warden.global_position)
+	var center: Vector3 = game.warden.global_position
+	for approach: Vector3 in [Vector3(-16,.03,9),Vector3(0,.03,1.8),Vector3(0,.03,18.6)]:
+		await aim(approach,center)
+		check(game.warden.is_visible_in_tree() and game._visible_from_here(center),"Clear view of the Warden from %s" % approach)
+	for x: float in [-1.25,0.,1.25]:
+		var start := Transform3D(Basis.IDENTITY,Vector3(x,.03,1.8))
+		check(not game.player.test_move(start,Vector3.BACK*16.8),"Clear passage from temple to gate at x = %s" % x)
+	await aim(center + Vector3(-1.15,-1.4,.45),center)
 	await key(KEY_E)
-	check(game.mode == "tools","Warden opens shop outside trailer")
+	check(game.mode == "tools","Warden opens shop in the middle of the courtyard")
 	game.hud._action("buy_lantern")
 	game.hud._action("pouch")
 	await settle()
@@ -147,15 +154,15 @@ func test_watch(book: Ledger) -> void:
 		game.spirits.tick(.05,0)
 		check(not spirit.visible or not game.spirits.protects(spirit.position),"Spirit cannot cross a burning ward")
 	await key(KEY_G)
-	check(not game.lamp.visible and book.hours.oil == ordinary_left,"Ward conserves regular oil")
+	check(not game.lamp.visible and not game.gear._lantern.visible and book.hours.oil == ordinary_left,"Ward conserves regular oil")
 	var remaining := book.rites.ward_fuel
 	await key(KEY_G)
-	check(book.ward_lit and book.rites.burned == 1 and book.rites.ward_fuel < remaining,"Resume the same flask")
+	check(book.ward_lit and game.gear._lantern.visible and book.rites.burned == 1 and book.rites.ward_fuel < remaining,"Resume the same flask")
 	var snapshot := Ledger.new(slot)
 	check(snapshot.load_game() and snapshot.ward_lit and snapshot.rites.known == book.rites.known,"Reload protection and discoveries")
 	book.rites.ward_fuel = .001
 	await settle()
-	check(not book.ward_lit and not game.lamp.visible and not game.spirits.protects(game.eyes.global_position),"No protection after burnout")
+	check(not book.ward_lit and not game.lamp.visible and not game.gear._lantern.visible and not game.spirits.protects(game.eyes.global_position),"No protection after burnout")
 	game.restart()
 	await settle()
 	check(book.rites.known == ["lord"] and not game.olive.fruit(0).visible and game.devotionals.models[0].visible,"Clean restart")

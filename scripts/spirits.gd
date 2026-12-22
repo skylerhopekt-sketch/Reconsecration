@@ -10,15 +10,12 @@ const SPEED := 4.2
 const CONTACT := .67
 const DARK := .28
 const OFFICE := Rect2(-23,4,4,10)
-const SHELTER := "Footsteps outside."
-const GATHER := "The air turns cold."
-const HUNT := "Footsteps quicken."
 enum { SAFE, COURT, ROOF, CRYPT }
 var _game
 var _time := 0.0
 var _exposure := 0.0
 var _zone: int = SAFE
-var _warned := false
+var mask := preload("res://scripts/wraith.gd").new()
 var _watchers: Array[MeshInstance3D] = []
 var _attack := MeshInstance3D.new()
 var _repath := 0.0
@@ -28,6 +25,8 @@ var _waypoint := Vector3.ZERO
 func setup(game) -> void:
 	_game = game
 	name = "NightWatch"
+	add_child(mask)
+	mask.setup(game)
 	var veil := _veil()
 	for post in POSTS:
 		var watcher := MeshInstance3D.new()
@@ -64,7 +63,7 @@ func setup(game) -> void:
 func reset() -> void:
 	_time = 0.0
 	_zone = SAFE
-	_warned = false
+	mask.close()
 	_end_chase()
 	for i in _watchers.size():
 		_watchers[i].position = POSTS[i]
@@ -75,8 +74,6 @@ func _end_chase() -> void:
 	_exposure = 0.0
 	_attack.hide()
 	_repath = 0.0
-	if _game.toast in [SHELTER,GATHER,HUNT]:
-		_game.toast = ""
 
 
 func grace() -> float:
@@ -85,6 +82,15 @@ func grace() -> float:
 
 func striking() -> bool:
 	return _attack.visible
+
+
+func caught() -> bool:
+	return mask.visible
+
+
+func finish_attack(delta: float) -> void:
+	if mask.step(delta):
+		_game._wake_after_death()
 
 
 func protects(at: Vector3, padding := 0.0) -> bool:
@@ -127,6 +133,9 @@ func _region(daylight: float) -> int:
 
 
 func tick(delta: float, daylight: float) -> bool:
+	if caught():
+		finish_attack(delta)
+		return true
 	if _game.book.ward_lit and _exposure > 0.0:
 		_end_chase()
 	if _game.mode != "walk":
@@ -136,13 +145,6 @@ func tick(delta: float, daylight: float) -> bool:
 		reset()
 		_zone = zone
 	if zone == SAFE:
-		var feet: Vector3 = _game.player.global_position
-		var inside: bool = _game.level == 0 and feet.y >= 0.0 and OFFICE.has_point(Vector2(feet.x,feet.z))
-		if not inside or daylight >= DARK:
-			_warned = false
-		elif not _warned and not _game.book.ward_lit and (_game.toast.is_empty() or _game.toast.begins_with("Turn right to the bed")):
-			_game.notify(SHELTER,7.0)
-			_warned = true
 		return false
 	_time += delta
 	var quiet := grace()
@@ -153,14 +155,9 @@ func tick(delta: float, daylight: float) -> bool:
 		return _pursue(delta)
 	# The interval grows with restoration. Running speed and contact
 	# distance remain fixed once a spirit takes form.
-	var before := _exposure
 	_exposure += delta
-	if (before < quiet-GRACE and _exposure >= quiet-GRACE) or (before == 0.0 and quiet == GRACE):
-		_game.notify(GATHER,GRACE)
-		_game.play("creak",-8,.56)
 	if _exposure < quiet or not _appear():
 		return false
-	_game.notify(HUNT,3.0)
 	_game.play("stone2",-3,.48)
 	return _pursue(minf(delta,_exposure-quiet))
 
@@ -221,9 +218,7 @@ func _pursue(delta: float) -> bool:
 	_attack.transparency = .035+.032*sin(_time*6.0)
 	if toward.length() > CONTACT or not _clear(_attack.global_position,target):
 		return false
-	_game.play("creak",-1,.43)
-	reset()
-	_game._wake_after_death("An apparition claimed you.")
+	mask.begin()
 	return true
 
 

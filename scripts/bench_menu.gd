@@ -38,9 +38,9 @@ func _locked(hud, at: Vector2) -> void:
 	hud._label("Restoration tools",at.x+242,at.y+187,460,28,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	hud._label("%d gold" % price,at.x+242,at.y+222,460,21,hud.BRIGHT)
 	if hud.book.gold >= price:
-		hud._button(Rect2(at+Vector2(888,169),Vector2(270,52)),"Buy tools","unlock_bench",-1,true,true)
+		hud._button(Rect2(at+Vector2(888,169),Vector2(270,52)),"Buy","unlock_bench",-1,true,true)
 	hud._rule(at.x+48,at.y+276,1144)
-	hud._button(Rect2(at+Vector2(954,302),Vector2(238,47)),"Close   Esc","back")
+	hud._button(Rect2(at+Vector2(954,302),Vector2(238,47)),"Close","back")
 
 
 func _wash_kit(hud, at: Vector2) -> void:
@@ -54,7 +54,7 @@ func _wash_kit(hud, at: Vector2) -> void:
 		hud._icon("soap",at+Vector2(127,54),52)
 		hud._icon("sponge",at+Vector2(186,54),61)
 		hud._label("Wash kit",at.x+244,at.y+61,226,25,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-		hud._button(Rect2(at+Vector2(491,29),Vector2(226,48)),"Equip wash kit","take_kit",-1,true,true)
+		hud._button(Rect2(at+Vector2(491,29),Vector2(226,48)),"Equip","take_kit",-1,true,true)
 		hud.draw_line(at+Vector2(753,19),at+Vector2(753,87),hud.RULE)
 	for i in 2:
 		var tasks: Array = restoration.washed if i == 0 else restoration.fixed
@@ -68,10 +68,9 @@ func _materials(hud, at: Vector2) -> void:
 	var restoration = hud.book.restore
 	hud._label("Materials",at.x,at.y,162,24,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	hud._rule(at.x,at.y+15,566)
-	hud._label("Material",at.x+10,at.y+43,127,15,hud.GOLD)
 	hud._center("Carried",at.x+187,at.y+43,64,14,hud.GOLD)
 	hud._center("Stock",at.x+255,at.y+43,58,14,hud.GOLD)
-	hud._center("In transit",at.x+329,at.y+43,78,14,hud.GOLD)
+	hud._center("Ordered",at.x+329,at.y+43,78,14,hud.GOLD)
 	hud._center("Short",at.x+401,at.y+43,58,14,hud.GOLD)
 	for i in restoration.MATERIALS.size():
 		var name: String = restoration.MATERIALS[i]
@@ -93,7 +92,7 @@ func _materials(hud, at: Vector2) -> void:
 
 func _parts(hud, at: Vector2) -> void:
 	var restoration = hud.book.restore
-	hud._label("Replacement parts",at.x,at.y,283,24,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._label("Parts",at.x,at.y,283,24,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	hud._rule(at.x,at.y+15,524)
 	for i in restoration.PARTS.size():
 		var row := at+Vector2(0,80+123*i)
@@ -118,9 +117,9 @@ func _parts(hud, at: Vector2) -> void:
 			material_x += 158
 		hud.draw_rect(Rect2(row+Vector2(106,36),Vector2(60,4)), Color("5e594c"))
 		hud.draw_rect(Rect2(row+Vector2(106,36),Vector2(60.0*installed/required,4)), hud.VERDIGRIS)
-		hud._label("%d of %d fitted" % [installed,required],row.x+178,row.y+43,198,14,hud.MUTED)
+		hud._label("%d / %d" % [installed,required],row.x+178,row.y+43,198,14,hud.MUTED)
 		if craftable:
-			hud._button(Rect2(row+Vector2(398,-22),Vector2(126,44)),"Craft one","craft",i,true,true)
+			hud._button(Rect2(row+Vector2(398,-22),Vector2(126,44)),"Craft","craft",i,true,true)
 		if i < 2:
 			hud._rule(row.x,row.y+61,524)
 
@@ -136,9 +135,9 @@ func _recipe(hud, at: Vector2, kind: String) -> void:
 		"oil":
 			var sealed: int = rites.ward_flasks()
 			var plain: int = rites.count("olive_oil") - sealed
-			status = "Plain oil  × %d      Consecrated oil  × %d" % [plain,sealed]
+			status = "Plain × %d      Consecrated × %d" % [plain,sealed]
 			if plain > 0 and rites.known.has("oil_blessing"):
-				action = "Consecrate flask"
+				action = "Consecrate"
 		"water":
 			if book.nile.purified:
 				status = "Used"
@@ -146,14 +145,14 @@ func _recipe(hud, at: Vector2, kind: String) -> void:
 				status = "Consecrated"
 			elif book.nile.mixed:
 				status = "Mixed"
-				action = "Consecrate bowl"
+				action = "Consecrate"
 			else:
 				var water := int(rites.marks.has("water"))
 				var salt: int = rites.marked("rock_salt")
 				var sidr: int = rites.marked("sidr")
 				status = "Consecrated    ·    Water  × %d      Rock salt  × %d      Sidr  × %d" % [water,salt,sidr]
 				if water and salt and sidr and rites.known.has("water_blessing"):
-					action = "Mix bowl"
+					action = "Mix"
 		"fu":
 			var stock = book.sanshi
 			status = "Yellow paper  × %d      Cinnabar ink  × %d      Charms  × %d" % [stock.paper,stock.ink,stock.charms]
@@ -161,9 +160,9 @@ func _recipe(hud, at: Vector2, kind: String) -> void:
 			# out of the workbench until the corresponding page has been read.
 			if book.archive.has_read("fu_prayer") and rites.known.has("fu_prayer"):
 				if stock.pending:
-					action = "Resume charm"
+					action = "Resume"
 				elif stock.paper > 0 and stock.ink > 0 and stock.cleared.count(true)+stock.charms < stock.SHRINES:
-					action = "Write charm"
+					action = "Write"
 	hud._rule(at.x,at.y,1144)
 	hud.shrine_menu.supply_icon(hud,icon,at+Vector2(63,65),84)
 	hud._label(record.title,at.x+132,at.y+56,680,27,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
@@ -182,7 +181,7 @@ func recipes(hud) -> void:
 	for i in found.size():
 		_recipe(hud,p+Vector2(48,114+i*130),found[i])
 	hud._rule(p.x+48,p.y+end,1144)
-	hud._button(Rect2(p+Vector2(954,end+24),Vector2(238,47)),"Back   Esc","back")
+	hud._button(Rect2(p+Vector2(954,end+24),Vector2(238,47)),"Back","back")
 
 
 func draw(hud) -> void:
@@ -199,4 +198,4 @@ func draw(hud) -> void:
 	if message.is_empty() and hud.book.voyage.ordering:
 		message = hud.book.voyage.status()
 	hud._label(message,at.x+48,at.y+703,879,18,hud.BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-	hud._button(Rect2(at+Vector2(954,673),Vector2(238,47)),"Close   Esc","back")
+	hud._button(Rect2(at+Vector2(954,673),Vector2(238,47)),"Close","back")

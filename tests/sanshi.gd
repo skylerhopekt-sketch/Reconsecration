@@ -7,21 +7,32 @@ func approach(i: int, distance: float) -> void:
 	game.level = i
 	var altar: Node3D = game.sanshi.altars[i]
 	await aim(altar.position+altar.basis.z*distance+Vector3.UP*.03,
-			altar.to_global(Vector3(0,1.35,.48)),"sanshi")
+			altar.to_global(Vector3(0,1.35,.48)),"" if game.book.offering().is_empty() else "sanshi")
 
 
 func hungry() -> void:
 	await approach(0,2.65)
-	check(not game.sanshi.warning.is_empty() and not game.sanshi.striking(),"Warning outside the bite radius")
-	check(game.sanshi.label("sanshi").is_empty() and not game.sanshi.warning.contains("Sanshi"),
-			"An unknown shrine gives no instructions")
+	var spirit = game.sanshi
+	check(not spirit.striking() and spirit.label("sanshi").is_empty() and spirit.focus().is_empty(),
+			"An empty-handed approach gives no warning or offer prompt")
+	game.player.rotation.y += PI
 	game.player.position = game.sanshi.SITES[0]+Vector3(-1.29,.04,0)
 	await ticks(7)
-	check(game.sanshi.striking(),"An empty-handed approach summons the worm")
-	await ticks(83)
-	check(not game.sanshi.striking() and game.area_at(game.plan()) == 11,"Awake in the office")
-	check(not game.toast.contains("Sanshi") and not game.toast.contains("lemon") and not game.toast.contains("olive"),
-			"Death reveals neither the spirit's name nor its price")
+	check(spirit.striking() and not game.eyes.visible,"Backing into reach starts the bite")
+	await ticks(10)
+	var lens := root.get_camera_3d()
+	var mouth: Node3D = spirit.worms[0]
+	check(lens == spirit._camera and spirit._impact and game.scare.last == "worm" and mouth.is_visible_in_tree(),
+		"The worm takes the frame on impact")
+	var toward := lens.global_position.direction_to(mouth.global_position)
+	check(-lens.global_basis.z.dot(toward) > .98 and lens.global_position.distance_to(mouth.global_position) < .43,
+		"The teeth fill the view even when approached backwards")
+	await ticks(17)
+	check(spirit.striking() and spirit._elapsed < spirit.CLOSE and root.get_camera_3d() == lens,
+		"The bite holds before the fade")
+	await ticks(56)
+	check(not spirit.striking() and game.scare.last.is_empty() and game.area_at(game.plan()) == 11 and game.eyes.current and game.eyes.visible,
+		"Awake in the office with the player camera restored")
 	game.book.pyre.trees[1] = 3
 	game.book.pyre.inherited[1] = true
 	game.orchard.refresh()

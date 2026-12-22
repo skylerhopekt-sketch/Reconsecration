@@ -37,7 +37,7 @@ void vertex() {
 	// The long hooks spread apart and begin to close over the viewer.
 	if (UV.y > 1.0) {
 		float fold = smoothstep(0.85, 1.0, strike);
-		VERTEX.xy += normalize(VERTEX.xy) * (UV.y - 1.0) * (0.12 * gape - 0.11 * fold);
+		VERTEX.xy += normalize(VERTEX.xy) * (UV.y - 1.0) * (0.12 * gape - 0.21 * fold);
 		VERTEX.z += 0.04 * fold * (UV.y - 1.0);
 	}
 	if (s > 0.0) {
@@ -58,7 +58,7 @@ void fragment() {
 	vec3 dye = COLOR.rgb;
 	ALBEDO = dye;
 	ROUGHNESS = 0.34 + 0.22 * UV2.y;
-	EMISSION = dye * (0.39 + UV2.x * (0.84 + surge * 0.42 + strike))
+	EMISSION = dye * (0.39 + 0.42 * strike + UV2.x * (0.84 + surge * 0.42 + strike))
 		+ aura * (UV2.y * (0.08 + rim * 0.86) + vanish * vanish * 2.0);
 }
 """
@@ -182,8 +182,8 @@ func _fangs(number: int, radius: float, z: float, length: float) -> void:
 		_tube([
 			[root + radial * 11.0, 17, 14, GUM, 1.0, 0.0],
 			[root + back * 11.0, 14, 12, HORN, 1.0, 0.1],
-			[root - radial * tip * 0.45 + back * 26.0, 9, 7, IVORY, 1.0, 0.3],
-			[root - radial * tip + back * 19.0, 0.2, 0.2, IVORY, 1.0, 0.6],
+			[root - radial * tip * 0.45 + back * 26.0, 9, 7, IVORY, 1.1, 0.3],
+			[root - radial * tip + back * 19.0, 0.2, 0.2, IVORY, 1.32, 0.6],
 		], radial.cross(back), 7, 0.12)
 
 

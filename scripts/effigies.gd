@@ -166,6 +166,6 @@ func draw_character(hud) -> void:
 		for i in range(18, 0, -1):
 			hud.draw_circle(mid, 12.3 * i, Color("ab967108"))
 		hud.draw_texture_rect(_portrait.get_texture(), _frame, false)
-		hud._center("Drag to turn or pan    ·    Scroll to zoom    ·    Right-click to reset", mid.x, origin.y + 723, 528, 16, hud.PAPER)
+		hud._center("Drag    ·    Scroll to zoom    ·    RMB reset", mid.x, origin.y + 723, 528, 16, hud.PAPER)
 	else:
 		hud._center("Character model unavailable", _frame.get_center().x, _frame.get_center().y, 464, 18, hud.MUTED)

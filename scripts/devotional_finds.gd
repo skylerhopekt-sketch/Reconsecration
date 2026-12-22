@@ -92,8 +92,8 @@ func focus() -> int:
 func label(i: int) -> String:
 	var id: String = SITES[i][1]
 	if _game.book.rites.PRAYERS.has(id):
-		return "Learn   ·   " + str(_game.book.rites.PRAYERS[id].name)
-	return "Gather   ·   " + str(_game.book.rites.SUPPLIES[id].name)
+		return "Learn"
+	return "Take"
 
 
 func take(i: int) -> void:
@@ -103,10 +103,10 @@ func take(i: int) -> void:
 	if _game.book.rites.PRAYERS.has(id):
 		if not _game.book.learn_prayer(id):
 			return
-		_game.notify("Journal   ·   %s   ·   P to read" % _game.book.rites.PRAYERS[id].name, 4.0)
+		_game.notify(str(_game.book.rites.PRAYERS[id].name))
 		_game.play("ignite")
 	elif _game.book.collect_supply(id,SITES[i][0]):
-		_game.notify("Pouch   ·   " + str(_game.book.rites.SUPPLIES[id].name))
+		_game.notify(str(_game.book.rites.SUPPLIES[id].name))
 	else:
 		_game.notify("Pouch full")
 		return
