@@ -1,6 +1,6 @@
 # Room-view edition
 
-[Download Reconsecration.html](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0/Reconsecration.html) and open it in a browser. The complete project ZIP also includes the file in this folder.
+[Download Reconsecration.html](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration.html) and open it in a browser. The complete project ZIP also includes the file in this folder.
 
 This is the earlier room-view game. It keeps progress in the browser. The [first-person Godot game](../README.md) has its own version 8 save, exploration, equipment and restoration systems.
 

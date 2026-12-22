@@ -1,6 +1,6 @@
 # Editing Reconsecration
 
-**v1.0** opens at the repository root. The complete project ZIP includes a Windows build and the earlier room-view game in Browser. Each edition stores its own progress. The Godot build reads and writes version 8 saves at `user://reconsecration-v8.json` and leaves previous versions untouched.
+**v1.0.1** opens at the repository root. The complete project ZIP includes a Windows build and the earlier room-view game in Browser. Each edition stores its own progress. The Godot build reads and writes version 8 saves at `user://reconsecration-v8.json` and leaves previous versions untouched.
 
 ## Godot 4.8
 
@@ -12,6 +12,9 @@ The following commands use a Godot 4.8 executable named godot. Run them in the d
 godot --headless --editor --import
 godot --headless --script res://tests/controls.gd
 godot --headless --script res://tests/field_arms.gd
+godot --headless --script res://tests/broom_pose.gd
+godot --headless --script res://tests/hand_pickup.gd
+godot --headless --fixed-fps 30 --script res://tests/hand_reel.gd
 godot --headless --script res://tests/playtest.gd
 godot --headless --script res://tests/catacombs.gd
 godot --headless --script res://tests/crypt_wings.gd
@@ -84,7 +87,7 @@ The pew nest uses a seat-height hull with separate arms and back, so the reticle
 
 ## Equipment and interactions
 
-A fresh left click on the Warden queues a cargo sale. The next physics tick checks aim and range again. Held broom strokes stay separate from deposits. E opens his shop with the cargo intact. The controller routes other mouse actions through the selected item. The wheel and inventory cards use the same saved list of five tool IDs. The saved wheel filter uses one bit per tool ID. Scrolling skips unavailable and excluded entries, while direct selection still checks ownership. Menu entry and tool changes release pending clicks. The backpack and left-hand lantern are independent of that selection. `field_arms.gd` poses the gloves and sleeves relative to the equipped models. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
+A fresh left click on the Warden queues a cargo sale. The next physics tick checks aim and range again. Held broom strokes stay separate from deposits. E opens his shop with the cargo intact. The controller routes other mouse actions through the selected item. The wheel and inventory cards use the same saved list of five tool IDs. The saved wheel filter uses one bit per tool ID. Scrolling skips unavailable and excluded entries, while direct selection still checks ownership. Menu entry and tool changes release pending clicks. The backpack and left-hand lantern are independent of that selection. `field_arms.gd` poses the gloves and sleeves relative to the equipped models. The shared glove uses two blend shapes. Grasp wraps a shaft at an angle, and Cup opposes the thumb to the four fingertips around a lemon. The first-person reach in `hand_pickup.gd` projects the selected item onto the player's line of sight and attaches the visible model at contact. Inventory changes still occur on input. Use `godot --fixed-fps 30 --resolution 960x540 --script res://tests/hand_reel.gd -- --frames frames` with a display to capture both actions. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
 
 Eight interior pairs start closed and locked. The order and the hiding places are in scripts/storage_plan.gd. The navigation graph keeps routes through closed doors so the compass can lead the player up to the threshold. The leaves stop the player, sight lines and moving debris. An assigned Warden can pass a door on his route once the player has the key.
 

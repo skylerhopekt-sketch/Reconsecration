@@ -97,7 +97,7 @@ var suds := 3
 var lift := preload("res://scripts/lift.gd").new()
 var warden := preload("res://scripts/flight.gd").new()
 var carried: MeshInstance3D
-var flight_tween: Tween
+var _walk_speed := 0.
 var dropoff := false
 var last_end := Vector2i.ZERO
 var marker: OmniLight3D
@@ -1546,8 +1546,7 @@ func _pick() -> int:
 
 
 func _clear_hand() -> void:
-	if is_instance_valid(flight_tween):
-		flight_tween.kill()
+	gear.arms.pickup.stop(gear.arms)
 	if is_instance_valid(carried):
 		carried.queue_free()
 	carried = null
@@ -1569,8 +1568,6 @@ func _throw_hand() -> void:
 
 
 func _lift(i: int, slot: int, brushing: bool, resumed: bool = false, from_tree: bool = false) -> void:
-	if not resumed and not brushing:
-		gear.action("take")
 	var branch := i == Ledger.FRUIT and (resumed or from_tree)
 	var source := orchard.fruit(0 if resumed else slot) if branch else loose.piece(i, slot)
 	if not branch:
@@ -1587,25 +1584,24 @@ func _lift(i: int, slot: int, brushing: bool, resumed: bool = false, from_tree: 
 		prop.global_position = storage.point(active_bin)
 	elif focus_kind == "robot" and not resumed:
 		prop.global_position = robots.point(focus_index)
-	var tween := prop.create_tween().set_parallel()
-	var time := .22 if brushing else .28
 	var in_hand := book.levels[1] == 0
-	var destination := Vector3(.32, -.235, -.56) if in_hand else Vector3(.42, -.28, .13)
-	var factor := .18 / maxf(.12, prop.get_aabb().size.length()) if in_hand else .025
-	if resumed:
-		prop.position = destination
-		prop.scale = Vector3.ONE * factor
-		prop.rotation = Vector3(.14, -.66, -.26)
-	tween.tween_property(prop, "position", destination, time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(prop, "scale", Vector3.ONE * factor, time)
-	tween.tween_property(prop, "rotation", Vector3(.14, -.66, -.26), time)
 	if in_hand:
 		_clear_hand()
 		carried = prop
 		carried.visible = book.equipped == Ledger.HAND
-		flight_tween = tween
+	if in_hand or (not brushing and book.equipped == Ledger.HAND):
+		gear.arms.lift(prop,in_hand,i == Ledger.FRUIT,slot if from_tree else -1,resumed)
 	else:
-		tween.chain().tween_callback(prop.queue_free)
+		# Keep gathered pieces in the path of the bristles until the pull.
+		prop.top_level = true
+		var tween := prop.create_tween()
+		if brushing:
+			tween.tween_interval(.31*gear._seconds)
+		tween.tween_callback(func(): prop.top_level = false)
+		var time := minf(.19,.59*gear._seconds) if brushing else .26
+		tween.tween_property(prop,"position",Vector3(.48,-.36,-.19),time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.parallel().tween_property(prop,"scale",Vector3.ONE*.025,time)
+		tween.tween_callback(prop.queue_free)
 
 
 func collect(index: int) -> int:
@@ -1699,7 +1695,7 @@ func sell() -> void:
 	delivery_requested = false
 	warden.paid()
 	if is_instance_valid(carried):
-		flight_tween.kill()
+		carried.material_override = null
 		carried.show()
 		carried.reparent(self, true)
 		var tween := carried.create_tween().set_parallel()
@@ -2019,7 +2015,7 @@ func _physics_process(delta: float) -> void:
 			stride = (stride + randi_range(1, 2)) % 3
 			var shoe := "carpet" if area in [1, 2, 3, 4, 6, 7, 8] else "stone"
 			play(("gravel" if level == 0 and here.y < 0 and not catacombs.inside() else shoe) + str(stride + 1), -7, randf_range(.94, 1.06))
-	gear.stride(old.distance_to(here) / maxf(delta, .0001) if player.is_on_floor() else 0.0, delta)
+	_walk_speed = old.distance_to(here) / maxf(delta, .0001) if player.is_on_floor() else 0.0
 	if station_order:
 		if book.levels[3] < 2:
 			notify("Station permit   ·   Requires Warden II")
@@ -2067,6 +2063,7 @@ func _process(delta: float) -> void:
 	else:
 		eyes.position = _eye_mount
 	if mode == "walk":
+		gear.stride(_walk_speed, delta)
 		if lamp.visible:
 			var t := Time.get_ticks_msec() * .001
 			var flicker := 1.0 + .021 * sin(8.5 * t) + .014 * sin(17.4 * t + sin(3.5 * t))

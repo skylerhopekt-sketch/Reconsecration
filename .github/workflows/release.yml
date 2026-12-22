@@ -45,23 +45,39 @@ jobs:
           persist-credentials: false
       - name: Get the verified Godot 4.8 editor and export templates
         run: bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine"
-      - name: Import the project and test the temple and grounds
+      - name: Import, test the temple and grounds, and record the hand animations
         run: |
-          set -eu
+          set -euo pipefail
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
           timeout 90 "$engine" --headless --fixed-fps 120 --script res://tests/wall_stability.gd
-          for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs exterior_doors crypt_wings throw robot_upgrades field_arms crypt_robots; do
-            set -o pipefail
+          frames=$(mktemp -d "$RUNNER_TEMP/hand-frames.XXXXXX")
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" "$engine" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
+            --log-file "$RUNNER_TEMP/hand-reel.log" --resolution 960x540 --fixed-fps 30 \
+            --script res://tests/hand_reel.gd -- --frames "$frames" &
+          reel_pid=$!
+          trap 'kill "$reel_pid" 2>/dev/null || true' EXIT
+          for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs exterior_doors crypt_wings throw robot_upgrades field_arms crypt_robots broom_pose hand_pickup; do
             timeout 360 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
           done
+          wait "$reel_pid"
+          trap - EXIT
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/hand-reel.log"; then exit 1; fi
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -hide_banner -loglevel error -framerate 30 -i "$frames/%04d.png" \
+            -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart "$RUNNER_TEMP/Reconsecration-Hands.mp4"
       - name: Export the Windows game and package the source
         run: |
           set -eu
           exe="$RUNNER_TEMP/Reconsecration.exe"
           "$RUNNER_TEMP/engine/godot" --headless --export-release 'Windows Desktop' "$exe"
           python3 Distribution/assemble.py "$exe"
+          cp "$RUNNER_TEMP/Reconsecration-Hands.mp4" release/
       - name: Capture the exorcist, catacombs, temple and menus
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -76,7 +92,7 @@ jobs:
           else
             echo "::warning::Menu image capture unavailable. The headless controls suite passed."
           fi
-      - name: Publish both downloads
+      - name: Publish game downloads, screenshots and the hand animation preview
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}

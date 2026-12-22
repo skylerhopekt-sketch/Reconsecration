@@ -63,6 +63,7 @@ static func lemon() -> Mesh:
 		return _model
 	_model = ArrayMesh.new()
 	var peel := _start(.43, Color("ffae12"))
+	peel.set_uv2(Vector2(0,.43))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 37914
 	const ROWS := 42
@@ -98,6 +99,7 @@ static func lemon() -> Mesh:
 					peel.add_index(k)
 	peel.commit(_model)
 	var calyx := _start(.57)
+	calyx.set_uv2(Vector2(0,.57))
 	for j in 7:
 		var radial := Vector3.RIGHT.rotated(Vector3.UP,TAU*j/7)
 		var side := radial.cross(Vector3.UP)
@@ -115,6 +117,7 @@ static func lemon() -> Mesh:
 
 
 var _game
+var plucking := -1
 var _ripe: Array[MeshInstance3D] = []
 var _green: Array[MeshInstance3D] = []
 
@@ -158,7 +161,7 @@ func focus() -> int:
 func refresh() -> void:
 	for i in _ripe.size():
 		_ripe[i].visible = _game.book.fruit_time[i] <= 0.0
-		_green[i].visible = not _ripe[i].visible
+		_green[i].visible = i != plucking and not _ripe[i].visible
 
 
 func setup(game) -> void:

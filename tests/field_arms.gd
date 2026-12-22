@@ -23,7 +23,7 @@ func run() -> void:
 	await physics_frame
 	var gear = game.gear
 	var arms = gear.arms
-	check(arms._right.mesh.get_blend_shape_count()==1 and arms._left.mesh==arms._right.mesh,"Glove articulation")
+	check(arms._right.mesh.get_blend_shape_count()==2 and arms._left.mesh==arms._right.mesh,"Glove articulation")
 	check(not gear._bag.visible and not gear._lantern.visible,"Bare hands at spawn")
 	game.effigies._studio()
 	check(not game.effigies._pack.visible,"Unpurchased bag hidden in portrait")
@@ -52,7 +52,7 @@ func run() -> void:
 			game.book.HAND: gear.action("take")
 		gear.stride(1.2,.19)
 		check(arms._right.position.distance_to(grip)>.045,"Right hand follows tool %d" % tool)
-		check(arms._left.position.x<0 and arms._left.position.is_equal_approx(gear._lantern.transform*(Vector3.UP*.186)),"Left hand stays on lantern")
+		check(arms._left.position.x<0 and arms._left.position.is_equal_approx(gear._lantern.transform*Vector3(.021,.186,0)),"Left hand stays on lantern")
 		check(arms._right_arm.position.is_equal_approx(arms._right.transform*arms.WRIST),"Sleeve follows glove")
 		gear.stride(0.,1.5)
 	for act in ["take","give","throw","push","open","turn","strike","set"]:

@@ -97,4 +97,4 @@ The restored temple stays open for exploration.
 
 The game saves automatically in
 %APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v8.json
-Version 1.0 continues an existing v8 save. Older save files remain in place.
+Version 1.0.1 continues an existing v8 save. Older save files remain in place.

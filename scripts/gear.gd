@@ -3,6 +3,8 @@ extends Node3D
 ## changes a tool's rank. The broom, bag and cargo each use one draw call.
 
 const SHAFT := Vector3(.39, .076, 1.0)
+const SOCKET := Vector3(0, .014, .017)
+const GRIP_DISTANCE := .96
 const TEXTURES := ["oak", "upholstery", "brass"]
 const TOOL_SHADER := """
 shader_type spatial;
@@ -10,14 +12,14 @@ render_mode cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D oak : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D upholstery : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float bend = 0.0;
+uniform vec2 bend = vec2(0.);
 uniform bool held = true;
 uniform vec3 has_map;
 void vertex() {
 	if (UV2.x > 3.5 && UV2.x < 4.5) {
-		float tip = smoothstep(.067, .242, -VERTEX.y);
-		VERTEX.x += bend * tip * tip;
-		VERTEX.y += .33 * abs(bend) * tip;
+		float tip = smoothstep(.058, .218, -VERTEX.y);
+		VERTEX.xz += bend * tip * tip;
+		VERTEX.y += 3.2 * dot(bend,bend) * tip;
 	}
 	// Keep the view model on the camera side of the nearest wall. Preserve
 	// internal depth ordering and let the room's actual lamps light the mesh.
@@ -277,24 +279,49 @@ func stride(speed: float, delta: float) -> void:
 		arms.animate(delta,width,field,sway,bob)
 
 
+func broom_grip() -> Vector3:
+	return SOCKET + SHAFT.normalized()*GRIP_DISTANCE
+
+
 func _swing_pose(delta: float, width: float, field: float, sway: float, bob: float) -> void:
 	_cycle = minf(1.0, _cycle + delta / _seconds)
-	var press := smoothstep(.06, .35, _cycle) - smoothstep(.57, .87, _cycle)
-	var sweep := smoothstep(.14, .59, _cycle) - smoothstep(.59, 1.0, _cycle)
-	var draw_back := sin(PI * clampf(_cycle / .25, 0, 1))
-	var return_arc := sin(PI * clampf((_cycle - .59) / .41, 0, 1))
-	var x := width * (.786 - 1.17*sweep + .077*draw_back) + .022*sway
-	var y := field * (-.309 - .214*press + .066*return_arc + .013*bob)
-	var z := -1.113 - .21*press + .074*draw_back
+	var t := _cycle
+	var grip := Vector3(.331+.009*sway,-.214+.007*bob,-.489)
+	var slope := Vector2(.051+.013*sway,.017-.009*bob)
+	var roll := -.034+.022*sway
+	var bend: Vector2
 	if _pushing:
-		var shove := smoothstep(.0, .39, _cycle) - smoothstep(.48, 1.0, _cycle)
-		x = width * (.786 - .64 * shove) + .022 * sway
-		y = field * (-.309 - .38 * shove + .08 * return_arc + .013 * bob)
-		z = -1.113 - .78 * shove
-	_tool.position = Vector3(x, y, z)
-	_tool.rotation = Vector3(.038 - .14*press, atan2(.421*width-x, -.275-z) - .372,
-			-.112 + .141*sweep + .024*sway)
-	_material.set_shader_parameter("bend", .065*press - .036*return_arc)
+		# Brace the wrist, drive forward, then lift the straw free for the return.
+		var brace := smoothstep(0.,.11,t)-smoothstep(.11,.28,t)
+		var thrust := smoothstep(.07,.48,t)-smoothstep(.51,1.,t)
+		var lift := smoothstep(.46,.69,t)-smoothstep(.69,1.,t)
+		grip += Vector3(.013,-.011,.029)*brace + Vector3(-.119,.054,-.226)*thrust
+		grip.y += .034*lift
+		slope += Vector2(.214,-.216)*thrust + Vector2(-.067,-.052)*lift
+		roll += .158*thrust-.071*brace-.132*lift
+		var load := smoothstep(.06,.27,t)-smoothstep(.41,.59,t)
+		bend = Vector2(.023,.071)*(load-.24*lift)
+	else:
+		# Reach outside the pile and rake it in, curling the wrist as the
+		# head passes the reticle. The tips spring back after the heel lifts.
+		var reach := smoothstep(0.,.28,t)-smoothstep(.28,.64,t)
+		var rake := smoothstep(.26,.64,t)-smoothstep(.64,1.,t)
+		var lift := smoothstep(.55,.76,t)-smoothstep(.76,1.,t)
+		grip += Vector3(.018,.037,-.174)*reach + Vector3(-.112,-.025,.053)*rake
+		grip.y += .052*lift
+		slope += Vector2(.113,-.195)*reach + Vector2(.434,-.155)*rake
+		slope.y -= .064*lift
+		roll += .18*reach-.135*rake+.084*lift
+		var load := smoothstep(.28,.44,t)-smoothstep(.56,.69,t)
+		bend = Vector2(.064,-.044)*(load-.28*lift)
+	_material.set_shader_parameter("bend",bend)
+	# Rotate the full-length shaft about the leather wrap. Scale the grip
+	# and the glove together when the camera's aspect or field changes.
+	var size := minf(width,field)
+	var axis := Vector3(slope.x*width,slope.y*field,size).normalized()
+	var basis := Basis(axis,roll)*Basis(Quaternion(SHAFT.normalized(),axis))
+	_tool.basis = basis.scaled(Vector3.ONE*size)
+	_tool.position = grip*Vector3(width,field,1.)-_tool.basis*broom_grip()
 
 
 func _start_mesh(seed_value: int) -> void:
@@ -529,16 +556,24 @@ func _broom(rank: int) -> void:
 	var half := .126 + .143*t
 	var depth := .033 + .017*t
 	var stem := SHAFT.normalized()
-	var socket := Vector3(0, .014, .017)
+	var socket := SOCKET
 	var wood := Color("88542d").lerp(Color("402115"), t)
 	var metal := Color("827466").lerp(Color("dfa85a"), t)
 	var leather := Color("482518") if rank < 5 else Color("213c38")
 	var fiber := Color("caa469").lerp(Color("ae8152"), t)
 	_finish(wood, 1)
 	_block(Vector3.ZERO,Vector3(half*2,.054,depth*2),.009)
-	_tube(socket, socket + stem*1.51, .014 + .003*t, .018 + .0025*t, 16)
+	# Same 36 mm leather grip on every rank, with the hand between collars.
+	var center := broom_grip()-stem*.019
+	_tube(socket, center-stem*.07, .014+.003*t,.017,16)
+	_tube(center+stem*.074,center+stem*.08,.018,.015,16)
+	_finish(leather,2)
+	_tube(center-stem*.072, center+stem*.072, .018,.018,16)
+	_finish(metal,3)
+	for side in [-1,1]:
+		var collar: Vector3 = center+stem*.067*side
+		_tube(collar,collar+stem*.008*side,.0195,.020,16)
 	# A worn ferrule sits between the hardwood back and the shaped ash shaft.
-	_finish(metal, 3)
 	_block(Vector3(0,.019,.015),Vector3(.088+.046*t,.024,depth*1.39),.005)
 	_tube(socket, socket+stem*(.083+.055*t), .032,.0195,16)
 	for d in [.036,.077+.055*t]:

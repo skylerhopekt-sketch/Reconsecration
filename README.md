@@ -1,10 +1,12 @@
-# Reconsecration 1.0
+# Reconsecration 1.0.1
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm turns to watch you.
 
-**[Windows 1.0](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0/Reconsecration-Project.zip)**
+**[Windows 1.0.1](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Project.zip)**
 
-Extract the Windows ZIP, open **Reconsecration.exe** and press **Enter**. The unsigned x64 game runs offline using Godot’s Forward+ renderer. **Version 1.0** continues an existing v8 save or starts a new game. Older save formats remain in their own files.
+Extract the Windows ZIP, open **Reconsecration.exe** and press **Enter**. The unsigned x64 game runs offline using Godot’s Forward+ renderer. **Version 1.0.1** continues an existing v8 save or starts a new game. Older save formats remain in their own files.
+
+[Watch the hand animations](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Hands.mp4) · The fingers curl under the broom handle and spread to cup a lemon. The wrist turns as the stem gives way.
 
 ![The nave and the armored Warden in an earlier Godot playtest](Guides/The-Nave.jpg)
 
@@ -113,4 +115,4 @@ The [writing template](Guides/Document-Template.txt) and [placement guide](Guide
 
 Windows autosaves to `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v8.json`. Open **project.godot** with Godot 4.8, wait for the first import and press F5. The packed Blender projects and model generators are described in the [build and test notes](Guides/Development.md).
 
-The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0/Reconsecration.html) remains a separate room-view edition with its own local saves. This guide covers the first-person Godot game.
+The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration.html) remains a separate room-view edition with its own local saves. This guide covers the first-person Godot game.
