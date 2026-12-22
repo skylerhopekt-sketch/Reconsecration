@@ -138,6 +138,25 @@ func clean() -> void:
 	await ticks(270)
 	check(actor.phase == actor.Phase.IDLE and bell._arms[0].rotation.is_zero_approx(),"The manual stroke settles without an omen")
 	check(book.load_game() and book.restore.bell_clean and not book.wash_bell(),"The clean bell persists")
+	# Retire the manual peal on the audio thread before freeing this scene.
+	bell.silence_great_bell()
+	await create_timer(.12,true,false,true).timeout
+
+
+func reload_chapel() -> void:
+	game.queue_free()
+	await process_frame
+	game = Scene.instantiate()
+	game.save_path = slot
+	root.add_child(game)
+	game.open("walk")
+	await ticks(4)
+	var actor = game.death_token
+	check(game.book.restore.bell_clean and not actor.eye.visible,"Rebuild the bell from the saved wash")
+	check(game.book.archive.has("death_token") and not game.papers._pages.has("death_token"),"Only the journal keeps the warning")
+	await aim(game.bells.APPROACHES[0],game.bells.POINTS[0])
+	await ticks(227)
+	check(actor.phase == actor.Phase.IDLE and not actor.apparition.visible,"A new scene keeps the curse broken")
 	game.restart()
 	check(not game.book.restore.bell_clean and actor.eye.visible,"Restart paints the eye again")
 
@@ -153,6 +172,8 @@ func run() -> void:
 		await crossing()
 	if not failures:
 		await clean()
+	if not failures:
+		await reload_chapel()
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
