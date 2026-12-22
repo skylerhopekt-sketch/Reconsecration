@@ -19,12 +19,23 @@ func provisions(book: Ledger) -> void:
 	check(book.candle_limit() == Ledger.WHITE_CANDLE_LIMIT, "Original stock before reading the letter")
 	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(slot))
 	legacy.erase("lazarus")
+	var old_drop := Vector2(-29.64,-53.74-Ledger.CryptPlan.OFFSET)
+	legacy.poses.append([0,0,old_drop.x,old_drop.y,.1])
 	var old := Ledger.new(slot)
 	check(old._restore(legacy) and old.lazarus.tapers == [0, 0, 0, 0] and old.pyre.active,
 		"An earlier save keeps the blessed fire and starts with an untouched vigil")
+	check(not Ledger.CryptPlan.clear(old_drop) and old.poses.has(Vector2i.ZERO)
+		and old.poses[Vector2i.ZERO].x > -29., "Move older drops out of the new marble bed")
 	await page("lazarus", Vector3(0, -.751, 1.25))
 	check(book.knows_lazarus() and book.candle_limit() == Ledger.WHITE_CANDLE_LIMIT + 4,
 		"Reading the letter makes room for four more white candles")
+	var stock: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(slot))
+	stock.gold -= Ledger.WHITE_CANDLE_LIMIT - stock.white_candles
+	stock.white_candles = Ledger.WHITE_CANDLE_LIMIT
+	check(old._restore(stock) and old.can_buy_white_candle(), "A full earlier order leaves room for the vigil")
+	stock.gold -= 4
+	stock.white_candles += 4
+	check(old._restore(stock) and not old.can_buy_white_candle(), "Stop at exactly 45 white candles")
 	var index: int = game.catacombs._key
 	check(book.claim_find(index) and book.sell_find(index) > 0, "Trade the catacombs key")
 	await aim(Vector3(-14.15, .03, 9.45), game.warden.global_position, "warden")
@@ -69,6 +80,10 @@ func exchange(book: Ledger) -> void:
 		await use_taper(i)
 		check(book.lazarus.tapers[i] == 1 and not book.take_taper(i) and not book.replace_taper(i),
 			"Take inner taper %d once and keep its socket empty until burning" % i)
+	await press(KEY_M)
+	await settle()
+	check(game.mode == "map", "Show the sockets and the carried tapers on the crypt map")
+	await press(KEY_ESCAPE)
 	await west_gate(false)
 	for i in 4:
 		await at_fire()
@@ -160,6 +175,9 @@ func release_spirit(book: Ledger) -> void:
 	var saved := Ledger.new(slot)
 	check(saved.load_game() and saved.lazarus.released and saved.lazarus.ready() and saved.white_candles == 0,
 		"The release and four white candles survive reload")
+	var duplicate: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(slot))
+	duplicate.white_candles = 1
+	check(not saved._restore(duplicate), "A white candle cannot remain in the pouch after use")
 	game.restart()
 	await settle()
 	check(book.lazarus.tapers == [0, 0, 0, 0] and not book.lazarus.prayed and not book.lazarus.released

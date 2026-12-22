@@ -251,7 +251,7 @@ func draw_map(hud) -> void:
 		hud._center(Hall.Plan.WINGS[i],x,p.y+246,190,22,tint,hud.serif)
 		if i == area:
 			hud._diamond(Vector2(x,p.y+259),3.6,tint)
-	for wall: Rect2 in Hall.Plan.DIVIDERS+Hall.Plan.BANKS+Hall.Plan.TOMBS+Hall.Plan.PUMPS+[Hall.Plan.TOMB,Hall.Plan.BASIN]:
+	for wall: Rect2 in Hall.Plan.DIVIDERS+Hall.Plan.BANKS+Hall.Plan.TOMBS+Hall.Plan.PUMPS+[Hall.Plan.TOMB,Hall.Plan.WEST_TOMB,Hall.Plan.BASIN]:
 		var rect := Rect2(origin+wall.position*SCALE,wall.size*SCALE)
 		hud.draw_rect(rect,Color("163237") if wall == Hall.Plan.BASIN else hud.INK)
 		hud.draw_rect(rect,hud.RULE,false)
@@ -259,6 +259,22 @@ func draw_map(hud) -> void:
 			hud._icon("graves",rect.get_center(),23,hud.MUTED)
 		if wall == Hall.Plan.BASIN:
 			hud._icon("font",rect.get_center(),34,hud.VERDIGRIS)
+	if _game.book.knows_lazarus():
+		var vigil = _game.book.lazarus
+		var colors := [Color("b95046"),hud.GOLD,hud.MUTED,hud.IVORY]
+		for i in vigil.tapers.size():
+			var socket: Vector3 = _game.lazarus.taper_point(i)
+			var spot := origin+Vector2(socket.x,socket.z)*SCALE
+			hud._diamond(spot,6.,hud.INK)
+			hud._diamond(spot,4.,colors[vigil.tapers[i]])
+		var altar := origin + Hall.Plan.WEST_TOMB.get_center()*SCALE
+		hud._badge("altar",altar,11,hud.VERDIGRIS if vigil.prayed else hud.GOLD)
+		var status := "Dimidium-Lazarus   ·   At rest"
+		if not vigil.released:
+			status = "Ossuary   ·   %d carried   ·   %d burned   ·   %d / 4 white flames   ·   %s" % [
+				vigil.tapers.count(vigil.Stage.CARRIED),vigil.tapers.count(vigil.Stage.BURNED)+vigil.lit(),
+				vigil.lit(),"Prayer said" if vigil.prayed else "Prayer pending"]
+		hud._center(status,origin.x,p.y+564,920,16,hud.VERDIGRIS if vigil.released else hud.PAPER)
 	hud._icon("wheel",origin+Vector2(0,Hall.WHEEL.z)*SCALE,25,hud.BRIGHT)
 	for i in _game.book.robots:
 		var robot: Vector3 = _game.robots.point(i)

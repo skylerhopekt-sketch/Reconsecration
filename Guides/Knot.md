@@ -176,7 +176,7 @@ A jar’s destruction frees only its own tree for prayer. Leaves unfurl as the c
 | --- | --- | --- |
 | `lazarus` | Council Room · first desk on the right · key 1 | Read **Black Candles and White** to begin the vigil and unlock four more white candles at the Warden’s counter. |
 
-Take either mausoleum stair and go west from the Burial Chapel. Eight tapers burn in the Ossuary. At the west wall waits **He Who Did Not Return**. The inner half of each eye is red. Keep the lantern ward lit against hunters on both trips.
+Take either mausoleum stair and go west from the Burial Chapel. Eight tapers burn in the Ossuary. **He Who Did Not Return** stands beneath the brass ring at the crossing. The inner half of each eye is red. His tomb lies against the west wall. Keep the lantern ward lit against hunters on both trips.
 
 ```mermaid
 flowchart TD
@@ -198,7 +198,7 @@ flowchart TD
 1. Press **E** at the inward-facing candle on each of the four banks of tombs. Leave the outer flames burning. Each inner taper has its own quest slot, so a full bag is fine.
 2. Return to the [blessed fire](#the-courtyard-firepit). Press **E** and burn each taper. Each one frees its own socket for white wax.
 3. Buy four white candles for **1 gold each** under **Warden → Supplies**. Back in the Ossuary, press **E** at each empty socket. Even if all 41 ordinary candles have been replaced, the Warden has enough wax for the vigil.
-4. Press **E** at the tomb in the west wall to say the Lord’s Prayer. Fague knows it from the start. You can pray on either visit.
+4. Press **E** at the tomb in the west wall to say the Lord’s Prayer. Fague knows it from the start. You can pray on either visit. Press **M** below ground to check the four sockets and the prayer.
 5. **Wash last.** Count four white flames and make sure Fague has prayed. Equip the wash kit, dip the sponge with right click and hold left click on the blood. An early scrub kills Fague even inside the lantern ward. The prayer and each taper’s progress survive his death.
 
 The two rites below ground are independent. You can release Dimidium-Lazarus while the cistern is still full, or finish El Naddaha’s rites first.

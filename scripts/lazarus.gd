@@ -58,6 +58,7 @@ func visit(below: bool) -> void:
 		_rest(1.)
 	else:
 		_stand(0.)
+	actor.reset_physics_interpolation()
 
 
 func taper_point(i: int, inner := true) -> Vector3:

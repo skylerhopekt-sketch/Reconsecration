@@ -36,6 +36,7 @@ void fragment() {
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL,VIEW)),0.0,1.0), 3.0);
 	ROUGHNESS = 0.75;
 	METALLIC = 0.0;
+	SPECULAR = 0.5;
 	EMISSION = cloth * 0.21;
 	if (UV.x > 3.5) {
 		float pale = mix(freed.x,freed.y,UV.y);
@@ -44,8 +45,11 @@ void fragment() {
 		float glint = 1.0-smoothstep(0.02,0.048,length(vec2(UV2.x-0.55,(UV2.y-0.25)*0.24)));
 		cloth = mix(vec3(0.75,0.85,0.78),vec3(1.0,0.006,0.001),inner);
 		cloth = (cloth * (1.0 - pupil*0.92) + vec3(glint)) * (1.0 - shut);
-		EMISSION = cloth * (0.84 + 2.7*inner);
-		ROUGHNESS = 0.15;
+		// Hold the two halves at a fixed radiance. Exposure and reflections
+		// from the lantern can otherwise bleach the scarlet to white.
+		EMISSION = cloth * (1.45 - 0.49*inner);
+		cloth = vec3(0.0);
+		SPECULAR = 0.0;
 	} else if (UV.x > 2.5) {
 		ROUGHNESS = 0.25;
 		METALLIC = 0.82;
@@ -247,9 +251,9 @@ func _gaze(s: int) -> void:
 		var v := i/4.-1.
 		for j in 25:
 			var u := j/24.
-			var x := 14.+43.*u
-			var y := (u-.5)*3.8+v*10.6*sin(PI*u)
-			var z := 112.-12.*u+4.*sin(PI*u)*(1.-v*v)
+			var x := 14.+44.*u
+			var y := (u-.5)*3.8+v*11.5*sin(PI*u)
+			var z := 113.-12.*u+5.*sin(PI*u)*(1.-v*v)
 			var n := Vector3(s*(u-.21),v*.43,1.).normalized()
 			_point(Vector3(x*s,y,z),n,SHIRT,GAZE,Vector2(u,v),j,i,25,s<0,1. if s>0 else 0.)
 	_rod(Vector3(13*s,16,105),Vector3(52*s,24,89),5.,4.,INK)

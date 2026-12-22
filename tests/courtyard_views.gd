@@ -198,11 +198,15 @@ func ossuary() -> bool:
 		return false
 	var camera: Camera3D = game.eyes
 	camera.fov = 16.
-	camera.look_at(vigil.actor.to_global(vigil.actor.EYES))
+	var face: Node3D = vigil.actor._face
+	camera.look_at(face.to_global(Vector3(0,0,.112)))
 	game.player.reset_physics_interpolation()
+	vigil.actor.reset_physics_interpolation()
+	await RenderingServer.frame_post_draw
 	var bound := await capture()
 	game.book.lazarus.tapers.fill(game.book.Lazarus.Stage.WHITE)
-	vigil.tick(.01)
+	vigil.tick(0.)
+	await RenderingServer.frame_post_draw
 	var freed := await capture()
 	game.book.lazarus.tapers.fill(game.book.Lazarus.Stage.BLACK)
 	var width := bound.get_width()
@@ -210,14 +214,22 @@ func ossuary() -> bool:
 	var ok := true
 	for side: int in [-1, 1]:
 		var changed := 0
-		for offset in range(int(width*.01), int(width*.05)):
+		var peak := -1.
+		var before := Color.BLACK
+		var after := Color.BLACK
+		for offset in range(int(width*.01), int(width*.065)):
 			var x: int = width/2 + side*offset
 			for y in range(int(height*.43), int(height*.58)):
 				var a := bound.get_pixel(x, y)
 				var b := freed.get_pixel(x, y)
+				var score := a.r - maxf(a.g,a.b) + b.g - a.g
+				if score > peak:
+					peak = score
+					before = a
+					after = b
 				if a.r > .5 and a.r > maxf(a.g, a.b)+.22 and b.g > a.g+.18 and b.r > .45:
 					changed += 1
-		print("Ossuary | eye %d | red to pale pixels %d" % [side, changed])
+		print("Ossuary | eye %d | red to pale pixels %d | %s to %s" % [side, changed, before.to_html(false), after.to_html(false)])
 		ok = ok and changed >= 6
 	return ok and vigil.actor.is_visible_in_tree()
 

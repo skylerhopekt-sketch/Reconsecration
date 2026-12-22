@@ -17,6 +17,7 @@ const PUMPS := [Rect2(13.7,50.5,1.2,6.5), Rect2(25.5,50.5,1.2,6.5)]
 const BASIN := Rect2(17.7,49.4,5.,8.7)
 const BANKS := [Rect2(-6.9,49.5,3.65,9.), Rect2(3.25,49.5,3.65,9.)]
 const TOMB := Rect2(-.83,52.45,1.66,3.1)
+const WEST_TOMB := Rect2(-30.3,52.495,.8,2.49)
 
 # Six deposits per wing, in the same (east, north) convention as the temple.
 const SITES := [
@@ -33,6 +34,13 @@ static func zone(p: Vector2) -> int:
 	return 1 if p.x < -JOIN else (2 if p.x > JOIN else 0)
 
 
+# The west wall used to be flat. Shift old drops clear of the new bed.
+static func saved_point(p: Vector2) -> Vector2:
+	if p.x >= -LONG_WALL+.56 and WEST_TOMB.grow(.46).has_point(Vector2(p.x,-p.y-OFFSET)):
+		return p + Vector2.RIGHT*.8
+	return p
+
+
 static func clear(p: Vector2) -> bool:
 	var at := Vector2(p.x, -p.y - OFFSET)
 	var x := absf(at.x)
@@ -46,6 +54,8 @@ static func clear(p: Vector2) -> bool:
 			return false
 	match zone(p):
 		1:
+			if WEST_TOMB.grow(.46).has_point(at):
+				return false
 			for bank: Rect2 in TOMBS:
 				if bank.grow(.56).has_point(at):
 					return false

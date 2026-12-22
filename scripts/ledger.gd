@@ -1784,7 +1784,7 @@ func _restore_robot_posts(rows: Variant) -> void:
 		var row: Variant = rows[i]
 		if not row is Array or row.size() != 2 or not _number(row[0]) or not _number(row[1]):
 			continue
-		var post := Vector2(row[0], row[1])
+		var post := CryptPlan.saved_point(Vector2(row[0], row[1]))
 		if not _valid_pose(Vector3(post.x, post.y, 0.0)):
 			continue
 		if Levels.below(post) and not discovered(_find_by_id.get("key", -1)):
@@ -1805,7 +1805,8 @@ func _read_poses(rows: Variant, bits: Array[int], storage: Dictionary) -> Dictio
 			continue
 		if not _number(row[2]) or not _number(row[3]) or not _number(row[4]):
 			continue
-		var pose := Vector3(row[2], row[3], row[4])
+		var point := CryptPlan.saved_point(Vector2(row[2],row[3]))
+		var pose := Vector3(point.x,point.y,row[4])
 		var id := Vector2i(pile, int(row[1]))
 		if _valid_pose(pose) and not storage.has(id) and not moved.has(id):
 			moved[id] = pose
@@ -1986,7 +1987,8 @@ func _restore(state: Dictionary) -> bool:
 		var fruit := Vector2i(FRUIT, int(row[0]))
 		if seen.has(fruit) or drops.has(fruit) or not _number(row[1]) or not _number(row[2]) or not _number(row[3]):
 			return false
-		var place := Vector3(row[1], row[2], row[3])
+		var point := CryptPlan.saved_point(Vector2(row[1],row[2]))
+		var place := Vector3(point.x,point.y,row[3])
 		if not _valid_pose(place):
 			return false
 		drops[fruit] = place
