@@ -708,7 +708,7 @@ func _pause() -> void:
 			_key(box.position+Vector2(206,27),tab[1])
 	_controls(p+Vector2(414,225))
 	_rule(p.x+414,p.y+641,720)
-	_center("Buy the wash kit at the Warden. Unlock the workbench in the east courtyard.",p.x+774,p.y+672,710,17,PAPER,serif)
+	_center("Buy the wash kit from the Warden and restoration tools at the east workbench.",p.x+774,p.y+672,710,17,PAPER,serif)
 	_center("Aim at damage and press E to fit a part. Hold left to wash grime with the sponge.",p.x+774,p.y+699,710,16,GOLD,serif)
 
 

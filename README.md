@@ -87,7 +87,7 @@ The **Temple restoration** meter reaches 100% at **3,888 points**. Full reconsec
 
 Buy the **wash kit for 60 gold**. Right-click to dip the sponge, then hold left click over the stain. Each dip lasts for three washes. The kit includes reusable soap. There are **20 floor marks**, including the ritual drawing, **50 wall faces**, **84 graves** and **three laundry sinks**. Scrub exposed plaster to clear the streaks on that face alone. A shared wall needs washing from each room. Each grave and basin takes its own wash.
 
-Pay **120 gold** once at the **east courtyard workbench** to unlock crafting. You can buy the kit and unlock the bench in either order. Select **Reclaim all** for a material to extract matching pieces from your hand, bag and tied sacks. The remaining objects stay in your inventory. Stock stays at the bench. Finished parts travel with you. Aim at damage and press **E** to fit one part.
+Pay **120 gold** once at the **east courtyard workbench** to unlock the restoration tools. You can buy the kit and the tools in either order. Select **Reclaim all** for a material to extract matching pieces from your hand, bag and tied sacks. The remaining objects stay in your inventory. Stock stays at the bench. Finished parts travel with you. Aim at damage and press **E** to fit one part.
 
 | Part | Recipe | Repair sites |
 | --- | --- | --- |

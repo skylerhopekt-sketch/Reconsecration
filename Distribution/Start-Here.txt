@@ -29,10 +29,13 @@ Press Esc to resume and J to read collected documents again.
 
 The I key opens your field kit. It tracks your search for gold seals,
 your ear protection and your bowl. You can also reach the kit from
-the shrine. At the east workbench choose Ritual recipes for consecrated
-oil and water. These work even before you purchase the restoration tools.
-The Ruqyah prayers join your prayer book when you find them. Q returns
-a heavy burden to the winch.
+the shrine. Q returns a heavy burden to the winch.
+
+The Recipes tab at the east workbench shows recipes you have found.
+Each one includes its prayer. You can add other prayers as you work.
+For the water recipe, consecrate rock salt, sidr leaves and font water
+separately at the shrine. Mix them at the bench, then bless the bowl.
+Once you find Ruqyah, press P to open any of its four sections.
 
 Press E to pick olives east of the workbench. Each grows back in a day.
 Press E at the trailer press to turn three olives into one flask of oil.
@@ -82,11 +85,11 @@ Right-click to dip the sponge. One dip lasts for three marks.
 With the sponge equipped, scrub each wall separately. All 84 graves
 and all three laundry sinks have their own stains.
 
-Pay 120 gold once to unlock the east courtyard workbench. Bottles give
+Recipes are free. Restoration tools cost 120 gold at the bench. Bottles give
 glass. Cans, gears and tools give metal. The bench sorts loose pieces
 and tied sacks together. Other contents stay with you.
 
-After unlocking the bench, aim at the Warden. Press E and
+After buying the tools, aim at the Warden. Press E and
 choose Order materials. Mix up to 12 missing pieces at 45 gold each.
 He leaves for one minute. All trade stops until he returns and delivers
 the supplies to your workbench. Check Tab for the time remaining.
