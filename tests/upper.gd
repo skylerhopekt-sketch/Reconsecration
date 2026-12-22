@@ -128,8 +128,11 @@ func take_piece(pile: int, at: Vector2) -> bool:
 			continue
 		check(Levels.layer(Levels.plan(point)) == game.level, "Target occupies current floor")
 		await click()
+		if not check(game.book.hand == id, "Left click holds the selected item on this floor"):
+			return false
+		await click(MOUSE_BUTTON_RIGHT)
 		pickups.append(id)
-		return check(game.book.cargo == pickups, "Player gathered the selected upper-floor item")
+		return check(game.book.hand.x < 0 and game.book.cargo == pickups, "Right click stowed the upper-floor item")
 	return false
 
 

@@ -2233,8 +2233,9 @@ func _use_tool() -> void:
 	if button == MOUSE_BUTTON_RIGHT and book.equipped == Ledger.HAND and book.hand.x >= 0:
 		_release_actions()
 		if book.stow_hand():
-			_clear_hand()
-			gear.action("pack")
+			if is_instance_valid(carried):
+				gear.arms.pickup.stow(gear.arms,carried)
+				carried = null
 			play("paper2",-6,1.08)
 			notify("Bagged   ·   %d / %d" % [book.cargo.size(),book.capacity()],1.15)
 		return

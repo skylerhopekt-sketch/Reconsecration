@@ -186,12 +186,15 @@ func follow_piece() -> void:
 	await click(MOUSE_BUTTON_LEFT)
 	check(game.book.trash == 1 and game.ping_id == NEAR and game.ping_time > 0,
 			"Picking up another slot in the same pile leaves the marker active")
+	await click(MOUSE_BUTTON_RIGHT)
+	check(game.book.hand.x < 0 and game.ping_id == NEAR, "Stowing the other piece leaves the marker active")
 	var finish := spot(NEAR)
 	game.player.position = Vector3(finish.x - 1.3, .03, finish.z)
 	aim_at(spot(NEAR))
 	await click(MOUSE_BUTTON_LEFT)
 	check(game.book.trash == 2 and game.ping_time == 0 and game.guide_distance == 0 and not game.pulse.visible,
 			"Collecting the marked item ends its ping immediately")
+	await click(MOUSE_BUTTON_RIGHT)
 
 
 func full_bag() -> void:

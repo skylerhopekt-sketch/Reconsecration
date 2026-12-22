@@ -126,9 +126,14 @@ func run() -> void:
 
 	game.book.gold = 300
 	check(game.book.upgrade(1) and game.book.buy_lantern(), "Unlock bag and lantern")
-	game._clear_hand()
 	game._sync_gear()
+	click(MOUSE_BUTTON_RIGHT)
+	await hold(18)
 	await pluck(2, Vector2(.58, .88), 43)
+	check(game.book.hand == Vector2i(Ledger.FRUIT, 1) and is_instance_valid(game.carried),
+			"Second lemon stays in hand with the pack equipped")
+	click(MOUSE_BUTTON_RIGHT)
+	await hold(18)
 	check(game.book.cargo.size() == 2 and not is_instance_valid(game.carried),
 			"Second lemon stowed and hand free")
 	await sweep()

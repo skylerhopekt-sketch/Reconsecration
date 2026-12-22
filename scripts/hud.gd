@@ -933,7 +933,7 @@ func _inventory_item(box: Rect2, index: int) -> void:
 	draw_line(pos+Vector2(0,8),pos+Vector2(0,height-8),ink,2)
 	_icon(book.kind(id),Vector2(pos.x+32,mid),55,ink)
 	_label(book.title(id),pos.x+63,mid-2,box.size.x-142,16,IVORY)
-	_label(_category(id),pos.x+63,mid+18,box.size.x-142,13,ink)
+	_label("In hand   ·   RMB to bag" if book.hand == id else _category(id),pos.x+63,mid+18,box.size.x-142,13,ink)
 	_icon("gold",Vector2(box.end.x-55,mid),22,GOLD)
 	_label(str(book.value(id)),box.end.x-40,mid+6,33,17,BRIGHT)
 
@@ -941,7 +941,7 @@ func _inventory_item(box: Rect2, index: int) -> void:
 func _inventory_load(at: Vector2) -> void:
 	var count: int = book.cargo.size()
 	var capacity: int = book.capacity()
-	var hand := capacity == 1
+	var hand := capacity == 1 and (count == 0 or book.hand.x >= 0)
 	var pages := _cargo_pages()
 	cargo_page = clampi(cargo_page,0,pages-1)
 	_icon("hand" if hand else "bag",at+Vector2(15,0),31,GOLD)
@@ -958,7 +958,7 @@ func _inventory_load(at: Vector2) -> void:
 		var center := field.get_center()
 		var icon := "hand" if hand else "bag"
 		var title := "Free hand" if hand else "Empty bag"
-		var caption := "Take one piece at a time." if hand else "Collected pieces go straight into your bag."
+		var caption := "Take one piece at a time." if hand else "Right-click to bag the piece in your hand."
 		if count > 0:
 			var id: Vector2i = book.cargo[0]
 			icon = book.kind(id)

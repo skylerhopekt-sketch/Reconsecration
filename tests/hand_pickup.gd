@@ -30,6 +30,13 @@ func pick(branch: int, distance: float) -> void:
 	check(game.gear.arms.pickup.active(),"Reach begins")
 
 
+func stow() -> void:
+	game.pressed_button = MOUSE_BUTTON_RIGHT
+	game._use_tool()
+	game.gear.stride(0.,.64)
+	check(game.book.hand.x < 0 and not is_instance_valid(game.carried),"Right click frees the hand")
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	var path := "user://grip-%d.json" % Time.get_ticks_usec()
@@ -68,14 +75,17 @@ func run() -> void:
 	check(game.carried.position.distance_to(hand.position)<.001 and hand.get_blend_shape_value(1)>.99,"Carry pose on reload")
 	game.book.gold = 300
 	check(game.book.upgrade(1) and game.book.buy_lantern(),"Wear the pack and lantern")
-	game._clear_hand()
 	game._sync_gear()
+	stow()
 	pick(2,1.06)
 	gear.stride(0.,.267)
 	check(hand.get_blend_shape_value(1)>.99 and arms._left.get_blend_shape_value(0)>.99,"Cup on right, lantern grip on left")
 	var packed: MeshInstance3D = arms.pickup._prop
 	gear.stride(0.,.64)
-	check(packed.is_queued_for_deletion() and not is_instance_valid(game.carried),"Bag receives one lemon")
+	check(game.book.hand == Vector2i(Ledger.FRUIT,1) and game.carried == packed and packed.visible,
+			"Upgraded bag leaves the second lemon in the hand until right click")
+	stow()
+	check(packed.is_queued_for_deletion() and game.book.cargo.size() == 2,"Bag receives one more lemon")
 	check(hand.get_blend_shape_value(1)==0. and hand.position.distance_to(arms.free_position())<.001,"Open the empty hand")
 	pick(3,1.25)
 	gear.stride(0.,.08)

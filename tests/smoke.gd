@@ -290,6 +290,8 @@ func take(index: int, piece: int) -> bool:
 				and book.masks[index] & (1 << piece) != 0, "Take stored piece %s" % id)
 	if not check(prop.is_visible_in_tree(), "Missing loose piece %d/%d" % [index,piece]):
 		return false
+	if book.equipped != book.HAND:
+		game.equip(book.HAND)
 	var point: Vector3 = game.loose.spot(index, piece)
 	var key := Vector3i((point * 1000).round())
 	if not check(point.is_finite() and not positions.has(key), "Duplicate or invalid piece centre %d/%d" % [index,piece]):
@@ -315,6 +317,13 @@ func take(index: int, piece: int) -> bool:
 			continue
 		if game.collect(index) == 0:
 			continue
+		if book.levels[1] > 0:
+			if not check(book.hand == id, "Hand holds the selected piece %s" % id):
+				return false
+			game.pressed_button = MOUSE_BUTTON_RIGHT
+			game._use_tool()
+			if not check(book.hand.x < 0, "Right click stows %s" % id):
+				return false
 		if appended:
 			extra += 1
 			if point.y - Levels.surface(Levels.plan(point)) > .5:

@@ -168,7 +168,7 @@ func _tube(rows: Array, side: Vector3, sides: int, rim: float) -> void:
 		for j in sides + 1:
 			var a := TAU * j / sides
 			var p: Vector3 = row[0] + side * cos(a) * row[1] + up * sin(a) * row[2]
-			var n := (side * cos(a) * row[2] + up * sin(a) * row[1]).normalized()
+			var n: Vector3 = (side * cos(a) * row[2] + up * sin(a) * row[1]).normalized()
 			_vertex(p, n, row[3], row[4], row[5], rim, false, i, j, sides + 1)
 
 

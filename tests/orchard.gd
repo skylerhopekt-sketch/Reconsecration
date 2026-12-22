@@ -60,10 +60,18 @@ func press(event: InputEvent) -> void:
 	await ticks(3)
 
 
-func click() -> void:
+func click(button := MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = button
 	await press(event)
+
+
+func pick_for_bag() -> void:
+	var fruit := Vector2i(Ledger.FRUIT, game.book.harvested)
+	await click()
+	check(game.book.hand == fruit, "Freshly picked lemon stays in hand")
+	await click(MOUSE_BUTTON_RIGHT)
+	check(game.book.hand.x < 0 and game.book.cargo.count(fruit) == 1, "Stow the same lemon once")
 
 
 func branch(i: int) -> void:
@@ -142,11 +150,11 @@ func run() -> void:
 	check(game.book.fruit_time[0] == 0. and game.orchard.fruit(0).visible, "The fruit ripens at zero")
 	for i in 4:
 		await branch(i)
-		await click()
+		await pick_for_bag()
 		check(game.book.cargo.size() == i+1 and game.book.fruit_time[i] > 0., "Bag slot %d" % (i+1))
 	ripen(121.)
 	await branch(0)
-	await click()
+	await pick_for_bag()
 	await branch(1)
 	await click()
 	check(game.book.cargo.size() == 5 and game.book.harvested == 6 and game.book.fruit_time[1] == 0.,
@@ -158,7 +166,7 @@ func run() -> void:
 	# of supplies and verify that the tree remains an income source.
 	for i in [1,2,3]:
 		await branch(i)
-		await click()
+		await pick_for_bag()
 	await deliver(3)
 	check(game.book.unlock_bench() and game.book.gold == 10, "Nine lemons cover bag and workbench")
 	for i in 4:

@@ -20,6 +20,7 @@ var _fruit := false
 var _branch := -1
 var _keep := false
 var _attached := false
+var _stowing := false
 
 
 func active() -> bool:
@@ -33,6 +34,7 @@ func _palm() -> Basis:
 func begin(arms, prop: MeshInstance3D, keep: bool, fruit: bool, branch: int, resumed: bool) -> void:
 	stop(arms)
 	_keep = keep
+	_stowing = false
 	_prop = prop
 	_fruit = fruit
 	_branch = branch
@@ -54,6 +56,20 @@ func begin(arms, prop: MeshInstance3D, keep: bool, fruit: bool, branch: int, res
 	_relative = Transform3D(local,-(local*centre))
 	if resumed:
 		carry(arms,prop)
+
+
+# RMB can arrive during the reach. Complete that reach into the bag or,
+# if the player is already carrying, tuck from the current grip.
+func stow(arms, prop: MeshInstance3D) -> void:
+	if active() and _time < .43:
+		_keep = false
+		return
+	_release(arms)
+	_prop = prop
+	_keep = false
+	_stowing = true
+	_attached = true
+	_time = .43
 
 
 func _release(arms) -> void:
@@ -127,6 +143,9 @@ func advance(arms, delta: float) -> void:
 	grip += (Vector3(.011,-.027,.009)*twist+Vector3(.046,-.012,.039)*sin(PI*draw))*scale
 	var basis := Basis(Vector3.UP,.265*twist)*palm.slerp(_rest_basis(arms),draw)
 	var cup := 1.
+	if _stowing:
+		grip = _rest(arms)
+		basis = _rest_basis(arms)
 	if not _keep:
 		var tuck := smoothstep(.43,.69,t)
 		var return_time := smoothstep(.68,STOW,t)
