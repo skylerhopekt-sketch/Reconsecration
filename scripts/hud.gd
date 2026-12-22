@@ -406,6 +406,9 @@ func _draw() -> void:
 	if page == "coyote":
 		game.coyote.draw_dialogue(self)
 		return
+	if page == "documents" and game.get("discovery_id"):
+		reader.draw(self,entering,true)
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color("05080ac0"))
 	match page:
 		"front": _front()
@@ -1248,7 +1251,7 @@ func _controls(at: Vector2) -> void:
 
 func _help() -> void:
 	var p := _window("How to play",1080,762)
-	_center("M   ·   Map and keyring        P   ·   Prayers        Tab   ·   Pouch        I   ·   Field kit        E   ·   Read, speak, rest or consecrate",p.x+540,p.y+119,974,17,PAPER)
+	_center("M   ·   Map and keyring       J   ·   Documents       P   ·   Prayers       Tab   ·   Pouch       I   ·   Field kit       E   ·   Interact",p.x+540,p.y+119,974,17,PAPER)
 	_help_cycle(p+Vector2(0,168))
 	_controls(p+Vector2(180,290))
 	_button(Rect2(p.x+400,p.y+690,280,45),"Return to the temple","walk",-1,true,true)

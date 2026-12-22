@@ -141,7 +141,63 @@ func _sheet(hud, record: Dictionary) -> void:
 		hud.draw_string(hud.serif,Vector2(pos.x,pos.y+109+hud.serif.get_ascent(FONT_SIZE)+i*_leading),lines[first+i],HORIZONTAL_ALIGNMENT_LEFT,w,FONT_SIZE,TEXT)
 
 
-func draw(hud, entering: bool) -> void:
+# The first reading leaves the room visible. Returning through the journal
+# uses the bound index, with the very same layout and page controls.
+func _discovery(hud, selected: Dictionary) -> void:
+	var size: Vector2 = hud.size
+	paper_rect = Rect2(((size-PAGE_SIZE)*.5).round(),PAGE_SIZE)
+	var left := 51.
+	var width := minf(380.,paper_rect.position.x-left-44.)
+	var right := size.x-left
+	var top := paper_rect.position.y
+	hud.draw_rect(Rect2(Vector2.ZERO,size),Color("09101794"))
+	for depth in [23.,15.,9.,4.]:
+		hud.draw_rect(paper_rect.grow(depth),Color("07070616"))
+	_sheet(hud,selected)
+	var header := Vector2(left,top+37)
+	hud._icon("journal",header+Vector2(12,-6),27,hud.IVORY)
+	hud._label("Journal    /    Documents",left+38,header.y,width-39,18,hud.IVORY)
+	hud._button(Rect2(right-175,top+7,175,47),"Close    Esc","back")
+	var y := top+116
+	hud._label("COLLECTED  PAPERS",left,y-19,width-72,14,hud.BRIGHT)
+	hud._label("%02d" % records.size(),left+width-70,y-19,70,15,hud.IVORY,HORIZONTAL_ALIGNMENT_RIGHT)
+	hud._rule(left,y-6,width,hud.GOLD)
+	for row in ROWS:
+		var i := index_page*ROWS+row
+		if i >= records.size():
+			break
+		var entry: Dictionary = records[i]
+		var rect := Rect2(left,y+row*62,width,60)
+		var hover: bool = hud._hit(rect,"document",i)
+		var current: bool = entry.id == record_id
+		var ink: Color = TEXT if current else hud.BRIGHT if hover else hud.IVORY
+		var tint: Color = SEPIA if current else hud.GOLD
+		hud.draw_rect(rect,hud.IVORY if current else Color("32332cf0") if hover else Color("080d11d9"))
+		if entry.id == hud.game.discovery_id:
+			hud._diamond(rect.position+Vector2(17,30),5,tint)
+		var pos := rect.position+Vector2(34,0)
+		hud._label(entry.title,pos.x,pos.y+26,width-48,20,ink,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+		var caption: String = entry.kind.capitalize()
+		if entry.id == hud.game.discovery_id:
+			caption += "   ·   Just found"
+		hud._label(caption,pos.x,pos.y+47,width-48,14,tint)
+	if index_pages() > 1:
+		var nav := y+ROWS*62+12
+		hud._button(Rect2(left,nav,95,36),"Earlier","index_page",-1,index_page>0)
+		hud._center("%d / %d" % [index_page+1,index_pages()],left+width*.5,nav+24,width-193,15,hud.IVORY)
+		hud._button(Rect2(left+width-95,nav,95,36),"Later","index_page",1,index_page+1<index_pages())
+	if paper_pages() > 1:
+		var x := paper_rect.end.x+42
+		var nav := paper_rect.end.y-51
+		hud._button(Rect2(x,nav,122,42),"Previous","paper_page",-1,paper_page>0)
+		hud._button(Rect2(x+132,nav,122,42),"Next","paper_page",1,paper_page+1<paper_pages())
+	var foot := paper_rect.end.y-46
+	hud._icon("check",Vector2(left+13,foot-6),25,hud.VERDIGRIS)
+	hud._label("Filed in your journal",left+37,foot,width-40,19,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._label("J    ·    Read again",left+37,foot+27,width-40,15,hud.BRIGHT)
+
+
+func draw(hud, entering: bool, discovery := false) -> void:
 	records = hud.book.archive.collected()
 	var active: String = hud.game.document_id
 	var selected: Dictionary = {}
@@ -155,6 +211,9 @@ func draw(hud, entering: bool) -> void:
 			break
 	_layout(selected.get("id",""),selected.get("body",""),hud.serif)
 	turn_index(0)
+	if discovery:
+		_discovery(hud,selected)
+		return
 	var panel := Rect2((hud.size-PANEL_SIZE)*.5,PANEL_SIZE)
 	var p := panel.position
 	paper_rect = Rect2(p+Vector2(549,20),PAGE_SIZE)

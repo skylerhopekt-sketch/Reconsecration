@@ -73,6 +73,8 @@ var broom_equipped: bool:
 		return book != null and book.equipped == Ledger.BROOM
 var papers := preload("res://scripts/papers.gd").new()
 var document_id := ""
+var discovery_id := ""
+var _returned_load := false
 var focus_paper := ""
 var robots := preload("res://scripts/robots.gd").new()
 var next_robot := 0
@@ -784,6 +786,10 @@ func _append_storey(sites: Array, floor_id: int) -> void:
 func _ready() -> void:
 	book = Ledger.new(save_path)
 	book.load_game()
+	# The player starts on the trailer deck, even when a trip was interrupted.
+	# Return the load to the winch so the carrier can operate doors again.
+	if book.nile.hauling:
+		_returned_load = book.drop_bag()
 	layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT))
 	_append_storey(Upper.SITES, 1)
 	_append_storey(Roof.SITES, 2)
@@ -935,12 +941,21 @@ func open(page: String) -> void:
 
 
 func _show(page: String) -> void:
+	if page != "documents":
+		discovery_id = ""
+	if page == "documents" and not book.archive.has(document_id):
+		var filed := book.archive.collected()
+		if not filed.is_empty():
+			read_document(filed.back().id)
 	if mode == "storage" and page != "storage":
 		storage.shut()
 		active_bin = -1
 	if page != "walk":
 		loose.motion.flush()
-	if mode == "front" and page == "walk" and book.hours.time < Ledger.SUNRISE and not book.lantern:
+	if mode == "front" and page == "walk" and _returned_load:
+		notify("The bag is back at the winch in the drained cistern.",6.)
+		_returned_load = false
+	elif mode == "front" and page == "walk" and book.hours.time < Ledger.SUNRISE and not book.lantern:
 		notify("Turn right to the bed   ·   E to sleep until dawn",6.5)
 	mode = page
 	_release_actions()
@@ -1023,6 +1038,7 @@ func restart() -> void:
 	workbench.refresh()
 	suds = 3
 	document_id = ""
+	_returned_load = false
 	focus_paper = ""
 	papers.reset()
 	storage.reset()
@@ -1549,13 +1565,10 @@ func interact() -> void:
 		"document":
 			if book.archive.discover(focus_paper):
 				papers.take(focus_paper)
-				if focus_paper.begins_with("nile_"):
-					read_document(focus_paper)
-					papers.refresh()
-					open("documents")
-				else:
-					book.save_game()
-					notify("Filed in Documents   ·   " + str(book.archive.find(focus_paper).title), 3.2)
+				discovery_id = focus_paper
+				read_document(focus_paper)
+				papers.refresh()
+				open("documents")
 				play("paper1")
 				focus_kind = ""
 				focus_paper = ""
@@ -1713,7 +1726,7 @@ func prompt() -> String:
 		"lift":
 			return "Freight lift   ·   " + Levels.NAMES[level]
 		"document":
-			return ("E   ·   Read   ·   " if focus_paper.begins_with("nile_") else "File   ·   ") + str(book.archive.find(focus_paper).title)
+			return "E   ·   Read   ·   " + str(book.archive.find(focus_paper).title)
 		"robot":
 			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
 			var state := robots.activity(focus_index)
@@ -2196,6 +2209,10 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_I and mode in ["walk","pouch","shrine","field_kit"]:
 			open("field_kit")
 			return
+		if mode == "documents":
+			if event.keycode in [KEY_E,KEY_J]:
+				back()
+			return
 		if mode in ["storage", "bench", "shrine", "field_kit"]:
 			if event.keycode == KEY_E:
 				back()
@@ -2219,6 +2236,7 @@ func _input(event: InputEvent) -> void:
 			KEY_G: toggle_ward()
 			KEY_P: open("prayers")
 			KEY_N: open("notes")
+			KEY_J: open("documents")
 			KEY_M: open("map")
 			KEY_X:
 				if mode in ["walk", "pause", "kit"]:

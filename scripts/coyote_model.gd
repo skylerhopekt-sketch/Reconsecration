@@ -81,7 +81,7 @@ func _loft(rows: Array, horizontal := false, sides := 24, fur := 1., glow := 0.,
 		lengths.append(0. if i == 0 else lengths[i-1]+centers[i-1].distance_to(centers[i])*.001)
 		for j in sides:
 			var angle := TAU*j/sides
-			var position3 := centers[i]+right*row[3]*sin(angle)+outer*row[4]*cos(angle)
+			var position3: Vector3 = centers[i]+right*row[3]*sin(angle)+outer*row[4]*cos(angle)
 			points.append((model_space*position3-_origin)*.001)
 			var tone: Color = row[5]
 			if row.size() > 6:
