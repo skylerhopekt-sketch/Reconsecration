@@ -1,6 +1,8 @@
-# Reconsecration 1.0.1
+# Reconsecration
 
-A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. At the end of the aisle, a machine in a crusader’s helm turns to watch you.
+A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. Outside the office, a machine in a crusader’s helm turns to watch you.
+
+The courtyard update is in the Godot source on this branch. The downloads below are the earlier release.
 
 **[Windows 1.0.1](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Project.zip)**
 
@@ -12,16 +14,30 @@ Extract the Windows ZIP, open **Reconsecration.exe** and press **Enter**. The un
 
 ## Your first delivery
 
-You arrive at **04:30**. A full day and night pass in **16 minutes** of play. Black candles ring the chalk drawing by the altar. One candle pays for your first bag.
+You wake in the trailer office on the west side of the courtyard at **04:30**. Face the bed on your right and press **E** to sleep until **07:00**. The bed is available from 18:00 until morning. A full day and night pass in **16 minutes** of play. Black candles ring the chalk drawing by the altar. One candle pays for your first bag.
 
 1. Equip **Hand** and left-click a loose object. You can carry one piece to start. Click again to throw it where you’re looking. Aim at the Warden to sell it.
-2. Follow the gold arrow to the Warden in the nave. He turns to face you and stays at his post. Aim at his armor and **left-click** to sell as much cargo as his hold can take. This works with any tool equipped.
+2. Follow the gold arrow to the Warden by the trailer stairs. He turns to face you and stays at his post. Aim at his armor and **left-click** to sell as much cargo as his hold can take. This works with any tool equipped.
 3. Aim at him and press **E** to shop with your remaining cargo intact. Buy **Bag I** for 5 gold to carry five pieces. **Bag II** costs 14, doubles capacity to ten and unlocks the first broom for 20.
 4. Press **Tab** to inspect your hand, equipment, cargo, prices and crafting materials. The 39 ordinary item types have distinct base prices. A paper cup brings 1 gold, a candle 5 and reading glasses 27. Hover over an item picture for a closer look.
 
 The shop opens with the bag, lantern, wash kit and Warden hold. New branches appear as you meet their requirements. You can also reach **Esc → Upgrades** while targeting the Warden.
 
-The **lantern** costs **15 gold** and arrives lit with ten minutes of holy oil. Middle-click or select the lantern slot to toggle the flame. Only a lit lantern burns oil. The clock and remaining burn time appear beneath the area name. At ten minutes or less, the Warden can sell you another ten-minute flask for **5 gold**. A full reserve lasts twenty minutes. Time of day and oil consumption pause in menus.
+The **lantern** costs **15 gold** and arrives lit with ten minutes of lamp oil. Middle-click or select the lantern slot to toggle the flame. Only a lit lantern burns oil. The clock and remaining burn time appear beneath the area name. At ten minutes or less, the Warden can sell you another ten-minute flask for **5 gold**. A full reserve lasts twenty minutes. Time of day and oil consumption pause in menus.
+
+## The olive tree and the shrine
+
+Walk east past the workbench to the silver-leaved olive tree. Aim at a low cluster and press **E** or left-click with an empty hand. Each of the six branches bears fruit again one full game day after picking. Sleep advances the trees and the Warden’s journey.
+
+The basket press stands at the north end of the trailer. **E** turns three olives into a flask of olive oil. The Warden’s **Supplies** counter sells olive oil for 8 gold, rock salt for 3 and sidr (lote) leaves for 4. You can also gather salt and leaves in the grounds. Keep track of them under **Tab → Pouch**.
+
+At the shrine to Jesus Christ, press **E**. Select an object, choose one or more prayers, light the four points of the cross in order, then seal the offering. Use the mouse or select an object with ↑ and ↓, choose prayers with ← and → and **Space**, then press **1–4** and **Enter**. Returning to an object lets you change its prayers. A blessing takes effect once while you possess a marked object.
+
+**P** opens the prayers in your journal. You begin with the Lord’s Prayer. Look for small red-bound leaves bearing a cross in the nave, the Choir Gallery and the graveyard. Aim at each and press **E** to learn it.
+
+### After dark
+
+The lamps grow dim. A pale shape may follow you across the stones. Middle-click for ordinary light. To keep spirits out, consecrate a flask of olive oil with any prayer and press **G** with a lantern in your possession. The beam and the glow around your hand burn at half strength. Each flask lasts four minutes. Press **G** again to douse it and keep the rest for later. The two oil reserves are separate.
 
 ## Controls
 

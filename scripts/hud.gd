@@ -444,7 +444,7 @@ func _walk() -> void:
 	var handover: bool = load_count > 0 and _at_warden()
 	var to_warden: bool = game.guide_warden
 	_badge(AREAS[game.area],Vector2(66,59),30,GOLD)
-	_label(game.catacombs.room_name() if _below() else room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label(game.catacombs.room_name() if _below() else "Trailer office" if Levels.Courtyard.deck(game.plan()) == Levels.Courtyard.FLOOR and game.plan().x <= -19 else room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_reconsecration(Vector2(112,82))
 	_label(book.hours.clock(),112,109,92,15,PAPER)
 	if book.lantern:
@@ -632,7 +632,7 @@ func _front() -> void:
 			_icon("arrow",pt-Vector2(51.5,0),21,GOLD)
 		_badge(["hand","warden","gold","broom","pane"][i],pt,25)
 		_center(["Gather","Deliver","Earn","Upgrade","Restore"][i],pt.x,cy+84,101,15,PAPER)
-	_button(Rect2(cx-174,cy+107,348,51), "Continue" if book.progress() > 0 else "Enter the temple", "walk", -1, true, true)
+	_button(Rect2(cx-174,cy+107,348,51), "Continue" if book.progress() > 0 else "Enter the courtyard", "walk", -1, true, true)
 	_button(Rect2(cx-174,cy+170,165,40), "How to play", "help")
 	_button(Rect2(cx+9,cy+170,165,40), "Quit", "quit")
 	_icon("gate",Vector2(cx-88,cy+236),21,PAPER)

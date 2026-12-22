@@ -50,6 +50,11 @@ func setup(game) -> void:
 	plates.entrances(game.get_node("Architecture"), GATES)
 
 
+func set_daylight(amount: float) -> void:
+	_dark.ambient_light_energy = lerpf(.009,.32,amount)
+	_dark.fog_light_energy = lerpf(.009,.25,amount)
+
+
 func inside() -> bool:
 	return _below
 
@@ -175,6 +180,11 @@ func _cross() -> void:
 		add_child(_hall)
 		_hall.position.y = HEIGHT
 		_hall.build(_game.get_node("Architecture"), GATES)
+		# Preserve the hand-operated gas circuit. The ambient pools fade
+		# with the sky just like the ones on the upper floors.
+		for child in _hall.get_children():
+			if child is Light3D:
+				_game.register_day_light(child)
 	_below = not _below
 	_hall.visible = _below
 	_game.moon.visible = not _below

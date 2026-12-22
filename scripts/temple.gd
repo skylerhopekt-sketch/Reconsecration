@@ -557,12 +557,18 @@ var _daylight := 0.0
 var _last_sky := -1
 
 
+func register_day_light(source: Light3D) -> void:
+	_day_lights[source] = source.light_energy
+	source.light_energy *= lerpf(.006,1.0,_daylight)
+
+
 func _sunlight() -> void:
 	var t := book.hours.time
 	# The long axis of the nave catches the last light of the day.
 	var phase := (t - 6.0) * TAU / 24.0
 	var elevation := sin(phase)
 	_daylight = smoothstep(-.24, .42, elevation)
+	catacombs.set_daylight(_daylight)
 	var ember := 1.0 - smoothstep(.0, .32, absf(elevation))
 	moon.rotation_degrees = Vector3(-21.0 - 42.0 * _daylight, 34.0 - 74.0 * cos(phase), 0)
 	moon.light_color = Color("adc8ff").lerp(Color("fff0d3"), _daylight).lerp(Color("ffac78"), ember)
@@ -630,7 +636,7 @@ func _lighting() -> void:
 		if source != moon and not (player.is_ancestor_of(source) or courtyard.is_ancestor_of(source)
 				or warden.is_ancestor_of(source) or robots.is_ancestor_of(source) or lift.is_ancestor_of(source)
 				or loose.is_ancestor_of(source)):
-			_day_lights[source] = source.light_energy
+			register_day_light(source)
 	for light: Array in layout["lights"]:
 		if light[0] == "Candles" or str(light[0]).begins_with("Taper "):
 			continue # Lit candles carry their own light.
@@ -645,7 +651,7 @@ func _lighting() -> void:
 		practical.distance_fade_begin = 26.0
 		practical.distance_fade_length = 14.0
 		add_child(practical)
-		_day_lights[practical] = practical.light_energy
+		register_day_light(practical)
 	for source in [[-3, 6, 6.5], [3, 22, 7.2], [0, 28, 5], [-25, 20, 3], [25, 15, 3]]:
 		var glow := OmniLight3D.new()
 		glow.position = world(source)
@@ -653,7 +659,7 @@ func _lighting() -> void:
 		glow.omni_range = 11.0
 		glow.light_energy = 2.6
 		add_child(glow)
-		_day_lights[glow] = glow.light_energy
+		register_day_light(glow)
 	_sunlight()
 	marker = OmniLight3D.new()
 	marker.light_color = Color("ffcc76")
@@ -898,6 +904,8 @@ func _show(page: String) -> void:
 		active_bin = -1
 	if page != "walk":
 		loose.motion.flush()
+	if mode == "front" and page == "walk" and book.hours.time < Ledger.SUNRISE and not book.lantern:
+		notify("Turn right to the bed   ·   E to sleep until dawn",6.5)
 	mode = page
 	_release_actions()
 	station_order = false

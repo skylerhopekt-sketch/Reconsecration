@@ -10,15 +10,32 @@ Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
 Bag roll     Left click a clump to bag it. Right click a sack to untie it.
 
+You start in the west trailer at 04:30. Turn right to the bed. Press E
+between 18:00 and 07:00 to sleep until morning. The Warden waits outside.
 Aim at the Warden’s armor and left-click to deposit what fits for gold.
 Press E to shop while keeping your cargo. Both work with any tool equipped.
 A candle sells for 5 gold, enough for the first five-slot bag.
 Bag II costs 14 more and unlocks the 20-gold broom. Wear the bag on your
 back, carry the lantern in your left hand and work with your right.
-Middle click toggles the lantern. It comes with ten minutes of holy oil.
+Middle click toggles the lantern. It comes with ten minutes of lamp oil.
 The Warden sells refills for 5 gold. The lamp holds twenty minutes.
 A day lasts 16 minutes. Press X to find the Warden.
 New items appear in his shop as you unlock them.
+
+Press E to pick olives east of the workbench. Each grows back in a day.
+Press E at the trailer press to turn three olives into one flask of oil.
+The Warden's Supplies counter offers olive oil, rock salt and sidr leaves.
+Open Tab > Pouch to check your stock.
+
+Press P for prayers. You begin with the Lord's Prayer. Aim at a page
+bearing a cross and press E to learn another. At the shrine to Jesus Christ
+inside the trailer, press E, select an object and choose its prayers.
+Light the four points of the cross in order, then choose Consecrate.
+
+At night, use a lantern to see. After consecrating a flask of olive oil,
+press G for a flame that spirits cannot enter. Both the beam and the
+glow burn at half strength. Each flask gives four minutes of protection.
+Press G again to save the remaining oil.
 
 Tab > Character opens the exorcist model. Drag to turn, scroll to zoom.
 In Tab, use the arrows beside each main-hand tool to change the scroll

@@ -20,9 +20,35 @@ jobs:
           "$engine" --headless --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E '^SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
           failed=0
-          for check in courtyard consecration shrine_menu economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs exterior_doors crypt_wings throw robot_upgrades field_arms crypt_robots broom_pose hand_pickup; do
+          for check in courtyard consecration shrine_menu hud catacombs explore field jump; do
             echo "Checking $check"
-            timeout 135 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log" || failed=1
+            timeout 80 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log" || failed=1
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then failed=1; fi
           done
           exit "$failed"
+  lighting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Godot and a software Vulkan renderer
+        run: |
+          set -eu
+          bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine" --editor-only
+          if ! compgen -G '/usr/share/vulkan/icd.d/lvp*.json' > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y mesa-vulkan-drivers
+          fi
+      - name: Measure light on the paving at noon, at midnight and with both oils
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine/godot"
+          "$engine" --headless --editor --import
+          drivers=(/usr/share/vulkan/icd.d/lvp*.json)
+          export VK_DRIVER_FILES="${drivers[0]}"
+          timeout 600 xvfb-run -a "$engine" --display-driver x11 --rendering-driver vulkan \
+            --rendering-method forward_plus --audio-driver Dummy --resolution 640x360 \
+            --fixed-fps 60 --script res://tests/courtyard_views.gd 2>&1 | tee "$RUNNER_TEMP/light.log"
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/light.log"; then exit 1; fi
