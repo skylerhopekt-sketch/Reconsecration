@@ -50,11 +50,23 @@ func stand(at: Vector2) -> void:
 func route_start(destination: Vector2) -> Vector2i:
 	var start := game._nearest_cell(game.plan())
 	var floor_id := Levels.layer(destination)
-	if game.level == floor_id:
-		return start
-	var stop := game._nearest_cell(Levels.STOPS[game.level])
-	check(not game.grid.get_point_path(start, stop).is_empty(), "Cannot reach lift from %s" % game.plan())
-	return game._nearest_cell(Levels.STOPS[floor_id])
+	var below := Levels.below(destination)
+	if game.level != floor_id:
+		var stop := game._nearest_cell(Levels.STOPS[game.level])
+		check(not game.grid.get_point_path(start, stop).is_empty(), "Cannot reach lift from %s" % game.plan())
+		stand(Levels.STOPS[floor_id])
+		start = game._nearest_cell(game.plan())
+	if below != game.catacombs.inside():
+		var gate := 0 if (destination.x if below else game.plan().x) <= 0 else 1
+		var north := -35.45 if below else -37.42 - Levels.VAULT_OFFSET
+		var stop := game._nearest_cell(Vector2(game.catacombs.GATES[gate], north))
+		check(game.catacombs.unlocked(), "Recover the Grave Robber’s Key before descending")
+		check(not game.grid.get_point_path(start, stop).is_empty(), "Cannot reach burial gate from %s" % game.plan())
+		game.catacombs._gate = gate
+		game.catacombs._cross()
+		game.catacombs._gate = -1
+		start = game._nearest_cell(game.plan())
+	return start
 
 
 func target_stack() -> bool:
@@ -343,6 +355,7 @@ func open_doors() -> void:
 	for bin: int in Temple.Plan.KEYS:
 		check(game.book.claim_key(bin), "Claim key from %s" % bin)
 		check(game.book.set_door(Temple.Plan.key_in(bin), true), "Open matching door")
+	game.book.entrances.fill(true)
 	game.doors.reset()
 	await physics_frame
 
@@ -419,7 +432,7 @@ func run() -> void:
 	check(total > original and total == book.total_pieces() and book.total_left() == total
 			and book.capacity() == 1, "Starting inventory includes the added clutter")
 	check(book.locked(0) and not book.locked(1) and book.locked(2) and book.locked(3), "Shop prerequisites")
-	check(game.points.size() == 114 and game.find_models.size() == 25, "Missing placements")
+	check(game.points.size() == 132 and game.find_models.size() == 25, "Missing placements")
 	check(game.eyes.far > 160 and game.eyes.environment != null, "Missing sky or distant hills")
 	check(game.player.is_on_floor(), "No floor at the entrance")
 	aim(game.loose.spot(0, 0))
@@ -429,7 +442,7 @@ func run() -> void:
 	target_stack()
 	# Clear one cluster in every room before finishing any area. Start in
 	# the Sanctuary and end in the eastern cemetery with the nave in between.
-	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 16, 17, 18, 14]
+	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 16, 17, 18, 19, 20, 21, 14]
 	for cluster: int in [0, 5, 2, 1, 3, 4]:
 		for room: int in route:
 			var pile := room * book.PILES + cluster
@@ -447,7 +460,7 @@ func run() -> void:
 		if cluster == 0:
 			var midway := Temple.Ledger.new(slot)
 			check(midway.load_game() and midway.masks == book.masks and midway.left == book.left,
-					"Mixed partial progress in all 19 areas failed to reload")
+					"Mixed partial progress in all 22 areas failed to reload")
 	check(count == total and positions.size() == count and book.total_left() == 0, "Incomplete walkthrough")
 	check(extra == total - original and elevated > 0, "All added items and elevated clutter were targeted in place")
 	check(prices.size() == Temple.Ledger.Catalog.PRICES.size(), "Every catalogued item type was priced")
@@ -480,6 +493,6 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if errors == 0:
-		print("PASS | 19 areas, 114 piles | %d pieces, %d new, %d elevated | %d kinds | %d Warden sales for %d gold | %d partial, %d trips | 25 finds | upgrades, restoration, save and restart" %
+		print("PASS | 22 areas, 132 piles | %d pieces, %d new, %d elevated | %d kinds | %d Warden sales for %d gold | %d partial, %d trips | 25 finds | upgrades, restoration, save and restart" %
 				[total, extra, elevated, prices.size(), handovers, receipts, partial_sales, voyages])
 	quit(0 if errors == 0 else 1)

@@ -70,7 +70,7 @@ func place(p: Vector2) -> void:
 func ride(destination: int) -> bool:
 	var departure: int = game.level
 	await place(Levels.STOPS[departure])
-	game.player.rotation.y = PI * .5 if departure == 0 else PI
+	game.player.rotation.y = PI * .5
 	game.eyes.rotation.x = 0
 	await ticks(3)
 	if not check(game.focus_kind == "lift", "Aim at lift on floor %d" % departure):
@@ -188,9 +188,9 @@ func check_robot() -> void:
 	game.call_robot()
 	await aim(game.robots.point(0))
 	check(game.focus_kind == "robot", "Robot in reach for unloading")
-	await interact()
+	await click(MOUSE_BUTTON_RIGHT)
 	pickups.append(id)
-	check(bin.is_empty() and game.book.cargo == pickups, "E unloads the exact piece")
+	check(bin.is_empty() and game.book.cargo == pickups, "RMB unloads the exact piece")
 
 
 func check_nudge(id: Vector2i) -> void:
@@ -217,10 +217,10 @@ func check_tools() -> void:
 	var head := Vector2i(pile, 0)
 	var other := Vector2i(pile + 1, 0)
 	var x: float = Levels.STOPS[game.level].x
-	game.book.poses[head] = Vector3(x, -2.5, 0)
-	game.book.poses[other] = Vector3(x+.65, -2.5, 0)
+	game.book.poses[head] = Vector3(x+1.25, 2.0, 0)
+	game.book.poses[other] = Vector3(x+1.25, 1.34, 0)
 	game.loose.reset()
-	await place(Vector2(x, -4))
+	await place(Vector2(x-.32, 1.8))
 	var stock: int = game.book.total_left()
 	var bags: int = game.book.bags_left
 	game.equip(Ledger.ROLL)
@@ -248,7 +248,7 @@ func check_tools() -> void:
 	check(start.distance_to(finish) > .2 and Levels.layer(Levels.plan(finish)) == game.level
 			and game.book.total_left() == stock-1, "Broom pushes remaining piece along the deck")
 	if game.level == 2:
-		await place(Levels.plan(finish) - Vector2(0, 1.25))
+		await place(Levels.plan(finish) - Vector2(1.25, 0))
 		await check_nudge(head)
 	game.equip(Ledger.HAND)
 
@@ -266,7 +266,7 @@ func run() -> void:
 	# Fund the first bag with one piece of scrap from the initial nave.
 	check(game.book.clean(1, 0) == 1 and game.book.sell() > 0 and game.book.upgrade(1), "Bag fixture")
 	prepare_tools()
-	game.book.poses[BELOW] = Vector3(-8, -7.5, 0)
+	game.book.poses[BELOW] = Vector3(-11.4, 1.8, 0)
 	game.loose.reset()
 	game._sync_gear()
 	var before: int = game.book.total_left()
@@ -280,7 +280,7 @@ func run() -> void:
 			await check_tools()
 	check(sites == 18, "All 18 new sites reachable")
 	check(game.level == 0 and pickups.size() == 6 and game.book.cargo == pickups and game.book.total_left() == before - 6,
-			"Six hand, broom and robot pickups returned to the courtyard")
+			"Six hand, broom and robot pickups returned to the nave")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))

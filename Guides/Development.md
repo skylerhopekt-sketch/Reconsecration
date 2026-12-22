@@ -1,6 +1,6 @@
 # Editing Reconsecration
 
-**v0.10.0-playtest.1** opens at the repository root. The complete project ZIP includes a Windows build and the earlier room-view game in Browser. Each edition stores its own progress. The Godot build starts a fresh version 7 save at `user://reconsecration-v7.json` and leaves previous versions untouched.
+**v0.10.0-playtest.2** opens at the repository root. The complete project ZIP includes a Windows build and the earlier room-view game in Browser. Each edition stores its own progress. The Godot build starts a fresh version 8 save at `user://reconsecration-v8.json` and leaves previous versions untouched.
 
 ## Godot 4.8
 
@@ -11,8 +11,11 @@ The following commands use a Godot 4.8 executable named godot. Run them in the d
 ```sh
 godot --headless --editor --import
 godot --headless --script res://tests/controls.gd
+godot --headless --script res://tests/field_arms.gd
 godot --headless --script res://tests/playtest.gd
 godot --headless --script res://tests/catacombs.gd
+godot --headless --script res://tests/crypt_wings.gd
+godot --headless --script res://tests/crypt_robots.gd
 godot --headless --script res://tests/nests.gd
 godot --headless --script res://tests/wall_faces.gd
 godot --headless --script res://tests/extra_wash.gd
@@ -24,12 +27,15 @@ godot --headless --script res://tests/upper.gd
 godot --headless --script res://tests/orchard.gd
 godot --headless --script res://tests/restoration.gd
 godot --headless --script res://tests/doors.gd
+godot --headless --script res://tests/exterior_doors.gd
 godot --headless --script res://tests/storage.gd
 godot --headless --script res://tests/hauling.gd
 godot --headless --script res://tests/robots.gd
+godot --headless --script res://tests/robot_upgrades.gd
 godot --headless --script res://tests/documents.gd
 godot --headless --script res://tests/field.gd
 godot --headless --script res://tests/motion.gd
+godot --headless --script res://tests/throw.gd
 godot --headless --script res://tests/survey.gd
 godot --headless --script res://tests/smoke.gd
 godot --headless --script res://tests/explore.gd
@@ -42,15 +48,15 @@ godot --headless --export-release "Windows Desktop" ../build/Reconsecration.exe
 
 The wall stability test checks 120 Hz movement against 60 Hz physics and samples all 50 wall faces before and after washing. For the rendered comparison, run `godot --resolution 640x360 --fixed-fps 60 --script res://tests/wall_stability.gd -- --pixels` with a Forward+ display. The test compares consecutive frames on two walls with temporal sampling enabled and disabled. The game uses FXAA and keeps its projection stationary.
 
-The playtest check covers the day cycle, oil purchases and consumption, sack sorting and receipts, black wax and the bag highlight. The wall face check aims at all 50 survey points, checks that washing one face leaves the opposite side dirty and walks through the western choir arch. It checks the generated shelf boards before MultiMesh batching. For a visual check, stand at the end of a case in the upper archive and inspect the uprights while moving sideways.
+The playtest check covers the day cycle, oil purchases and consumption, sack sorting and receipts, black wax and the bag highlight. The wall face check aims at all 50 survey points, checks that washing one face leaves the opposite side dirty and walks through the western choir arch. It checks the generated shelf boards before MultiMesh batching. For a visual check, stand at the end of a case in the Scriptorium and inspect the uprights while moving sideways.
 
-Storage and doors exercise all eight side-room locks. Catacombs checks the separate Grave Robber’s Key route. The exploration test uses movement keys and the real collision capsule to visit all 114 clusters. The Windows executable embeds its game data. Include Licenses with redistributions.
+The storage and door tests exercise all eight side-room locks. The exterior door test approaches each entrance from both sides and checks clearance for people, machines and debris. The exploration test uses movement keys and the real collision capsule to visit 114 clusters above ground. The catacomb tests cover the Grave Robber’s Key, two stairways and the three wings containing the remaining 18 clusters. The Windows executable embeds its game data. Include Licenses with redistributions.
 
 ## Debris and reconsecration
 
-The floor simulation in scripts/motion.gd indexes pieces by their current positions in one-metre buckets. It advances awake objects at 120 Hz during normal play. The navigation grid reserves clearance along walls and furnishings. Contacts exchange momentum, then friction settles each prop. The save records the plan position and yaw of displaced pieces. Their original IDs link them to the same collection masks and rare finds.
+The floor simulation in scripts/motion.gd indexes pieces by their current positions in one-metre buckets. It advances awake objects at 120 Hz during normal play. The navigation grid reserves clearance along walls and furnishings. Contacts exchange momentum, then friction settles each prop. The save records the plan position and yaw of displaced pieces. Their original IDs link them to the same collection masks and rare finds. `throw_arc.gd` traces the airborne path of the piece in hand and returns it to the floor simulation on landing.
 
-The single reconsecration meter counts 2,288 salvage IDs, 157 washes worth four points each and 36 repairs worth sixteen each. Completion is **3,492 points**. The Survey Bell checks accessible salvage, then grime and broken fixtures.
+The single reconsecration meter counts 2,684 salvage IDs, 157 washes worth four points each and 36 repairs worth sixteen each. Completion is **3,888 points**. The Survey Bell checks accessible salvage, then grime and broken fixtures.
 
 | Wash targets | IDs | Implementation |
 | --- | --- | --- |
@@ -66,11 +72,11 @@ The restoration ledger records paid unlocks, reclaimed types, stock, pending shi
 
 ## Movable scenery and transport
 
-The room and camp extraction passes split existing Blender mesh triangles into 116 separate pickups. Their ordering matches scripts/salvage.gd. There are 2,288 pickup IDs in all. New meshes use the original materials and UVs. The same ledger drives the inventory, storage and Warden quote.
+The room and camp extraction passes split existing Blender mesh triangles into 116 separate pickups. Their ordering matches scripts/salvage.gd. There are 2,684 pickup IDs in all. New meshes use the original materials and UVs. The same ledger drives the inventory, storage and Warden quote.
 
 A tied sack has one lead ID and up to five other IDs. The reticle and inventory use the same material counts. `salvage.gd` maps eligible types to lumber, stone, glass and metal. A bench reclaim removes matching pieces from every carried slot, promotes a surviving ID when needed and converts a lone survivor to loose cargo. The ledger validates reclaimed types against the original prices.
 
-Robots collect into six-piece bins at eight-second intervals. Each plans around closed doors and the other unit. Full bins and partial loads with no reachable work trigger a delivery, using the shared lift when needed. The Warden accepts only what fits. A partial delivery leaves the remainder aboard the robot. An emptied unit returns to the work site. Cleanup credit applies when the player unloads a bin or the Warden buys its contents. `voyage.gd` stores remaining trip time and cargo space.
+The three robot upgrade tracks live in `ledger.gd`. Each of the two paid ranks affects all owned units. A stock robot carries six pieces, collects at eight-second intervals and moves at 0.75 m/s. At full rank those values are ten, 4.5 seconds and 1.25 m/s. Each plans around locked rooms and the other unit. A robot starts working underground only after manual placement. Its work post persists across saves. A second navigation grid follows `crypt_plan.gd` through the three wings and both stairs. The robot crosses the sealed gate at the top, visits the Warden and returns by the same stair. Picking up a robot suspends its job and preserves its bin. Placement checks the first surface under the reticle against the current deck, distance, barriers and the other machine. Full bins and partial loads with no reachable work trigger a delivery, using the shared lift when needed. The Warden accepts only what fits. A partial delivery leaves the remainder aboard the robot. An emptied unit returns to the work site. Cleanup credit applies when the player unloads a bin or the Warden buys its contents. `voyage.gd` stores remaining trip time and cargo space.
 
 The pew nest uses a seat-height hull with separate arms and back, so the reticle can reach it. The camp extraction keeps the supported twig and shell groups. Candles and spent tapers use black wax. `loose.gd` applies the softer amber edge shader to tied sacks and rubbish sacks.
 
@@ -78,13 +84,15 @@ The pew nest uses a seat-height hull with separate arms and back, so the reticle
 
 ## Equipment and interactions
 
-A fresh left click on the Warden queues a cargo sale. The next physics tick checks aim and range again. Held broom strokes stay separate from deposits. E opens his shop with the cargo intact. The controller routes other mouse actions through the selected item. The wheel and inventory cards use the same saved list of five tool IDs. The saved wheel filter uses one bit per tool ID. Scrolling skips unavailable and excluded entries, while direct selection still checks ownership. Menu entry and tool changes release pending clicks. The bag and belt lantern are independent of that selection. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
+A fresh left click on the Warden queues a cargo sale. The next physics tick checks aim and range again. Held broom strokes stay separate from deposits. E opens his shop with the cargo intact. The controller routes other mouse actions through the selected item. The wheel and inventory cards use the same saved list of five tool IDs. The saved wheel filter uses one bit per tool ID. Scrolling skips unavailable and excluded entries, while direct selection still checks ownership. Menu entry and tool changes release pending clicks. The backpack and left-hand lantern are independent of that selection. `field_arms.gd` poses the gloves and sleeves relative to the equipped models. World actions use the E interaction path. A directly targeted drawer, chest, find or door has priority over the Warden’s trading range.
 
-Doors occupy eight original gallery thresholds. They start closed and locked. The order and the hiding places are in scripts/storage_plan.gd. The navigation graph keeps routes through closed doors so the compass can lead the player up to the threshold. The leaves stop the player, sight lines and moving debris. An assigned Warden can pass a door on his route once the player has the key.
+Eight interior pairs start closed and locked. The order and the hiding places are in scripts/storage_plan.gd. The navigation graph keeps routes through closed doors so the compass can lead the player up to the threshold. The leaves stop the player, sight lines and moving debris. An assigned Warden can pass a door on his route once the player has the key.
+
+The two exterior pairs have separate flags in `ledger.entrances`. Their oak panels, ironwork and brass pulls come from `portal_wood.gd`. The Warden and sweepers can request passage. When the threshold clears, the doors return to the player’s saved setting. The west service tower encloses the lift and its connection to the nave. `levels.gd` defines the common shaft and east-facing landings. Check `service_tower.gd`, `upper.gd` and `roof.gd` together when changing the deck heights.
 
 Each compartment holds up to eight pieces. scripts/storage.gd places the cabinets and chests before floor scattering. The ledger assigns 179 of the original 1,632 IDs to 32 compartments. A stored piece is excluded from the floor simulation. Tipping a compartment gives each piece a safe floor position and keeps its ID. The Survey Bell checks the current room and follows a stored piece to its handle.
 
-A special find can be claimed on sight within reach. Its journal claim and subsequent sale use separate persistent IDs. Clearing the associated pile gives a journal hint if the player missed it. Moving items in and out of storage leaves those receipts intact. The Grave Robber’s Key uses the journal discovery flag for both mausoleums. Its sale leaves the flag set. `catacombs.gd` controls the thresholds and local map. `catacomb_hall.gd` builds the underground stairs, vaults and chapel on first entry.
+A special find can be claimed on sight within reach. Its journal claim and subsequent sale use separate persistent IDs. Clearing the associated pile gives a journal hint if the player missed it. Moving items in and out of storage leaves those receipts intact. The Grave Robber’s Key uses the journal discovery flag for both mausoleums. Its sale leaves the flag set. `catacombs.gd` controls the thresholds and local map. `catacomb_hall.gd` builds the underground stairs, chapel, ossuary and cistern on first entry. `crypt_plan.gd` defines the walls, obstacles and six debris sites in each wing. `levels.gd` separates the underground plan from the surface grid.
 
 The Warden turns his armor and targeting meshes together while remaining at his assigned post. `bells.gd` animates the original iron clappers and synthesizes two separate tolls. `hours.gd` starts at 04:30 and advances a full day in 960 seconds of walking or lift travel. The lit lantern uses one second of oil per active second. The initial 600 seconds come with the lantern. A 5-gold flask adds 600 seconds up to a reserve of 1,200. Menu time advances the Warden’s return clock while the day and oil pause.
 
@@ -115,7 +123,7 @@ Pushing a new Distribution/version.txt on main runs the Windows export and both 
 
 Open `Blender/Temple.blend`, `Blender/Warden/Warden.blend` or `Blender/Items/Items.blend` to edit the three packed Blender projects. Open `Blender/Priest/priest.blend` to pose the 16-bone exorcist rig or `Blender/Priest/gargoyle.blend` to edit the stone guardian. The in-game viewer uses the static model in its rest pose. Both models have a separate source generator, `Blender/Priest/sculpt.py`. It writes `assets/priest.glb` and `assets/gargoyle.glb` directly. `scripts/effigies.gd` places six stone figures and renders the exorcist in the **Tab → Character** viewer.
 
-The temple includes original still-life piles for renders. At runtime the controller hides them and places the individual objects from items.glb at 96 ground-level locations. Godot builds the lift, gallery, archive and roof, including 18 additional locations. The layout uses metres, with north at positive Y in Blender and negative Z in Godot. A logical pickup ID consists of a cluster index and a slot within that cluster. Reordering either changes save semantics.
+The temple includes original still-life piles for renders. At runtime the controller hides them and places the individual objects from items.glb at 96 ground-level locations. Godot builds the west service tower, Choir Gallery, Scriptorium and roof with 18 additional locations. Another 18 lie beneath the graveyard. The layout uses metres, with north at positive Y in Blender and negative Z in Godot. A logical pickup ID consists of a cluster index and a slot within that cluster. Reordering either changes save semantics.
 
 To regenerate the architecture from the recovered and reconstructed generators, use a separate working copy. The commands overwrite Blender/Temple.blend. Run them in a POSIX shell with Python 3, NumPy, SciPy, Pillow and Blender on PATH.
 

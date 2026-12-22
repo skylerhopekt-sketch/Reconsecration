@@ -129,6 +129,26 @@ func compare_pixels() -> void:
 			check(fixed < .5, "Stationary wall should be stable across rendered frames")
 
 
+	# Watch the contact lines on both sides of the entrance, a shelf end
+	# and the new lift sill. Let the camera settle after each move.
+	for sample in [
+		["Porch",0,Vector3(1.1,.03,5.4),Vector3(2.42,2.21,.68)],
+		["Inner jamb",0,Vector3(-.35,.03,-3.45),Vector3(-2.1,1.47,0)],
+		["West portal",0,Vector3(-5.1,.03,-1.56),Vector3(-7.8,2.03,-2.98)],
+		["Shelf end",1,Vector3(-18.5,5.63,-16.4),Vector3(-21.5,7.16,-17.2)],
+		["Lift sill",1,Vector3(-10.03,5.63,-1.8),Vector3(-12.77,5.61,-1.94)]
+	]:
+		game.level = sample[1]
+		game.player.position = sample[2]
+		game.player.velocity = Vector3.ZERO
+		var offset: Vector3 = sample[3] - game.player.position - game._eye_mount
+		game.player.rotation.y = atan2(-offset.x,-offset.z)
+		game.eyes.rotation.x = atan2(offset.y, Vector2(offset.x,offset.z).length())
+		var delta := await pixel_sample()
+		print("Architecture pixels | ",sample[0]," | mean channel change=",delta)
+		check(delta < .5, "%s should stay stable" % sample[0])
+
+
 func run() -> void:
 	check(not root.use_taa and root.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA, "Fixed sampling with FXAA")
 	game = Scene.instantiate()

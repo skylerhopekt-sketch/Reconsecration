@@ -20,9 +20,12 @@ func setup(game) -> void:
 	_grid = game.grid
 	_rng.seed = 1689
 	_deck(-11.5, 8, 1.5, 30.5, 24, 46)
-	_deck(-11.5, -8.5, -.5, 1.5, 4, 3)
-	_rail(Vector3(-11.3, 0, .5), Vector3(-11.3, 0, -30.3))
-	_rail(Vector3(-8.7, 0, .5), Vector3(-8.7, 0, -1.7))
+	_deck(-11.5, -8.5, 0, 1.5, 4, 2)
+	_deck(-13, -11.5, 0, 3.55, 2, 5)
+	_rail(Vector3(-12.78, 0, -.14), Vector3(-8.68, 0, -.14))
+	_rail(Vector3(-12.78, 0, -3.36), Vector3(-11.30, 0, -3.36))
+	_rail(Vector3(-11.3, 0, -3.36), Vector3(-11.3, 0, -30.3))
+	_rail(Vector3(-8.7, 0, -.32), Vector3(-8.7, 0, -1.7))
 	_rail(Vector3(-8.7, 0, -1.7), Vector3(7.8, 0, -1.7))
 	_rail(Vector3(7.8, 0, -1.7), Vector3(7.8, 0, -30.3))
 	_rail(Vector3(-11.3, 0, -30.3), Vector3(7.8, 0, -30.3))
@@ -32,7 +35,8 @@ func setup(game) -> void:
 		_beam("stone2", Vector3(-8.12, -3.4, -n), Vector3(-11.31, -.17, -n), .51)
 		_box("stone3", Vector3(-9.78, -.38, -n), Vector3(3.28, .33, .8))
 		for x: float in [-11.3, 7.8]:
-			_pier(Vector3(x, 0, -n), i % 3 == 0)
+			if x > 0 or i != 0:
+				_pier(Vector3(x, 0, -n), i % 3 == 0)
 	for n: float in LANTERNS:
 		_skylight(n)
 	_belfry()
@@ -88,10 +92,12 @@ func _rail(a: Vector3, b: Vector3) -> void:
 	var span := (b - a).abs()
 	var center := (a + b) / 2
 	_solid(center + Vector3.UP * .59, span + Vector3(.34, 1.18, .34))
-	_box("stone2", center + Vector3.UP * .21, span + Vector3(.34, .42, .34))
-	_box("stone3", center + COPING, span + Vector3(.4, .14, .4))
-	_box("iron", center + Vector3.UP * 1.09, span + Vector3(.09, .1, .09))
-	_box("bronze", center + Vector3.UP * 1.154, span + Vector3(.12, .03, .12))
+	# Return the short runs into the longer rail at each corner.
+	var inset := Vector3(.012,.008,.012) if span.x > 0. else Vector3.ZERO
+	_box("stone2", center + Vector3.UP * .21, span + Vector3(.34, .42, .34) - inset)
+	_box("stone3", center + COPING, span + Vector3(.4, .14, .4) - inset)
+	_box("iron", center + Vector3.UP * 1.09, span + Vector3(.09, .1, .09) - inset)
+	_box("bronze", center + Vector3.UP * 1.154, span + Vector3(.12, .03, .12) - inset)
 	var sections := ceili(span.length() / .46)
 	var step := (b - a) / sections
 	for i in sections:

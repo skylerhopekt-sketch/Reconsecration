@@ -5,6 +5,7 @@ const Levels := preload("res://scripts/levels.gd")
 const Restoration := preload("res://tests/finish_restoration.gd")
 const NEAR := Vector2i(90, 7)
 const OTHER := Vector2i(90, 8)
+const CISTERN := Vector2i(Levels.CRYPT_PILE + 12, 0)
 const WARDEN := Vector3(.25, .02, -3.75)
 const GALLERY := Vector3(-11.4, .03, -17.5)
 var game
@@ -99,6 +100,7 @@ func buy_at_halfway() -> void:
 	# This test starts its cleanup route with access to every room.
 	book.keys_held.fill(true)
 	book.opened.fill(true)
+	book.entrances.fill(true)
 	game.doors.reset()
 	await approach_warden()
 	# Stop one pickup short of halfway, with enough receipts to pay for the bell.
@@ -232,18 +234,18 @@ func final_drawer() -> void:
 	settle()
 	for pile in range(book.left.size()):
 		for piece in range(book.units(pile)):
-			if Vector2i(pile, piece) == NEAR or book.masks[pile] & (1 << piece):
+			if Vector2i(pile, piece) in [NEAR, CISTERN] or book.masks[pile] & (1 << piece):
 				continue
 			book.clean(pile, piece)
 			if book.cargo.size() == book.capacity():
 				settle()
 	settle()
 	await load_scene()
-	check(game.book.total_left() == 1 and game.book.stored(NEAR) == drawer and not game.book.completed,
+	check(game.book.total_left() == 2 and game.book.stored(NEAR) == drawer and not game.book.completed,
 			"Stored litter survives reload and takes priority over surface work")
 	await click(MOUSE_BUTTON_LEFT)
 	check(game.ping_id == NEAR and game.ping_point().is_equal_approx(game.storage.point(drawer))
-			and game.ping_time > 0 and game.guide_distance > 0, "Bell locates the last piece in its drawer")
+			and game.ping_time > 0 and game.guide_distance > 0, "Bell picks the last surface piece in its drawer")
 	# Keep that same marker active while checking the route from the roof.
 	game.level = 2
 	game.player.position = Levels.point(game.points[18 * book.PILES], .03)
@@ -258,7 +260,41 @@ func final_drawer() -> void:
 	await press(KEY_E)
 	game.take_stored(NEAR)
 	game.back()
-	check(game.book.total_left() == 0 and game.ping_time == 0, "Taking the drawer item clears the last pickup marker")
+	check(game.book.total_left() == 1 and game.ping_time == 0, "Taking the drawer item clears its marker")
+	check(game.loose.nearest(game.plan()) == game.NO_PING, "Sealed burial galleries need a key")
+	await approach_warden()
+	settle()
+
+
+func final_vault() -> void:
+	var book = game.book
+	check(book.claim_find(game.catacombs._key), "Find the Grave Robber’s Key")
+	game.equip(book.SURVEY_BELL)
+	game.player.position = Vector3(8.5,.03,35.45)
+	aim_at(Vector3(8.5,1.6,36.))
+	await ticks(365)
+	await click(MOUSE_BUTTON_LEFT)
+	check(game.ping_id == CISTERN and not game.path.is_empty()
+			and game.path[-1].distance_to(Vector2(8.5,-35.45)) < .45, "Bell routes to the east mausoleum")
+	await press(KEY_E)
+	await ticks(55)
+	var at := Levels.plan(spot(CISTERN))
+	check(game.catacombs.inside() and game.ping_id == CISTERN and game.ping_point().is_equal_approx(spot(CISTERN))
+			and not game.path.is_empty() and game.path[-1].distance_to(at) < .45,
+			"Follow the marker into the Cistern %s, ping %s, endpoint %s" % [
+				at, game.ping_point(), game.path[-1] if not game.path.is_empty() else null])
+	game.player.position = Levels.point(at + Vector2.DOWN * 1.2, .03)
+	aim_at(spot(CISTERN))
+	game.equip(book.HAND)
+	await ticks(6)
+	await click(MOUSE_BUTTON_LEFT)
+	check(book.total_left() == 0 and game.ping_time == 0, "Collect the last piece underground")
+	game.catacombs._place(1)
+	aim_at(game.eyes.global_position + Vector3.FORWARD)
+	await ticks(3)
+	await press(KEY_E)
+	await ticks(55)
+	check(not game.catacombs.inside(), "Return to the cemetery with the last piece")
 	await approach_warden()
 	settle()
 	check(game.book.take_kit(), "Buy the wash kit at the Warden")
@@ -297,6 +333,7 @@ func run() -> void:
 	await follow_piece()
 	await full_bag()
 	await final_drawer()
+	await final_vault()
 	await remaining_work()
 	game.restart()
 	check(game.level == 0 and not game.book.bell and game.book.progress_text() == "0.00%" and game.ping_wait == 0
@@ -305,5 +342,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if not failures:
-		print("PASS | halfway, Warden purchase, bell reload, wheel, moving target, pickup, cooldown, silence, last drawer, grime and repairs")
+		print("PASS | halfway, Warden purchase, bell reload, wheel, moving target, pickup, cooldown, silence, last drawer, burial gate, cistern, grime and repairs")
 	quit(1 if failures else 0)

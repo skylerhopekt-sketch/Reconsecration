@@ -1,11 +1,13 @@
 extends Node3D
 ## Stonework is instanced by finish. Coordinates are metres from the crypt
 ## floor with south along +Z, directly beneath the pair of family vaults.
+const Plan := preload("res://scripts/crypt_plan.gd")
 const WHEEL := Vector3(0, .91, 52.22)
 const TILE := {"stone2": 2.3, "stone3": 2.8, "marble": 2.7, "slate": 1.9,
 	"iron": .77, "brass": .78, "black": 1., "ivory": 2.6}
 var lit := false
 var _parts := {}
+var _gas_points: Array[Vector3] = []
 var _gas: Node3D
 var _wheel: Node3D
 
@@ -60,6 +62,12 @@ func _batch(architecture: Node3D, parent: Node3D) -> void:
 				finishes[key] = mat
 		if finishes.size() == TILE.size() + 1:
 			break
+	if _parts.has("water"):
+		var water := StandardMaterial3D.new()
+		water.albedo_color = Color("14403e")
+		water.roughness = .12
+		water.metallic = .32
+		finishes["water"] = water
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1818
 	for key: String in _parts:
@@ -124,19 +132,21 @@ func build(architecture: Node3D, gates: Array) -> void:
 	_wheel.position = WHEEL
 	# The lowest course forms one continuous floor for physics. Stone joints
 	# are only visual, so players never catch a toe between paving slabs.
-	_solid(Vector3(0,-.22,53.75),Vector3(20.2,.44,17.5))
+	_solid(Vector3(0,-.22,53.75),Vector3(Plan.LONG_WALL*2,.44,17.5))
 	_block("black",Vector3(0,-.18,53.75),Vector3(20.2,.29,17.5))
 	for i in 20:
 		for j in 20:
 			_block("slate" if i in [6,13] or j in [4,15] else "stone3",
 				Vector3((i-9.5)*1.01,-.06,45+(j+.5)*.875), Vector3(1.002,.12,.867))
 	_wall(Vector3(0,2.4,44.8),Vector3(13.,4.8,.4))
-	_wall(Vector3(0,2.4,62.7),Vector3(20.8,4.8,.4))
-	_block("stone3", Vector3(0,5,53.75), Vector3(20.6,.46,17.5))
+	_wall(Vector3(0,2.4,62.7),Vector3(61.4,4.8,.4))
+	_block("stone3", Vector3(0,5,53.75), Vector3(61.4,.46,17.5))
 	for x: float in gates:
 		_stair(x)
 		var side := signf(x)
-		_wall(Vector3(side*10.3,2.4,53.75),Vector3(.4,4.8,17.5))
+		_wing(int(side))
+		var divider: Rect2 = Plan.DIVIDERS[0 if side < 0 else 1]
+		_wall(Vector3(divider.get_center().x,2.4,divider.get_center().y),Vector3(.4,4.8,divider.size.y))
 		_wall(Vector3(side*5.075,2.4,54),Vector3(3.65,4.8,9))
 		for i in 6:
 			var z := 45.15+i*3.4
@@ -145,8 +155,9 @@ func build(architecture: Node3D, gates: Array) -> void:
 				_arch(x,0,z+1.7,1.61,3.41,false)
 			if i % 2 == 1:
 				_lamp(Vector3(x,2.77,z),true)
-		for i in 7:
-			_tomb_face(Vector3(side*10.08,0,46.25+i*2.33),-side)
+		for i in 4:
+			_tomb_face(Vector3(side*10.08,0,50.69+i*2.37),-side)
+			_tomb_face(Vector3(side*10.52,0,50.69+i*2.37),side)
 		for i in 4:
 			_tomb_face(Vector3(side*3.23,0,50.63+i*2.25),-side)
 			_tomb_face(Vector3(side*6.92,0,50.63+i*2.25),side)
@@ -179,6 +190,8 @@ func build(architecture: Node3D, gates: Array) -> void:
 	for x in [-4.85,4.85]:
 		for z in [47.25,60.75]:
 			_flame(Vector3(x,3.12,z),_gas)
+	for point in _gas_points:
+		_flame(point,_gas)
 	_batch(architecture,_gas)
 	for i in 16:
 		var p := Vector3.RIGHT.rotated(Vector3.BACK,i*TAU/16.)*.27
@@ -199,9 +212,12 @@ func set_gas(on: bool) -> void:
 func _wall(at: Vector3, size: Vector3) -> void:
 	_block("stone2",at,size)
 	_solid(at,size)
+	# Return the courses at corners with a slight height step. Lapped
+	# mouldings would otherwise place two surfaces on the same plane.
+	var step := .006 if size.x > size.z else 0.
 	for y in [.18,2.62,3.87]:
-		_block("slate",Vector3(at.x,y,at.z),Vector3(size.x+.096,.18,size.z+.096))
-		_block("stone3",Vector3(at.x,y+.125,at.z),Vector3(size.x+.13,.065,size.z+.13))
+		_block("slate",Vector3(at.x,y,at.z),Vector3(size.x+.096,.18+step,size.z+.096))
+		_block("stone3",Vector3(at.x,y+.125,at.z),Vector3(size.x+.13,.065+step,size.z+.13))
 
 
 func _stair(x: float) -> void:
@@ -243,7 +259,7 @@ func _arch(x: float, base: float, z: float, r: float, depth: float, ribs := true
 		var tangent := Vector2(-sin(a)*r,cos(a)*rise)
 		var angle := atan2(-tangent.x,tangent.y)
 		var finish := "ivory" if ribs and i == 8 else ("stone3" if ribs else "stone2")
-		_block(finish, loc, Vector3(.43 if i == 8 else .32,(tangent.length()+.13)*PI/17.,depth),
+		_block(finish, loc, Vector3(.43 if i == 8 else .32,(tangent.length()+.13)*PI/17.,depth+.003*(i%2)),
 			Basis(Vector3.BACK,angle))
 	if not ribs:
 		return
@@ -251,7 +267,9 @@ func _arch(x: float, base: float, z: float, r: float, depth: float, ribs := true
 		var post := Vector3(x+side*r,base,z)
 		_block("stone3_round",post+Vector3.UP*1.11,Vector3(.34,2.22,.34))
 		for y in [.12,.29,2.04,2.19]:
-			_block("slate" if y in [.12,2.19] else "stone3", post+Vector3.UP*y,Vector3(.46,.16,.48))
+			var lip: bool = y in [.12,2.19]
+			_block("slate" if lip else "stone3",post+Vector3.UP*y,
+				Vector3(.467,.16,.487) if lip else Vector3(.46,.16,.48))
 
 
 func _tomb_face(at: Vector3, side: float) -> void:
@@ -264,7 +282,7 @@ func _tomb_face(at: Vector3, side: float) -> void:
 			_block("brass",p+Vector3(side*.12,.016,edge*.768),Vector3(.042,.086,.22))
 			_block("iron",p+Vector3(side*.118,edge*.27,0),Vector3(.035,.015,1.9))
 		_block("brass",p+Vector3.RIGHT*side*.12,Vector3(.04,.413,.051))
-		_block("brass",p+Vector3(side*.12,.067,0),Vector3(.04,.048,.235))
+		_block("brass",p+Vector3(side*.12,.067,0),Vector3(.047,.048,.235))
 
 
 func _cross(at: Vector3, height: float) -> void:
@@ -303,3 +321,149 @@ func _sarcophagus() -> void:
 		_lamp(Vector3(side*1.16,2.91,53.92),false)
 		_block("iron_round",Vector3(side*1.16,4.12,53.92),Vector3(.025,1.43,.025))
 	_light(Vector3(0,3.4,56.85),Color("7994b6"),2.95,6.5,self)
+
+
+func _wing(side: int) -> void:
+	var west := side < 0
+	var center := 20.2 * side
+	var mid := Vector3(center,-.44,53.75)
+	_block("black",mid,Vector3(20.2,.21,17.5))
+	for i in 20:
+		for j in 20:
+			# The lip of the cistern covers the cut edges of the paving.
+			if not west and i >= 8 and i < 12 and j >= 5 and j < 15:
+				continue
+			var edge := i in [3,7,12,16] or j in [4,15]
+			var tile := ("marble" if edge else "stone3") if west else ("stone3" if edge else "slate")
+			_block(tile,Vector3(center+(i-9.5)*1.01,-.06,45+(j+.5)*.875),Vector3(1.002,.12,.867))
+	_wall(Vector3(30.5*side,2.4,53.75),Vector3(.4,4.8,17.5))
+	# Separate the wall courses from the stair risers and their returns.
+	_wall(Vector3(20.59*side,2.4,44.8),Vector3(20.18,4.8,.4))
+	if west:
+		_ossuary()
+	else:
+		_cistern()
+	# These run on the handwheel circuit in the burial chapel.
+	for z in [47.12,60.62]:
+		for x in [14.28,26.12]:
+			var point := Vector3(side*x,2.81,z)
+			_lamp(point,true)
+			_block("iron_round",point+Vector3.UP*1.55,Vector3(.029,1.19,.029))
+			_gas_points.append(point)
+		_light(Vector3(center,2.8,z),Color("dca980") if west else Color("8bbeca"),2.5,7.5,self)
+
+
+func _ossuary() -> void:
+	# A pair of burial aisles flanks a cross-shaped gallery. The old
+	# reliquaries face the crossing, with sealed niches on their short ends.
+	for bank: Rect2 in Plan.TOMBS:
+		var p := Vector3(bank.get_center().x,0,bank.get_center().y)
+		_wall(p+Vector3.UP*2.4,Vector3(bank.size.x,4.8,bank.size.y))
+		for s: int in [-1,1]:
+			_tomb_face(p+Vector3.RIGHT*s*1.851,s)
+			for j in [-1,0,1]:
+				_reliquary(p+Vector3(j*1.12,0,s*1.55),s)
+	for j in 7:
+		_tomb_face(Vector3(-30.28,0,46.66+j*2.36),1)
+	for z in [49.72,52.38,55.72,58.38]:
+		_arch(-20.2,0,z,2.52,.43)
+		_arch(-28.35,0,z,1.91,.38)
+		_arch(-12.25,0,z,1.72,.38)
+	# The crossing has a suspended brass corona with eight little flames.
+	var ring := Vector3(-20.2,2.91,54.05)
+	for j in 16:
+		var ray := Vector3.RIGHT.rotated(Vector3.UP,j*PI/8)
+		var tip := ring+ray*1.28
+		_beam("brass",tip,ring+ray.rotated(Vector3.UP,PI/8)*1.28,.055+.003*(j%2))
+		if j%4 == 0:
+			_beam("iron",tip,ring+Vector3.UP*1.51,.022)
+		if j%2 == 0:
+			_block("brass_round",tip+Vector3.UP*.064,Vector3(.139,.09,.139))
+			_block("wick_round",tip+Vector3.UP*.18,Vector3(.069,.149,.069))
+	_block("iron_round",ring+Vector3.UP*1.644,Vector3(.038,.569,.038))
+	_light(ring+Vector3.DOWN*.4,Color("ffb05d"),4.3,7.8,self)
+	for x in [-28.42,-12.17]:
+		_light(Vector3(x,2.2,54.06),Color("91adcc"),2.2,6.4,self)
+	for z in [45.145,62.355]:
+		_cross(Vector3(-20.2,2.27,z),2.37)
+
+
+func _reliquary(p: Vector3, side: int) -> void:
+	# Three open bone shelves built into a marble-lined niche.
+	var out := Vector3.BACK*side
+	_block("black",p+Vector3.UP*1.412+out*.011,Vector3(.98,2.24,.082))
+	for s: int in [-1,1]:
+		_block("marble",p+Vector3(s*.513,1.412,side*.068),Vector3(.092,2.26,.153))
+	for j in 4:
+		var shelf := p+Vector3.UP*(.349+j*.69)
+		_block("stone3",shelf+out*.097,Vector3(1.024,.104,.237))
+		if j == 3:
+			break
+		# Long bones lie on either side of each cranium.
+		var at := shelf+out*.099+Vector3.UP*.224
+		var tilt := sin(at.x*13.+at.z*4.+j*27.)
+		var face := Basis(Vector3.UP,(PI if side<0 else 0.)+tilt*.31)
+		var turn := face*Basis(Vector3.RIGHT,PI*.5)
+		_block("ivory_round",at,Vector3(.222,.146,.251),turn)
+		_block("ivory",at+face*Vector3(0,-.103,.036),Vector3(.142,.138,.116),face)
+		_block("black",at+face*Vector3(0,-.111,.096),Vector3(.112,.016,.009),face)
+		_block("black",at+face*Vector3(0,-.065,.096),Vector3(.026,.034,.009),face*Basis(Vector3.BACK,PI*.25))
+		for s: int in [-1,1]:
+			var cheek := face*Vector3(.066*s,-.047,.067)
+			_block("ivory_round",at+cheek,Vector3(.066,.049,.043),turn)
+			_block("black_round",at+face*Vector3(.045*s,-.018,.093),Vector3(.061,.027,.058),turn)
+			for k in 3:
+				_block("ivory_round",at+Vector3(.307*s,.071*k-.143,0),Vector3(.047,.26,.047),Basis(Vector3.BACK,PI*.5+.08*s*k))
+
+
+func _cistern() -> void:
+	# A sealed stone curb and iron guard surround the lowered water surface.
+	var size := Plan.BASIN.size
+	var center := Plan.BASIN.get_center()
+	var basin := Vector3(center.x,0,center.y)
+	_solid(basin+Vector3.UP*.572,Vector3(size.x,1.144,size.y))
+	_block("water",basin+Vector3.DOWN*.237,Vector3(size.x-.75,.079,size.y-.48))
+	for s: int in [-1,1]:
+		for across: bool in [false,true]:
+			var axis := Vector3.RIGHT if across else Vector3.BACK
+			var half := size.x*.5 if across else size.y*.5
+			var p := basin+(Vector3.BACK*4.121 if across else Vector3.RIGHT*2.23)*s
+			_block("stone2",p,Vector3(5.,.572,.465) if across else Vector3(.536,.57,7.78))
+			_block("marble",p+Vector3.UP*.329,Vector3(5.13,.12,.535) if across else Vector3(.6,.116,7.73))
+			for y in [.73,1.091]:
+				var offset := axis*(half-.228)
+				_beam("brass" if y>1 else "iron",p+Vector3.UP*y-offset,p+Vector3.UP*y+offset,.059 if across else .064)
+			var count := 4 if across else 7
+			for j in count:
+				var post := p+axis*((half-.23)*(2.*j/count-1.))
+				_block("iron_round",post+Vector3.UP*.74,Vector3(.053,.77,.053))
+				_block("brass_round",post+Vector3.UP*1.134,Vector3(.093,.072,.093))
+	for bed: Rect2 in Plan.PUMPS:
+		var p := Vector3(bed.get_center().x,0,bed.get_center().y)
+		_solid(p+Vector3.UP*2.4,Vector3(bed.size.x,4.8,bed.size.y))
+		_block("stone3",p+Vector3.UP*.355,Vector3(bed.size.x,.71,bed.size.y))
+		_block("slate",p+Vector3.UP*.711,Vector3(1.32,.15,6.63))
+		for i: int in [-1,0,1]:
+			var axis := p+Vector3.BACK*(i*2.4)
+			_block("iron_round",axis+Vector3.UP*2.76,Vector3(.813,4.1,.813))
+			for y in [.92,1.73,3.48,4.56]:
+				_block("brass_round",axis+Vector3.UP*y,Vector3(.93,.103,.93))
+			# Overhead feed pipes connect the pumps to the central channel.
+			var dir := signf(p.x-basin.x)
+			_block("iron_round",axis+Vector3(-2.35*dir,3.24,0),Vector3(.3,4.7,.3),Basis(Vector3.BACK,PI*.5))
+			_block("iron_round",axis+Vector3(-4.6*dir,2.61,0),Vector3(.37,1.52,.37))
+			_block("brass_round",axis+Vector3(-4.6*dir,1.88,0),Vector3(.437,.13,.437))
+		for z in [-1.29,1.29]:
+			_block("iron",p+Vector3(0,2.390,z),Vector3(.25,3.47,1.98))
+			for j in 9:
+				_block("slate",p+Vector3(0,1.02+.347*j,z),Vector3(.407,.11,1.966))
+	for z in [50.98,53.75,56.52]:
+		_arch(12.1,0,z,1.58,.421)
+		_arch(28.5,0,z,1.76,.421)
+		_arch(20.2,0,z,5.9,.437,false)
+	for x in [12.09,28.57]:
+		_lamp(Vector3(x,2.797,53.75),false)
+	for z in [51.2,56.3]:
+		_light(Vector3(20.2,.79,z),Color("61b8b0"),2.9,5.7,self)
+	for x in [16.15,24.21]:
+		_light(Vector3(x,2.3,53.75),Color("87abbe"),1.84,5.1,self)

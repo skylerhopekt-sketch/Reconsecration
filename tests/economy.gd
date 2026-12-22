@@ -95,11 +95,13 @@ func check_catalog(game: Ledger) -> int:
 func run_checks(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(not game.load_game(), "fresh save")
-	check(game.rooms.size() == 19 and game.tools.size() == 4 and game.left.size() == 114, "configuration")
-	check(game.total_pieces() == 2288, "all three floors count toward reconsecration")
-	check(game.total_work() == 3492 and game.work_done() == 0 and not game.finished_work(), "combined restoration meter")
+	check(game.rooms.size() == 22 and game.tools.size() == 4 and game.left.size() == 132, "configuration")
+	check(game.total_pieces() == 2684, "all three floors and the catacombs count toward reconsecration")
+	check(game.total_work() == 3888 and game.work_done() == 0 and not game.finished_work(), "combined restoration meter")
 	check(game.remaining(16) == 192 and game.remaining(17) == 192 and game.remaining(18) == 156,
 			"second floor and roof add 540 pieces")
+	for room in range(19,22):
+		check(game.remaining(room) == 132, "Six deposits in each catacomb wing")
 	var total_base := check_catalog(game)
 	var gallery_stock := game.remaining(1)
 	check(game.rooms[6]["id"] == "passage", "East Passage")
@@ -203,7 +205,7 @@ func run_checks(path: String) -> void:
 	check(write_fixture(path, state) and not resumed.load_game(), "ignore previous save format")
 	check(resumed.save_game(), "save current format again")
 
-	# Start upstairs and work back through the Sanctuary to the West Gallery.
+	# Work back through the catacombs, roof and Sanctuary to the West Gallery.
 	for pile in range(resumed.left.size() - 1, 5, -1):
 		if pile == 89:
 			check(resumed.remaining(15) == 0 and resumed.remaining(1) == gallery_stock - 4, "Sanctuary before galleries")
@@ -580,7 +582,7 @@ func check_equipment(path: String) -> void:
 	check(resumed.move_tool(4,-1) and resumed.move_tool(0,1), "Reorder owned and future tools")
 	var changed := Ledger.new(path)
 	check(changed.load_game() and changed.tool_order == [1,0,2,4,3] and changed.lantern_lit
-			and changed.equipped == Ledger.HAND and changed.gold == current, "Saved wheel order keeps belt, hand and gold")
+			and changed.equipped == Ledger.HAND and changed.gold == current, "Saved wheel order preserves the lantern, hand and gold")
 	check(not changed.tool_in_wheel(Ledger.HAND) and not changed.tool_in_wheel(Ledger.WASH)
 			and changed.tool_in_wheel(Ledger.BROOM), "Wheel preferences survive reorder and reload")
 	var custom: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -765,7 +767,8 @@ func check_fruit_income(path: String) -> void:
 	# Branch from the all-sold route, spending the proceeds down to zero.
 	var book := Ledger.new(path)
 	check(book.load_game() and book.total_left() == 0 and book.cargo.is_empty(), "every piece sold")
-	check(book.upgrade(1) and book.upgrade(2) and book.upgrade(0), "buy ranks before clearing the wallet")
+	check(book.upgrade(1) and book.upgrade(2) and book.upgrade(0) and book.buy_lantern(),
+			"Buy ranks and a lantern before clearing the wallet")
 	for roll in floori(book.gold / float(Ledger.ROLL_PRICE)):
 		if not book.buy_roll():
 			check(false, "spend the final gold on bag rolls")
@@ -929,6 +932,10 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool, light := Lan
 					check(game.buy_bell(), "buy bell on first affordable handover")
 				if automation and game.robot_unlocked() and game.robots < 2 and game.gold >= game.robot_cost():
 					check(game.buy_robot(), "buy robot when affordable")
+				if automation and game.robots:
+					for refit in 3:
+						if game.can_spend(game.robot_upgrade_cost(refit)):
+							check(game.upgrade_robot(refit), "buy fleet refit")
 				if automation and game.levels[1] > 0 and game.rolls_bought == 0 and game.gold >= 12:
 					check(game.buy_roll(), "buy one roll")
 				for tool in [2, 1, 0, 3]:
@@ -953,6 +960,9 @@ func check_upgrades(path: String, with_finds: bool, buy_bell: bool, light := Lan
 	spent += Ledger.LANTERN_PRICE if light != LanternPlan.SKIP else 0
 	if automation:
 		spent += 1112
+		for row: Array in Ledger.ROBOT_UPGRADE_COSTS:
+			spent += row[0] + row[1]
+		check(game.robot_levels == [2,2,2], "both robots are fully upgraded")
 		check(game.robots == 2 and game.rolls_bought == 1, "both robots and a roll")
 	check(game.lantern == (light != LanternPlan.SKIP) and game.bell == buy_bell, "accessories restored")
 	check(game.total_earned() == game.gold + spent, "full upgrade and accessory receipts")

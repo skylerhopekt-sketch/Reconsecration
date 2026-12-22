@@ -89,13 +89,13 @@ func check_ground() -> void:
 func check_shelves() -> void:
 	# A headless MultiMesh discards transforms. Inspect the real generator
 	# just before batching and check every board against the end caps.
-	var archive := preload("res://scripts/upper.gd").new()
-	archive._grid = game.grid
-	archive._architecture = game.get_node("Architecture")
-	archive._archive()
+	var scriptorium := preload("res://scripts/upper.gd").new()
+	scriptorium._grid = game.grid
+	scriptorium._architecture = game.get_node("Architecture")
+	scriptorium._scriptorium()
 	var boards := 0
 	for kind in ["walnut", "oak"]:
-		for t: Transform3D in archive._batches[kind]:
+		for t: Transform3D in scriptorium._batches[kind]:
 			if t.basis.z.length() < .5:
 				continue
 			var half := t.basis.z.length() * .5
@@ -104,7 +104,7 @@ func check_shelves() -> void:
 			check(near > 17.08 and far < 21.42, "Board ends hidden by the uprights")
 			boards += 1
 	check(boards == 72, "Two four-bay cases with eight shelves and a back per bay")
-	archive.free()
+	scriptorium.free()
 
 
 func check_upper() -> void:
@@ -137,7 +137,7 @@ func check_upper() -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 	await ticks(4)
-	check(game.player.position.z < -14.5 and game.player.is_on_floor(), "Unbroken choir to archive aisle")
+	check(game.player.position.z < -14.5 and game.player.is_on_floor(), "Unbroken choir to scriptorium aisle")
 
 
 func run() -> void:

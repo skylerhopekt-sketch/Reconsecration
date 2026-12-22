@@ -2,6 +2,7 @@ extends RefCounted
 ## The entire cleanup economy. Room indexes are zero-based, with six piles each.
 ## One temple-wide meter combines debris, grime and repairs.
 
+const CryptPlan := preload("res://scripts/crypt_plan.gd")
 const Levels := preload("res://scripts/levels.gd")
 const CONFIG_PATH := "res://assets/temple.json"
 const FINDS_PATH := "res://assets/finds.json"
@@ -11,9 +12,9 @@ const Hours := preload("res://scripts/hours.gd")
 const Voyage := preload("res://scripts/voyage.gd")
 const Archive := preload("res://scripts/archive.gd")
 const Restoration := preload("res://scripts/restoration.gd")
-const DEFAULT_SAVE := "user://reconsecration-v7.json"
+const DEFAULT_SAVE := "user://reconsecration-v8.json"
 const PILES := 6
-const VERSION := 7
+const VERSION := 8
 const BELL_PRICE := 240
 const LANTERN_PRICE := 15
 const KIT_PRICE := Restoration.KIT_PRICE
@@ -34,13 +35,18 @@ const ROLL_PRICE := 12
 const ROBOT_COSTS := [420, 680]
 const MAX_ROBOTS := 2
 const ROBOT_BIN := Plan.BINS
-const ROBOT_CAPACITY := 6
+# The Warden refits the entire fleet, including later purchases.
+# The rows correspond to bin, drive and suction.
+const ROBOT_UPGRADE_COSTS := [[180,360], [220,460], [260,540]]
+const ROBOT_CAPACITIES := [6,8,10]
+const ROBOT_SPEEDS := [.75,1.,1.25]
+const ROBOT_INTERVALS := [8.,6.,4.5]
 const SACK_BIN := ROBOT_BIN + MAX_ROBOTS
 const SACK_CAPACITY := 6
 const MAX_SACKS := 96
 const BIN_COUNT := SACK_BIN + MAX_SACKS
 # Allow a position and yaw for the entire stock, including JSON overhead.
-const MAX_SAVE_BYTES := 192 * 1024
+const MAX_SAVE_BYTES := 384 * 1024
 
 var rooms: Array = []
 var tools: Array = []
@@ -53,8 +59,13 @@ var archive := Archive.new()
 var restore: Restoration
 var keys_held: Array[bool] = []
 var opened: Array[bool] = []
+var entrances: Array[bool] = [false, false]
 var bins: Array[Array] = []
 var robots := 0
+var robot_levels: Array[int] = [0,0,0]
+# A unit can leave its assigned floor for a delivery. Only manual placement
+# changes this post, which stays in plan coordinates across trips and saves.
+var robot_posts: Array[Vector2] = []
 var rolls_bought := 0
 var bags_left := 0
 var sack_heads: Dictionary[Vector2i, int] = {}
@@ -156,8 +167,12 @@ func _start() -> void:
 	keys_held.fill(false)
 	opened.resize(Plan.ORDER.size())
 	opened.fill(false)
+	entrances.fill(false)
 	bins.clear()
 	robots = 0
+	robot_levels.fill(0)
+	robot_posts.resize(MAX_ROBOTS)
+	robot_posts.fill(Vector2.INF)
 	rolls_bought = 0
 	bags_left = 0
 	sack_heads.clear()
@@ -367,6 +382,36 @@ func buy_robot() -> bool:
 	return true
 
 
+func robot_capacity() -> int:
+	return ROBOT_CAPACITIES[robot_levels[0]]
+
+
+func robot_speed() -> float:
+	return ROBOT_SPEEDS[robot_levels[1]]
+
+
+func robot_interval() -> float:
+	return ROBOT_INTERVALS[robot_levels[2]]
+
+
+func robot_upgrade_cost(index: int) -> int:
+	if robots == 0 or index < 0 or index >= robot_levels.size():
+		return -1
+	var costs: Array = ROBOT_UPGRADE_COSTS[index]
+	var rank := robot_levels[index]
+	return costs[rank] if rank < costs.size() else -1
+
+
+func upgrade_robot(index: int) -> bool:
+	var amount := robot_upgrade_cost(index)
+	if voyage.away() or not can_spend(amount):
+		return false
+	gold -= amount
+	robot_levels[index] += 1
+	save_game()
+	return true
+
+
 func buy_roll() -> bool:
 	if voyage.away() or levels[1] == 0 or not can_spend(ROLL_PRICE):
 		return false
@@ -397,7 +442,7 @@ func can_equip(index: int) -> bool:
 
 
 # Store tool IDs independently of the equipped item. A spent roll keeps
-# its place for the next purchase, and the lantern stays on the belt.
+# its place for the next purchase, and the left hand carries the lantern.
 func tool_in_wheel(index: int) -> bool:
 	return index in DEFAULT_TOOL_ORDER and (_wheel_skipped & (1 << index)) == 0
 
@@ -762,7 +807,7 @@ func sell_robot(index: int) -> int:
 
 
 func vacuum(index: int, id: Vector2i) -> bool:
-	if index < 0 or index >= robots or bins[ROBOT_BIN + index].size() >= ROBOT_CAPACITY or not _loose(id):
+	if index < 0 or index >= robots or bins[ROBOT_BIN + index].size() >= robot_capacity() or not _loose(id):
 		return false
 	_store(ROBOT_BIN + index, id)
 	save_game()
@@ -810,18 +855,18 @@ func unwrap(id: Vector2i, positions: Array[Vector3]) -> bool:
 	return true
 
 
-func _bin_limit(bin: int, owned: int) -> int:
+func _bin_limit(bin: int, owned: int, capacity_per_bot: int) -> int:
 	if bin < ROBOT_BIN:
 		return Plan.CAPACITY
 	if bin < SACK_BIN:
-		return ROBOT_CAPACITY if bin - ROBOT_BIN < owned else 0
+		return capacity_per_bot if bin - ROBOT_BIN < owned else 0
 	return SACK_CAPACITY - 1
 
 
 func deposit(bin: int, id: Vector2i) -> bool:
 	if id.x == FRUIT:
 		return false
-	if bin < 0 or bin >= SACK_BIN or bins[bin].size() >= _bin_limit(bin, robots) or not cargo.has(id):
+	if bin < 0 or bin >= SACK_BIN or bins[bin].size() >= _bin_limit(bin, robots, robot_capacity()) or not cargo.has(id):
 		return false
 	if bin >= ROBOT_BIN and sack_heads.has(id):
 		return false
@@ -839,9 +884,11 @@ func _valid_pose(pose: Vector3) -> bool:
 	if not pose.is_finite():
 		return false
 	var p := Vector2(pose.x, pose.y)
+	if Levels.below(p):
+		return CryptPlan.clear(p)
 	match Levels.layer(p):
 		1: return p.x >= 52 and p.x <= 71.5 and p.y >= -7.5 and p.y <= 26
-		2: return p.x >= 148.5 and p.x <= 168 and p.y >= -7.5 and p.y <= 30.5
+		2: return p.x >= 147.0 and p.x <= 168 and p.y >= -7.5 and p.y <= 30.5
 		_: return absf(p.x) <= 34.0 and p.y >= -47.0 and p.y <= 34.0
 
 
@@ -854,7 +901,31 @@ func spill(bin: int, id: Vector2i, pose: Vector3) -> bool:
 	return true
 
 
+# Release one held item at a recoverable floor point before starting its
+# flight. Reloading mid-throw leaves one copy there and an empty hand.
+func throw_hand(id: Vector2i, pose: Vector3) -> bool:
+	if id.x < 0 or hand != id or equipped != HAND or not _valid_pose(pose):
+		return false
+	cargo.pop_front()
+	_release_slot(id)
+	if id.x != FRUIT:
+		masks[id.x] &= ~(1 << id.y)
+		left[id.x] += 1
+	poses[id] = pose
+	_refresh()
+	save_game()
+	return true
+
+
 func clean(index: int, slot: int = -1) -> int:
+	if index == FRUIT:
+		var lemon := Vector2i(index,slot)
+		if cargo.size() >= capacity() or not poses.erase(lemon):
+			return 0
+		cargo.append(lemon)
+		trash += 1
+		save_game()
+		return 1
 	if index < 0 or index >= left.size():
 		return 0
 	# Resolve exactly one independently targeted piece, including broom strokes.
@@ -886,8 +957,7 @@ func clean(index: int, slot: int = -1) -> int:
 	return 1
 
 
-# The four branches regrow independently. Cargo IDs use harvest order so a
-# second lemon from the same branch can share a bag with the first.
+# Harvest IDs stay with the fruit after a throw. Branches regrow independently.
 func pick_lemon(index: int) -> bool:
 	if index < 0 or index >= fruit_time.size() or fruit_time[index] > 0.0 or cargo.size() >= capacity():
 		return false
@@ -1042,30 +1112,39 @@ func save_game() -> bool:
 		if sold[i]:
 			sold_ids.append(str(finds[i]["id"]))
 	var moved: Array = []
+	var fallen: Array = []
 	for key: Vector2i in poses:
 		var pose: Vector3 = poses[key]
 		if pose.is_finite():
-			moved.append([key.x, key.y, pose.x, pose.y, pose.z])
+			if key.x == FRUIT:
+				fallen.append([key.y, pose.x, pose.y, pose.z])
+			else:
+				moved.append([key.x, key.y, pose.x, pose.y, pose.z])
 	var containers: Array = []
 	for bin: Array in bins:
 		containers.append(_piece_rows(bin))
 	var sacks: Array = []
 	for head in sack_heads:
 		sacks.append([head.x, head.y, sack_heads[head]])
+	var posts: Array = []
+	for post in robot_posts:
+		posts.append([post.x, post.y] if post.is_finite() else null)
 	var state: Dictionary = {
 		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap, "station": station,
 		"sorting_gold": _sorting_gold,
 		"voyage": voyage.snapshot(), "hours": hours.snapshot(),
 		"archive": archive.snapshot(),
 		"restore": restore.snapshot(),
-		"fruit_time": fruit_time, "harvested": harvested,
-		"robots": robots, "rolls_bought": rolls_bought, "bags_left": bags_left, "sack_heads": sacks,
+		"fruit_time": fruit_time, "harvested": harvested, "fallen": fallen,
+		"robots": robots, "robot_levels": robot_levels, "robot_posts": posts,
+		"rolls_bought": rolls_bought, "bags_left": bags_left, "sack_heads": sacks,
 		"poses": moved, "bell": bell,
 		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped,
 		"tool_order": tool_order, "wheel_skipped": _wheel_skipped,
 		"claimed_find_ids": claimed_ids,
 		"levels": levels, "left": left, "masks": masks, "most_picked": _most_picked,
 		"sold_find_ids": sold_ids, "keys_held": keys_held, "opened": opened,
+		"entrances": entrances,
 		"bins": containers, "cargo": _piece_rows(cargo)
 	}
 	# Keep the previous save intact if opening or writing the new file fails.
@@ -1119,13 +1198,17 @@ func load_game() -> bool:
 	return data is Dictionary and _restore(data)
 
 
-func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int, rolls: int) -> int:
+func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int,
+		refits: Array[int], rolls: int) -> int:
 	var total: int = BELL_PRICE if owns_bell else 0
 	if owns_lantern:
 		total += LANTERN_PRICE
 	total += rolls * ROLL_PRICE
 	for i in range(bots):
 		total += ROBOT_COSTS[i]
+	for i in range(refits.size()):
+		for rank in range(refits[i]):
+			total += ROBOT_UPGRADE_COSTS[i][rank]
 	for i in range(ranks.size()):
 		for rank in range(ranks[i]):
 			total += int(tools[i]["cost"][rank])
@@ -1133,7 +1216,7 @@ func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int, r
 
 
 func total_earned() -> int:
-	return gold + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + _spent(levels, bell, lantern, robots, rolls_bought)
+	return gold + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + _spent(levels, bell, lantern, robots, robot_levels, rolls_bought)
 
 
 func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
@@ -1149,6 +1232,24 @@ func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
 			return false
 		flags[index] = true
 	return true
+
+
+# Keep the normal spawn for an unset or unusable post. A sold key still
+# grants access to the burial galleries through its journal entry.
+func _restore_robot_posts(rows: Variant) -> void:
+	robot_posts.fill(Vector2.INF)
+	if not rows is Array or rows.size() != MAX_ROBOTS:
+		return
+	for i in robots:
+		var row: Variant = rows[i]
+		if not row is Array or row.size() != 2 or not _number(row[0]) or not _number(row[1]):
+			continue
+		var post := Vector2(row[0], row[1])
+		if not _valid_pose(Vector3(post.x, post.y, 0.0)):
+			continue
+		if Levels.below(post) and not discovered(_find_by_id.get("key", -1)):
+			continue
+		robot_posts[i] = post
 
 
 # A bad position falls back to the authored spawn. Collection masks always win.
@@ -1182,7 +1283,11 @@ func _read_pieces(rows: Variant, limit: int, collected: bool, bits: Array[int],
 		if collected and _number(row[0]) and row[0] == FRUIT:
 			if not _within(row[1], fruit_limit - 1):
 				return false
-			result.append(Vector2i(FRUIT, int(row[1])))
+			var lemon := Vector2i(FRUIT, int(row[1]))
+			if seen.has(lemon):
+				return false
+			seen[lemon] = true
+			result.append(lemon)
 			continue
 		if not _within(row[0], bits.size() - 1):
 			return false
@@ -1242,6 +1347,9 @@ func _restore(state: Dictionary) -> bool:
 	var new_opened: Array[bool] = []
 	if not _read_doors(state, new_keys, new_opened):
 		return false
+	var entry_flags: Variant = state.get("entrances", [false, false])
+	if not entry_flags is Array or entry_flags.size() != 2 or not entry_flags[0] is bool or not entry_flags[1] is bool:
+		return false
 	var station_door := Plan.door_for_room(new_station)
 	if station_door >= 0 and not new_keys[station_door]:
 		return false
@@ -1297,16 +1405,28 @@ func _restore(state: Dictionary) -> bool:
 	if not _read_pieces(state.get("cargo"), limit, true, new_masks, seen, new_cargo, picks):
 		return false
 	var held_scrap := 0
-	# Fruit never goes into storage. FIFO sales leave a contiguous suffix
-	# of harvest IDs, even when other pieces sit between them in the bag.
-	var sold_fruit := picks
+	# Thrown fruit may be collected out of harvest order. Each harvest
+	# is either carried, resting on a floor or present on a sale receipt.
+	var fallen: Variant = state.get("fallen", [])
+	if not fallen is Array:
+		return false
+	var drops: Dictionary[Vector2i, Vector3] = {}
+	for row in fallen:
+		if not row is Array or row.size() != 4 or not _within(row[0], picks - 1):
+			return false
+		var fruit := Vector2i(FRUIT, int(row[0]))
+		if seen.has(fruit) or drops.has(fruit) or not _number(row[1]) or not _number(row[2]) or not _number(row[3]):
+			return false
+		var place := Vector3(row[1], row[2], row[3])
+		if not _valid_pose(place):
+			return false
+		drops[fruit] = place
+	var sold_fruit := picks - drops.size()
 	var held_debris := 0
 	for i in range(new_cargo.size() - 1, -1, -1):
 		var id := new_cargo[i]
 		if id.x == FRUIT:
 			sold_fruit -= 1
-			if id.y != sold_fruit:
-				return false
 			continue
 		held_debris += 1
 		sold_base -= Catalog.value(id)
@@ -1325,6 +1445,16 @@ func _restore(state: Dictionary) -> bool:
 	if not _within(state.get("robots"), MAX_ROBOTS) or not _within(state.get("rolls_bought"), 100000):
 		return false
 	var new_robots := int(state["robots"])
+	var refits: Variant = state.get("robot_levels")
+	if not refits is Array or refits.size() != ROBOT_UPGRADE_COSTS.size():
+		return false
+	var new_refits: Array[int] = []
+	for i in range(refits.size()):
+		var limit_rank: int = ROBOT_UPGRADE_COSTS[i].size() if new_robots > 0 else 0
+		if not _within(refits[i], limit_rank):
+			return false
+		new_refits.append(int(refits[i]))
+	var bin_capacity: int = ROBOT_CAPACITIES[new_refits[0]]
 	var new_rolls := int(state["rolls_bought"])
 	if (new_rolls > 0 and new_levels[1] == 0) or not _within(state.get("bags_left"), new_rolls * ROLL_SIZE):
 		return false
@@ -1336,7 +1466,7 @@ func _restore(state: Dictionary) -> bool:
 	var new_stored: Dictionary[Vector2i, int] = {}
 	for bin in range(BIN_COUNT):
 		var contents: Array[Vector2i] = []
-		if not _read_pieces(containers[bin], _bin_limit(bin, new_robots), false, new_masks, seen, contents):
+		if not _read_pieces(containers[bin], _bin_limit(bin, new_robots, bin_capacity), false, new_masks, seen, contents):
 			return false
 		new_bins.append(contents)
 		for id in contents:
@@ -1437,7 +1567,7 @@ func _restore(state: Dictionary) -> bool:
 	var dial := Hours.new()
 	if not dial.read(state.get("hours"), new_lantern, new_lantern_lit):
 		return false
-	var spent := dial.bought * Hours.PRICE + transit.spent() + workshop.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_rolls)
+	var spent := dial.bought * Hours.PRICE + transit.spent() + workshop.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_refits, new_rolls)
 	# Sorting bonuses were earned at the rank held on each sale.
 	var max_bonus := sold_count * int(tools[2]["values"][new_levels[2]])
 	if not _within(state.get("sorting_gold"), max_bonus):
@@ -1457,8 +1587,10 @@ func _restore(state: Dictionary) -> bool:
 	_fruit_elapsed = 0.0
 	keys_held = new_keys
 	opened = new_opened
+	entrances.assign(entry_flags)
 	bins = new_bins
 	robots = new_robots
+	robot_levels = new_refits
 	rolls_bought = new_rolls
 	bags_left = new_bags
 	sack_heads = new_heads
@@ -1476,10 +1608,12 @@ func _restore(state: Dictionary) -> bool:
 	var skipped: Variant = state.get("wheel_skipped", 0)
 	_wheel_skipped = int(skipped) if _within(skipped, (1 << DEFAULT_TOOL_ORDER.size()) - 1) else 0
 	_claimed = new_claimed
+	_restore_robot_posts(state.get("robot_posts"))
 	sold = new_sold
 	left = new_left
 	masks = new_masks
 	_restore_poses(state.get("poses"))
+	poses.merge(drops)
 	gold = int(state["gold"])
 	trash = held_trash
 	scrap = held_scrap

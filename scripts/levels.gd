@@ -4,7 +4,13 @@ extends RefCounted
 
 const STRIDE := 80.0
 const HEIGHTS := [0.0, 5.6, 15.6]
-const STOPS := [Vector2(-7.5, -9), Vector2(70, -6.35), Vector2(150, -6.35)]
+const SHAFT := Vector2(-14.5, 1.8)
+const LANDING := Vector2(-11.7, 1.8)
+const STOPS := [LANDING, LANDING + Vector2(STRIDE,0), LANDING + Vector2(STRIDE*2,0)]
+const VAULT_OFFSET := 80.0
+const CRYPT_FLOOR := -13.0
+const CRYPT_ROOM := 19
+const CRYPT_PILE := CRYPT_ROOM * 6
 const NAMES := ["Ground floor", "Second floor", "Nave roof"]
 const GROUND_ROOMS := 16
 
@@ -13,15 +19,27 @@ static func layer(p: Vector2) -> int:
 	return clampi(roundi(p.x / STRIDE), 0, 2)
 
 
+static func below(p: Vector2) -> bool:
+	return p.y < -VAULT_OFFSET
+
+
 static func surface(p: Vector2) -> float:
+	if below(p):
+		var z := -p.y - VAULT_OFFSET
+		var stair := clampf(floorf((45.0 - z) / .3), 0, 20) if absf(p.x) < 10.0 else 0.0
+		return CRYPT_FLOOR + .15 * stair
 	return HEIGHTS[layer(p)]
 
 
 static func point(p: Vector2, height: float = 0.0) -> Vector3:
+	if below(p):
+		return Vector3(p.x, surface(p) + height, -p.y - VAULT_OFFSET)
 	var floor_id := layer(p)
 	return Vector3(p.x - STRIDE * floor_id, HEIGHTS[floor_id] + height, -p.y)
 
 
 static func plan(v: Vector3) -> Vector2:
+	if v.y < -5.0:
+		return Vector2(v.x, -v.z - VAULT_OFFSET)
 	var floor_id := 2 if v.y >= 14.0 else (1 if v.y >= 5.0 else 0)
 	return Vector2(v.x + STRIDE * floor_id, -v.z)

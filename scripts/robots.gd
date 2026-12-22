@@ -4,9 +4,8 @@ extends Node3D
 ## a physical delivery to the Warden. Deliveries preserve the last work site.
 
 const Levels := preload("res://scripts/levels.gd")
+const CryptPlan := preload("res://scripts/crypt_plan.gd")
 const Ledger := preload("res://scripts/ledger.gd")
-const SPEED := .75
-const INTERVAL := 8.0
 const REACH := .32
 const SEPARATION := .49
 const EMPTY := Vector2i(-1, -1)
@@ -26,7 +25,7 @@ class Unit:
 	var next := 0
 	var job := Job.SWEEP
 	var resume_at := Vector2.ZERO
-	var cooldown := INTERVAL
+	var cooldown := 0.0
 	var retry := 0.0
 
 	func release(delay: float) -> void:
@@ -41,7 +40,10 @@ var _units: Array[Unit] = []
 var _passenger: Unit
 var _landing := Vector2.ZERO
 var _nav: AStarGrid2D
+var _grids: Dictionary[bool, AStarGrid2D] = {}
 var _blocked: Array[Vector2i] = []
+var held := -1
+var carried := MeshInstance3D.new()
 
 
 func setup(game) -> void:
@@ -72,15 +74,129 @@ func setup(game) -> void:
 		unit.lamp.light_energy = .16
 		unit.body.add_child(unit.lamp)
 		_units.append(unit)
+	_prepare_carried(body)
 	reset()
 
 
 func reset() -> void:
 	_cancel_ride()
-	for i in range(_units.size()):
-		_units[i].body.visible = i < _game.book.robots
-		if _units[i].body.visible:
-			_station(i, Vector2((i * 2 - 1) * .66, 2.2), 0)
+	held = -1
+	carried.hide()
+	for unit in _units:
+		unit.body.hide()
+	for i in _game.book.robots:
+		# Save the player's assignment, never a transient spot inside the
+		# lift or on a delivery. Two posts can coincide after a robot moves.
+		var post: Vector2 = _game.book.robot_posts[i]
+		if not post.is_finite() or not _free(_units[i],post):
+			post = Vector2((i * 2 - 1) * .66, 2.2)
+			if not _free(_units[i],post):
+				post.x *= -1
+		_station(i,post,_game.area_at(post))
+
+
+func _prepare_carried(body: ArrayMesh) -> void:
+	# Use the fleet's actual chassis. Apply the same near-depth range as the
+	# first-person sleeves so a wall cannot cut through a carried machine.
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode shadows_disabled, fog_disabled;
+uniform vec4 tint : source_color;
+uniform sampler2D grain : source_color, hint_default_white, repeat_enable;
+uniform float metal;
+uniform float rough;
+varying vec3 local;
+void vertex() {
+	local = VERTEX * 4.;
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.);
+	POSITION.z = mix(POSITION.z, POSITION.w, .92);
+}
+void fragment() {
+	ALBEDO = tint.rgb * texture(grain, local.xz + local.y).rgb;
+	METALLIC = metal;
+	ROUGHNESS = rough;
+	EMISSION = ALBEDO * .16;
+}
+"""
+	carried.name = "CarriedSweeper"
+	carried.mesh = body
+	carried.position = Vector3(.19,-.2,-.36)
+	carried.scale = Vector3.ONE * .5
+	carried.rotation.x = deg_to_rad(26.0)
+	carried.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	carried.ignore_occlusion_culling = true
+	for i in body.get_surface_count():
+		var source := body.surface_get_material(i) as StandardMaterial3D
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("tint", source.albedo_color)
+		mat.set_shader_parameter("metal", source.metallic)
+		mat.set_shader_parameter("rough", source.roughness)
+		if source.albedo_texture:
+			mat.set_shader_parameter("grain", source.albedo_texture)
+		carried.set_surface_override_material(i, mat)
+	_game.eyes.add_child(carried)
+
+
+func pick_up(index: int) -> bool:
+	if held >= 0 or index < 0 or index != focus():
+		return false
+	if _game.book.hand.x >= 0:
+		_game.notify("Free your hand before lifting the robot")
+		return false
+	_game.equip(Ledger.HAND)
+	var unit := _units[index]
+	unit.release(0)
+	unit.body.hide()
+	held = index
+	carried.show()
+	_game.play("tin2", -8, .86)
+	return true
+
+
+func _placement() -> Vector2:
+	if held < 0:
+		return Vector2.INF
+	# Trace the first visible surface. A tabletop, pew, shaft or patch of
+	# floor seen through another storey cannot act as a landing pad.
+	var eye: Camera3D = _game.eyes
+	var from := eye.global_position
+	var ray := PhysicsRayQueryParameters3D.create(from, from - eye.global_basis.z * 4.0,
+			1, [_game.player.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or hit.normal.y < .96:
+		return Vector2.INF
+	var p := Levels.plan(hit.position)
+	if Levels.below(p) != _game.catacombs.inside():
+		return Vector2.INF
+	if Levels.layer(p) != _game.level or absf(hit.position.y - Levels.surface(p)) > .12:
+		return Vector2.INF
+	var distance: float = p.distance_to(_game.plan())
+	if distance < .45 or distance > 2.5 or not _free(_units[held], p):
+		return Vector2.INF
+	return p
+
+
+func can_place() -> bool:
+	return _placement().is_finite()
+
+
+func place() -> bool:
+	if held < 0:
+		return false
+	var p := _placement()
+	if not p.is_finite():
+		_game.notify("Aim at clear floor within reach", 1.3)
+		return false
+	var index := held
+	held = -1
+	carried.hide()
+	_station(index, p, _game.area_at(p))
+	_game.book.robot_posts[index] = p
+	_game.book.save_game()
+	_game.play("tin2", -6, .73)
+	return true
 
 
 func _load_count(index: int) -> int:
@@ -89,13 +205,15 @@ func _load_count(index: int) -> int:
 
 func activity(i: int) -> String:
 	var unit := _units[i]
+	if i == held:
+		return "Carried"
 	if unit == _passenger:
 		return "Lift"
 	if unit.job != Job.SWEEP:
 		if unit.retry > 0.0 or (unit.job == Job.DELIVER and _game.warden.moving):
 			return "Waiting"
 		return "Hauling" if unit.job == Job.DELIVER else "Returning"
-	if _load_count(i) >= Ledger.ROBOT_CAPACITY:
+	if _load_count(i) >= _game.book.robot_capacity():
 		return "Full"
 	if unit.goal == EMPTY:
 		return "Idle" if unit.retry > .6 else "Scanning"
@@ -107,19 +225,23 @@ func activity(i: int) -> String:
 func status() -> String:
 	var labels := PackedStringArray()
 	for i in _game.book.robots:
-		labels.append("%d · %s %d/%d" % [i+1, activity(i), _load_count(i), Ledger.ROBOT_CAPACITY])
+		labels.append("%d · %s %d/%d" % [i+1, activity(i), _load_count(i), _game.book.robot_capacity()])
 	return "     ".join(labels)
 
 
 func in_threshold(door) -> bool:
 	for i in _game.book.robots:
+		if i == held or Levels.below(_units[i].p):
+			continue
 		var gap: Vector2 = door.offsets(_units[i].p)
-		if gap.x < _game.doors.HALF_WIDTH and gap.y < .4:
+		if gap.x < door.half_width and gap.y < .4:
 			return true
 	return false
 
 
 func point(index: int) -> Vector3:
+	if index == held:
+		return carried.global_position
 	return _units[index].body.global_position + Vector3.UP * .12
 
 
@@ -128,7 +250,9 @@ func focus() -> int:
 	var best := .98
 	var result := -1
 	for i in range(_game.book.robots):
-		if _units[i] == _passenger or Levels.layer(_units[i].p) != _game.level:
+		if i == held or _units[i] == _passenger or Levels.layer(_units[i].p) != _game.level:
+			continue
+		if Levels.below(_units[i].p) != _game.catacombs.inside():
 			continue
 		var d := point(i) - eyes.global_position
 		var score := -eyes.global_basis.z.dot(d.normalized())
@@ -164,16 +288,19 @@ func _station(index: int, at: Vector2, area: int) -> void:
 	unit.area = area
 	unit.p = at
 	# A brief stop on recall leaves time to take items by hand.
-	unit.release(2.0 if _load_count(index) >= Ledger.ROBOT_CAPACITY else 0.0)
-	unit.cooldown = INTERVAL
+	var full := _load_count(index) >= int(_game.book.robot_capacity())
+	unit.release(2.0 if full else 0.0)
+	unit.cooldown = _game.book.robot_interval()
 	_place(unit)
-	_signal_lamp(unit, _load_count(index) >= Ledger.ROBOT_CAPACITY)
+	_signal_lamp(unit, full)
 
 
-func deploy(index: int) -> void:
-	if index < 0 or index >= _game.book.robots:
-		return
+func deploy(index: int) -> bool:
+	if index < 0 or index >= _game.book.robots or index == held:
+		return false
 	var here: Vector2 = _game.plan()
+	if Levels.below(here):
+		return false
 	var unit := _units[index]
 	var previous := unit.area
 	unit.area = _game.area_at(here)
@@ -193,15 +320,21 @@ func deploy(index: int) -> void:
 					break
 			if clear:
 				_station(index, p, unit.area)
-				return
+				return true
 	unit.area = previous
 	if not unit.body.visible:
 		_station(index, here, _game.area_at(here))
+		return true
 	_game.notify("Find a clear patch of floor", 1.5)
+	return false
 
 
 func _eligible(unit: Unit, piece) -> bool:
-	if not piece or not piece.mesh.visible or piece.mesh.position.y - Levels.surface(piece.p) > .08 or Levels.layer(piece.p) != Levels.layer(unit.p):
+	if not piece or not piece.mesh.visible or Levels.layer(piece.p) != Levels.layer(unit.p):
+		return false
+	if Levels.below(piece.p) != Levels.below(unit.p):
+		return false
+	if piece.mesh.position.y - Levels.surface(piece.p) > .08:
 		return false
 	if _game.book.sack_heads.has(piece.id) or _game.loose.is_decor(piece.id):
 		return false
@@ -214,16 +347,34 @@ func _eligible(unit: Unit, piece) -> bool:
 func _start_cell(unit: Unit) -> Vector2i:
 	# Two sweepers meeting nose to nose can snap to overlapping grid cells.
 	# Leave via the nearest free cell on this side of the other machine.
-	var grid: AStarGrid2D = _game.grid
-	var base: Vector2i = _game._nearest_cell(unit.p)
+	var base := _cell(unit.p)
 	var best := base
 	var distance := .42
 	for x in range(-2, 3):
 		for y in range(-2, 3):
 			var cell := base + Vector2i(x, y)
-			var p := Vector2(cell) * grid.cell_size
+			var p := Vector2(cell) * _nav.cell_size
 			var d := p.distance_to(unit.p)
 			if d < distance and _free(unit, p) and _free(unit, unit.p.lerp(p, .5)):
+				best = cell
+				distance = d
+	return best
+
+
+func _cell(p: Vector2) -> Vector2i:
+	if not Levels.below(p):
+		return _game._nearest_cell(p)
+	# A piece against a tomb can round onto the first solid cell.
+	var base := Vector2i((p / _nav.cell_size).round())
+	if not _nav.is_point_solid(base):
+		return base
+	var best := base
+	var distance := REACH
+	for dx in range(-1,2):
+		for dy in range(-1,2):
+			var cell := base + Vector2i(dx,dy)
+			var d := p.distance_to(Vector2(cell)*_nav.cell_size)
+			if d < distance and _nav.is_in_boundsv(cell) and not _nav.is_point_solid(cell):
 				best = cell
 				distance = d
 	return best
@@ -232,25 +383,36 @@ func _start_cell(unit: Unit) -> Vector2i:
 func _prepare_routes(unit: Unit) -> void:
 	# Walls and furniture are static. Give the machines a private copy
 	# so a parked unit never blocks the player grid or Warden navigation.
+	for cell in _blocked:
+		_nav.set_point_solid(cell, false)
+	_blocked.clear()
+	var below := Levels.below(unit.p)
 	var grid: AStarGrid2D = _game.grid
-	if not _nav:
+	if not _grids.has(below):
 		_nav = AStarGrid2D.new()
 		_nav.region = grid.region
 		_nav.cell_size = grid.cell_size
+		if below:
+			var start := Vector2(-CryptPlan.LONG_WALL,-CryptPlan.SOUTH-CryptPlan.OFFSET)
+			var end := Vector2(CryptPlan.LONG_WALL,-36.-CryptPlan.OFFSET)
+			var first := Vector2i((start/grid.cell_size).floor())
+			_nav.region = Rect2i(first, Vector2i((end/grid.cell_size).ceil())-first+Vector2i.ONE)
 		_nav.diagonal_mode = grid.diagonal_mode
 		_nav.default_compute_heuristic = grid.default_compute_heuristic
 		_nav.default_estimate_heuristic = grid.default_estimate_heuristic
 		_nav.update()
-		for x in range(grid.region.position.x,grid.region.end.x):
-			for y in range(grid.region.position.y,grid.region.end.y):
+		for x in range(_nav.region.position.x,_nav.region.end.x):
+			for y in range(_nav.region.position.y,_nav.region.end.y):
 				var cell := Vector2i(x,y)
-				if grid.is_point_solid(cell):
+				var blocked := not CryptPlan.clear(Vector2(cell)*grid.cell_size) if below else grid.is_point_solid(cell)
+				if blocked:
 					_nav.set_point_solid(cell)
-	for cell in _blocked:
-		_nav.set_point_solid(cell, false)
-	_blocked.clear()
+		_grids[below] = _nav
+	_nav = _grids[below]
 	for door in _game.doors._barriers:
-		var half := Vector2(_game.doors.HALF_WIDTH,.33)
+		if below or door.exterior:
+			continue # Unkeyed gates admit a sweeper on approach.
+		var half := Vector2(door.half_width,.33)
 		_obstacle(door.center, half if door.across_x else Vector2(half.y,half.x))
 	if _passenger and _passenger != unit:
 		_obstacle(_landing, Vector2.ONE * (SEPARATION+.04), true)
@@ -278,7 +440,7 @@ func _search(unit: Unit) -> void:
 	# directly under the intake is still eligible if it is the last one.
 	var local := []
 	var remote := []
-	var stride := minf(3.8, unit.cooldown * SPEED * .7)
+	var stride := minf(3.8, unit.cooldown * _game.book.robot_speed() * .7)
 	for piece in _game.loose.motion._all.values():
 		if not _eligible(unit, piece):
 			continue
@@ -304,7 +466,7 @@ func _search(unit: Unit) -> void:
 			var room: int = _game.area_at(piece.p)
 			if cut_off.has(room) or not _free(unit, piece.p):
 				continue
-			var end := Vector2i((piece.p / _nav.cell_size).round())
+			var end := _cell(piece.p) if Levels.below(piece.p) else Vector2i((piece.p / _nav.cell_size).round())
 			if _nav.is_point_solid(end):
 				continue
 			var path := _nav.get_point_path(start, end)
@@ -320,11 +482,14 @@ func _search(unit: Unit) -> void:
 
 
 func _move(unit: Unit, destination: Vector2, stop: float, dt: float) -> bool:
-	var budget := dt * SPEED
+	var budget: float = dt * _game.book.robot_speed()
 	while budget > 0.0 and unit.next < unit.route.size() and unit.p.distance_to(destination) > stop:
 		var next := unit.route[unit.next]
 		var direction := next - unit.p
 		var updated := unit.p.move_toward(next, budget)
+		if not Levels.below(updated) and not _game.doors.robot_passage(updated):
+			_place(unit)
+			return false
 		if not _free(unit, updated):
 			# The other unit or a moving door has changed the route.
 			_place(unit)
@@ -355,7 +520,7 @@ func _advance(unit: Unit, dt: float) -> void:
 			if _game.book.vacuum(_units.find(unit), unit.goal):
 				piece.mesh.hide()
 				_game.loose.motion.remove(unit.goal)
-				unit.cooldown = INTERVAL
+				unit.cooldown = _game.book.robot_interval()
 				if unit.p.distance_to(_game.plan()) < 5.0:
 					_game.play("scrub1", -11, 1.3)
 			unit.release(.3)
@@ -402,8 +567,7 @@ func _handoff(unit: Unit, index: int) -> void:
 
 func _stop(level: int, index: int) -> Vector2:
 	# Leave a lane clear for a second sweeper waiting for the same car.
-	var side := Vector2.UP if level == 0 else Vector2.RIGHT
-	return Levels.STOPS[level] + side * (.5 if index == 1 else -.5)
+	return Levels.STOPS[level] + Vector2.UP * (.5 if index == 1 else -.5)
 
 
 func _cancel_ride() -> void:
@@ -433,6 +597,24 @@ func ride(delta: float) -> bool:
 	return true
 
 
+func _mausoleum(unit: Unit, index: int, below: bool) -> Vector2:
+	# Keep one lane for each robot. The work site determines the gate on
+	# both legs, even when the Warden moves while a load is in transit.
+	var gate: float = _game.catacombs.GATES[0 if unit.resume_at.x < 0 else 1]
+	return Vector2(gate + (-.5 if index == 0 else .5), -37.5-CryptPlan.OFFSET if below else -35.5)
+
+
+func _cross_gate(unit: Unit, exit: Vector2) -> void:
+	# Only the sealed section of the crypt uses a transition. The full
+	# flight of stairs and both approaches are travelled on the grid.
+	unit.release(_game.catacombs.CROSSING)
+	if not _game.catacombs.unlocked() or not _free(unit, exit):
+		return
+	unit.p = exit
+	_place(unit)
+	unit.body.reset_physics_interpolation()
+
+
 func _travel(unit: Unit, index: int, delta: float) -> void:
 	var selling := unit.job == Job.DELIVER
 	if selling:
@@ -450,7 +632,13 @@ func _travel(unit: Unit, index: int, delta: float) -> void:
 	var target: Vector2 = _game.warden_plan() if selling else unit.resume_at
 	var here := Levels.layer(unit.p)
 	var there := Levels.layer(target)
-	if here != there:
+	var below := Levels.below(unit.p)
+	if below != Levels.below(target):
+		target = _mausoleum(unit, index, below)
+		if unit.p.distance_to(target) < .21:
+			_cross_gate(unit, _mausoleum(unit, index, not below))
+			return
+	elif here != there:
 		target = _stop(here, index)
 		if unit.p.distance_to(target) < .21:
 			_board(unit, index, there)
@@ -465,7 +653,7 @@ func _travel(unit: Unit, index: int, delta: float) -> void:
 	if unit.next >= unit.route.size():
 		_prepare_routes(unit)
 		var start := _start_cell(unit)
-		var end: Vector2i = _game._nearest_cell(target)
+		var end := _cell(target)
 		_nav.set_point_solid(start, false)
 		unit.route = _nav.get_point_path(start, end)
 		unit.next = 0
@@ -478,19 +666,22 @@ func _travel(unit: Unit, index: int, delta: float) -> void:
 func tick(delta: float) -> void:
 	var riding := _passenger
 	ride(delta)
+	var capacity: int = _game.book.robot_capacity()
 	for i in range(_game.book.robots):
+		if i == held:
+			continue
 		var unit := _units[i]
-		unit.cooldown = maxf(0, unit.cooldown - delta)
+		unit.cooldown = clampf(unit.cooldown - delta, 0, _game.book.robot_interval())
 		unit.retry = maxf(0, unit.retry - delta)
 		if unit == riding:
 			continue
 		if unit.retry <= 0.0:
 			if unit.job == Job.SWEEP:
 				var count := _load_count(i)
-				if count < Ledger.ROBOT_CAPACITY and unit.goal == EMPTY:
+				if count < capacity and unit.goal == EMPTY:
 					_search(unit)
 				# Also deliver a partial load once this floor runs out of work.
-				if count >= Ledger.ROBOT_CAPACITY or (count > 0 and unit.goal == EMPTY):
+				if count >= capacity or (count > 0 and unit.goal == EMPTY):
 					unit.resume_at = unit.p
 					unit.job = Job.DELIVER
 					unit.release(0)
@@ -501,7 +692,7 @@ func tick(delta: float) -> void:
 		if unit.goal != EMPTY:
 			unit.brushes[0].rotate_y(delta * 10.0)
 			unit.brushes[1].rotate_y(-delta * 10.0)
-		_signal_lamp(unit, _load_count(i) >= Ledger.ROBOT_CAPACITY)
+		_signal_lamp(unit, _load_count(i) >= capacity)
 
 
 # Static details are batched by finish and shared between both machines.

@@ -8,7 +8,7 @@ The shop opens with the bag, lantern, wash kit and Warden cargo hold. Each new b
 
 | Purchase | Price | Change in play |
 | --- | ---: | --- |
-| Hand | Free | Left-click to take one piece. Right-click to nudge it. |
+| Hand | Free | Left-click to take a piece. Click again to throw it, or aim at the Warden to sell. Right-click nudges loose debris. |
 | Bag I | 5 gold | Take five pieces on a single trip. |
 | Bag II | 14 gold | Carry ten. The broom becomes available. |
 | Straw broom | 20 gold | Left-click to push one object within 3.2 m. Right-click to gather. Sorting opens. |
@@ -33,11 +33,11 @@ After you unlock the bench, **Order materials** at the Warden lists remaining sh
 
 ## Light and sound
 
-You start at **04:30**. A complete day and night last **16 minutes**. A **15-gold lantern** clips to the belt with ten minutes of holy oil. Middle-click or select the belt slot in **Tab → Inventory** to toggle the flame. Only the lit lantern burns oil. When ten minutes or less remain, a **5-gold flask** adds ten minutes. A full reserve lasts twenty minutes. The clock and oil pause while you browse menus.
+You start at **04:30**. A complete day and night last **16 minutes**. A **15-gold lantern** comes with ten minutes of holy oil. It occupies your left hand, leaving your right free for tools. Middle-click or select the lantern slot in **Tab → Inventory** to toggle the flame. Only the lit lantern burns oil. When ten minutes or less remain, a **5-gold flask** adds ten minutes. A full reserve lasts twenty minutes. The clock and oil pause while you browse menus.
 
 Use the up and down arrows in Inventory to set the scroll order. Set **Wheel** to **Skip** beside any item you prefer to select by hand. The wheel cycles through available items marked **On**. The bag holds your load through every switch.
 
-At 1,746 of 3,492 points the meter reads **50.00%**. Aim at the stationary Warden and **left-click** to deposit your load. Press **E** to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
+At 1,944 of 3,888 points the meter reads **50.00%**. Aim at the stationary Warden and **left-click** to deposit your load. Press **E** to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
 
 Equip the bell and left-click to mark the nearest accessible item on the floor or in storage. Right-click to silence it. The ring, plan and compass track the same piece for 12 seconds or until pickup. You can ring again after six seconds. If a piece is inside furniture, follow the compass to the marked handle. The bell skips rooms whose keys you still need. The mark moves with the item, even if your broom sends it into a different room. Each piece counts once toward 100%. After the last accessible piece, the bell locates unfinished washing and repairs. Selling rare finds is optional.
 
@@ -57,9 +57,19 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 
 **For fewer dump trips**, buy cargo upgrades at his post and tie nearby pieces into one sack. A sale fills the hold in inventory order. Each sack and each journal find uses one slot. At capacity the Warden leaves for one minute. Trade resumes when he docks. Away time is saved on exit.
 
-**For help in a busy room**, buy a floor robot at 25% (873 points) for 420 gold. The second costs 680. Each robot fills six slots in 48 seconds at best. Use **Tab → Call here** to set it to work nearby. Robots sweep their room first and follow open routes on the same floor. A full robot takes its load to the Warden. It also delivers a partial load when it runs out of reachable work.
+**For help in a busy room**, buy a floor robot at 25% (972 points) for 420 gold. The second costs 680. Use **Tab → Call here** to bring one nearby. For precise placement, free your hand and press **E** while aiming at the machine. You can take it through a door or ride the lift with it. Look at clear floor within 2.5 metres and left-click to set it down. Its load stays in the bin.
 
-**For automatic sales**, keep doors open along the route to the Warden and the lift. Robots ride the lift, sell what the Warden can hold and return to work. If he leaves, they wait to sell the rest. You earn gold and cleanup credit when they sell. Press **E** on a robot to take its cargo early and keep useful materials for the bench.
+**For automatic sales**, leave the side-room doors open. Robots work one floor at a time, starting in their own room. They use the unkeyed entrances and the freight lift on their own. A full bin or a floor with no reachable work sends a loaded robot to the Warden. It sells what fits, waits out any dump trips and returns to work. You earn gold and cleanup credit when it sells. Right-click the robot to take useful materials out early for the bench. For the 396 pieces below the graveyard, carry a machine through a mausoleum and set it down. It patrols all three chambers and climbs the stairs for deliveries. Its assigned post survives a reload. **Call here** works above ground.
+
+After buying one robot, open **Robot upgrades** at the Warden. Each purchase applies to the entire fleet, including a second machine bought later.
+
+| Upgrade | Stock | Rank I | Rank II |
+| --- | --- | --- | --- |
+| Bin capacity | 6 pieces | 8 pieces for 180 gold | 10 pieces for 360 gold |
+| Wheel drive | 0.75 m/s | 1 m/s for 220 gold | 1.25 m/s for 460 gold |
+| Suction | 8 seconds per piece | 6 seconds for 260 gold | 4.5 seconds for 540 gold |
+
+Suction sets the minimum time between pickups. A stock machine needs at least 48 seconds to fill its bin. With both suction ranks and both bin upgrades, it can gather ten pieces in 45 seconds. Wheel drive pays off on long trips from the roof or graveyard.
 
 **For a faster sweep**, put gold into the broom. Ranks increase reach, tempo, pushing force and the width of the stroke. At IV the brass-bound broom catches metal along the sides of its arc. The final broom reaches 6.5 m. The stonework still stops a stroke. Switch to your hand to take a single object within 2.5 m.
 

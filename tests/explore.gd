@@ -110,7 +110,7 @@ func ride(destination: int) -> void:
 	if not error.is_empty():
 		return
 	# Plan coordinates use +Y for north. Upper landings face south.
-	steer(Vector2.LEFT if game.level == 0 else Vector2(0, -1))
+	steer(Vector2.LEFT)
 	await physics_frame
 	observe()
 	var key := InputEventKey.new()
@@ -163,6 +163,7 @@ func run() -> void:
 	game.book.keys_held.fill(true)
 	game.book.opened.fill(true)
 	game.doors.reset()
+	game.doors.open_entrances()
 	var contents := game.book.bins.duplicate(true)
 	var elevated: Dictionary[Vector2i, Transform3D] = {}
 	for id: Vector2i in Temple.Ledger.Catalog.decor:
@@ -182,7 +183,7 @@ func run() -> void:
 		error = "Unexpected spawn %s" % prev
 	observe()
 	print("START | ", prev, " | capsule ", game.player.get_node("Body").shape.radius, " m radius | delta ", game.get_physics_process_delta_time())
-	for i in range(game.points.size()):
+	for i in range(Levels.CRYPT_PILE):
 		if not error.is_empty():
 			break
 		await walk_to(i)

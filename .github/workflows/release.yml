@@ -8,7 +8,7 @@ permissions:
 jobs:
   walls:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -30,7 +30,7 @@ jobs:
           "$engine" --headless --editor --import
           drivers=(/usr/share/vulkan/icd.d/lvp*.json)
           export VK_DRIVER_FILES="${drivers[0]}"
-          timeout 420 xvfb-run -a "$engine" --display-driver x11 --rendering-driver vulkan \
+          timeout 990 xvfb-run -a "$engine" --display-driver x11 --rendering-driver vulkan \
             --rendering-method forward_plus --audio-driver Dummy --resolution 640x360 \
             --fixed-fps 60 --script res://tests/wall_stability.gd -- --pixels
   release:
@@ -51,7 +51,7 @@ jobs:
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
           timeout 90 "$engine" --headless --fixed-fps 120 --script res://tests/wall_stability.gd
-          for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs; do
+          for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs exterior_doors crypt_wings throw robot_upgrades field_arms crypt_robots; do
             set -o pipefail
             timeout 360 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
@@ -68,7 +68,7 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/screens"
-          if timeout 780 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
+          if timeout 1200 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
               --resolution 1440x810 --fixed-fps 60 --script res://tests/controls.gd \
               -- --screens "$RUNNER_TEMP/screens"; then

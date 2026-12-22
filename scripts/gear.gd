@@ -11,6 +11,7 @@ uniform sampler2D oak : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D upholstery : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D brass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float bend = 0.0;
+uniform bool held = true;
 uniform vec3 has_map;
 void vertex() {
 	if (UV2.x > 3.5 && UV2.x < 4.5) {
@@ -21,7 +22,7 @@ void vertex() {
 	// Keep the view model on the camera side of the nearest wall. Preserve
 	// internal depth ordering and let the room's actual lamps light the mesh.
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	POSITION.z = mix(POSITION.z, POSITION.w, .92);
+	if (held) { POSITION.z = mix(POSITION.z, POSITION.w, .92); }
 }
 void fragment() {
 	vec3 base = COLOR.rgb;
@@ -66,6 +67,9 @@ void fragment() {
 }
 """
 
+const PACK_LAYER := 1 << 18
+const Arms := preload("res://scripts/field_arms.gd")
+var arms: Arms
 var _tool := MeshInstance3D.new()
 var _bag := MeshInstance3D.new()
 var _cargo := MeshInstance3D.new()
@@ -130,7 +134,30 @@ func _ready() -> void:
 	_glass.visible = true
 
 
+func bind(game) -> void:
+	arms = Arms.new()
+	add_child(arms)
+	arms.bind(game,self)
+	# The satchel hangs on the rear of the plate carrier. Use a separate
+	# layer so it cannot swing through the eyes when looking straight down.
+	_bag.reparent(game.player,false)
+	_bag.layers = PACK_LAYER
+	_cargo.layers = PACK_LAYER
+	game.eyes.cull_mask &= ~PACK_LAYER
+	var pack := _material.duplicate() as ShaderMaterial
+	pack.set_shader_parameter("held",false)
+	_bag.material_override = pack
+	_cargo.material_override = pack
+
+
+func action(kind: String) -> void:
+	if arms:
+		arms.action(kind)
+
+
 func set_accessories(lantern_owned: bool, lit: bool, bell_selected: bool) -> void:
+	if _lantern.visible and _flame.visible != lit:
+		action("light")
 	if lantern_owned and not _lantern.mesh:
 		_oil_lantern()
 	_lantern.visible = lantern_owned
@@ -239,13 +266,18 @@ func stride(speed: float, delta: float) -> void:
 			_clapper.rotation.x = 0.0
 	_shown_load = move_toward(_shown_load, _load, delta * 3.1)
 	if _bag.visible:
-		_bag.position = Vector3(-.795 * width - .014*sway, -.355*field + .012*bob, -.736)
-		_bag.rotation = Vector3(-.08, .71, .13 + .045*sway)
-		_bag.scale = Vector3.ONE * (.78 + .012*_bag_rank + .033*_shown_load)
+		_bag.position = Vector3(-.012*sway,1.432+.007*bob,.281)
+		_bag.rotation = Vector3(.046,0,.028*sway)
+		_bag.scale = Vector3.ONE*(1.+.012*_bag_rank+.032*_shown_load)
 		_cargo.position.y = lerpf(-.141, .006, pow(_shown_load, .57))
 		_cargo.visible = _shown_load > .0005
-	if not _tool.visible:
-		return
+	if _tool.visible:
+		_swing_pose(delta,width,field,sway,bob)
+	if arms:
+		arms.animate(delta,width,field,sway,bob)
+
+
+func _swing_pose(delta: float, width: float, field: float, sway: float, bob: float) -> void:
 	_cycle = minf(1.0, _cycle + delta / _seconds)
 	var press := smoothstep(.06, .35, _cycle) - smoothstep(.57, .87, _cycle)
 	var sweep := smoothstep(.14, .59, _cycle) - smoothstep(.59, 1.0, _cycle)

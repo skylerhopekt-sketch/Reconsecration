@@ -64,7 +64,7 @@ func wheel(button: MouseButton, expected: int) -> void:
 	await process_frame
 	check(game.mode == "walk" and game.book.equipped == expected,
 			"One wheel tick %d selects item %d" % [button, expected])
-	check(game.lamp.visible and game.book.lantern_lit, "Scrolling leaves the belt lantern lit")
+	check(game.lamp.visible and game.book.lantern_lit, "Scrolling leaves the left-hand lantern lit")
 
 
 func check_tool_order() -> void:
@@ -75,9 +75,9 @@ func check_tool_order() -> void:
 		check(book.tool_in_wheel(tool) and action_box("tool_toggle", tool).has_area(),
 				"Tool %d starts enabled for scrolling" % tool)
 	var second_row := action_box("equip", book.BROOM).get_center().y
-	var belt := action_box("lantern")
-	check(belt.has_area() and not action_box("tool_toggle", original.size()).has_area(),
-			"The belt lantern has no wheel toggle")
+	var lantern_slot := action_box("lantern")
+	check(lantern_slot.has_area() and not action_box("tool_toggle", original.size()).has_area(),
+			"The left-hand lantern has no wheel toggle")
 	# Reserve a different slot for the bell before buying it.
 	await click("tool_toggle", book.SURVEY_BELL)
 	await click("tool_down", book.SURVEY_BELL)
@@ -92,8 +92,8 @@ func check_tool_order() -> void:
 		await click("tool_up", book.WASH)
 		check(game.mode == "kit" and book.equipped == book.BROOM and book.tool_order[row] == book.WASH,
 				"Moving the wash kit to row %d keeps the inventory open and broom equipped" % row)
-	check(action_box("equip", book.WASH).get_center().y == second_row and action_box("lantern") == belt,
-			"The wash kit moves into the second row and the belt stays put")
+	check(action_box("equip", book.WASH).get_center().y == second_row and action_box("lantern") == lantern_slot,
+			"The wash kit moves into the second row and the lantern stays put")
 	await key(KEY_TAB)
 	# Hand, wash kit, broom, locked bell, roll. Cross the gap and wrap both ways.
 	await wheel(MOUSE_BUTTON_WHEEL_DOWN, book.ROLL)
@@ -141,7 +141,7 @@ func check_tool_order() -> void:
 	for tool in original:
 		await click("tool_toggle", tool)
 	check(original.all(book.tool_in_wheel) and book.tool_order == original and book.equipped == book.BROOM
-			and game.lamp.visible and action_box("lantern") == belt, "Restore the default wheel and lit lantern")
+			and game.lamp.visible and action_box("lantern") == lantern_slot, "Restore the default wheel and lit lantern")
 
 
 func capture(file: String) -> void:
@@ -225,11 +225,16 @@ func look_from(at: Vector3, subject: Vector3) -> void:
 
 
 func lift_menu() -> void:
-	await look_from(Vector3(-7.5,.03,9), Vector3(-10,1.5,9))
+	if not folder.is_empty():
+		await look_from(Vector3(0,.03,6.5), Vector3(0,2.42,.32))
+		await capture("Reconsecration-Threshold.png")
+		await look_from(Vector3(-4.2,.03,-2.03),Vector3(-8.15,2.3,-1.8))
+		await capture("Reconsecration-West-Passage.png")
+	await look_from(Vector3(-11.7,.03,-1.8), Vector3(-14.5,1.5,-1.8))
 	await key(KEY_E)
 	await physics_frame
 	await process_frame
-	check(game.mode == "lift", "Courtyard lift with E")
+	check(game.mode == "lift", "West passage lift with E")
 	await capture("Reconsecration-Lift.png")
 	await click("take_lift", 1)
 	check(game.mode == "ride", "Board the lift through a destination button")
@@ -240,17 +245,20 @@ func lift_menu() -> void:
 			break
 		game._physics_process(1.0/60.0)
 	check(game.level == 1 and game.mode == "walk", "The gallery landing")
+	if not folder.is_empty():
+		await look_from(Vector3(-10.6,5.63,-.73),Vector3(-10,7.45,-3.7))
+		await capture("Reconsecration-Choir-Doors.png")
 	await look_from(Vector3(-12.25,5.63,-8.24),Vector3(-26,7.9,-8.24))
 	await capture("Reconsecration-Gallery.png")
 	await look_from(Vector3(-19,5.63,-14.2),Vector3(-24,7.55,-22))
-	await capture("Reconsecration-Archive.png")
+	await capture("Reconsecration-Scriptorium.png")
 	await key(KEY_M)
 	check(game.hud.map_floor == 1, "Second floor map opens locally")
 	await capture("Reconsecration-Second-Floor.png")
 	await click("sheet", 2)
 	check(game.hud.map_floor == 2, "Switch to the roof plan")
 	await key(KEY_M)
-	await look_from(Vector3(-10,5.63,6.35), Vector3(-10,7,9))
+	await look_from(Vector3(-11.7,5.63,-1.8), Vector3(-14.5,7,-1.8))
 	await key(KEY_E)
 	await physics_frame
 	await process_frame
@@ -315,6 +323,17 @@ func shop_progression() -> void:
 	var prior: int = book.gold
 	await click("buy_oil")
 	check(book.gold == prior - 5 and not action_box("buy_oil").has_area(), "One flask fills the reserve")
+	check(not action_box("fleet").has_area(), "Hide fleet fittings until a robot is owned")
+	await click("buy_robot")
+	await click("fleet")
+	check(game.mode == "fleet" and book.robots == 1, "Open fleet fittings at the Warden")
+	var price: int = book.robot_upgrade_cost(0)
+	prior = book.gold
+	await click("buy_refit",0)
+	check(book.robot_capacity() == 8 and book.gold == prior - price, "Fit a larger bin for the displayed cost")
+	await capture("Reconsecration-Robot-Upgrades.png")
+	await key(KEY_ESCAPE)
+	check(game.mode == "tools", "Return to upgrades")
 
 
 func run() -> void:
@@ -454,9 +473,14 @@ func run() -> void:
 		check(game.lamp.visible and game.book.lantern_lit, "Lantern retained")
 		await key(KEY_TAB)
 	await click("lantern")
-	check(game.mode == "walk" and game.broom_equipped and not game.lamp.visible, "Independent belt slot")
+	check(game.mode == "walk" and game.broom_equipped and not game.lamp.visible, "Independent lantern slot")
 	check(game.held_button == MOUSE_BUTTON_NONE and game.pressed_button == MOUSE_BUTTON_NONE
 			and game.book.total_left() == before and game.wait == 0, "Menu clicks stay in menus")
+	if not folder.is_empty():
+		game.toggle_lantern()
+		await look_from(Vector3(-2.8,.03,-1.68),Vector3(-5.9,.12,-5.1))
+		await capture("Reconsecration-Equipment.png")
+		game.toggle_lantern()
 	await trade_with_cargo()
 	await look_from(Vector3(4.2,.03,23.4),Vector3(5.65,1.8,18.9))
 	await capture("Reconsecration-Lemon-Tree.png")
@@ -489,6 +513,12 @@ func run() -> void:
 			game.catacombs._hall.set_gas(true)
 			await look_from(Vector3(-8.5,-12.97,47.2),Vector3(-8.5,-11.7,58.2))
 			await capture("Reconsecration-Catacombs.png")
+			await look_from(Vector3(-20.24,-12.97,46.38),Vector3(-20.2,-11.96,56))
+			await capture("Reconsecration-Ossuary.png")
+			await look_from(Vector3(13.1,-12.97,46.44),Vector3(20,-11.6,54))
+			await capture("Reconsecration-Cistern.png")
+			await key(KEY_M)
+			await capture("Reconsecration-Catacomb-Map.png")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))

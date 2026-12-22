@@ -10,11 +10,11 @@ const REACH := 3.0
 const SITES := [
 	["West lancet", Vector3(-7.847, 2.62, -7.993), Vector3.RIGHT, Vector2(.39, .78)],
 	["East lancet", Vector3(7.847, 2.62, -12.007), Vector3.LEFT, Vector2(.39, .78)],
-	["Archive rose", Vector3(-27.295, 9, -19.15), Vector3.RIGHT, Vector2(.69, .69)],
+	["Scriptorium rose", Vector3(-27.295, 9, -19.15), Vector3.RIGHT, Vector2(.69, .69)],
 	["Roof oculus", Vector3(0, 16.84, -4.716), Vector3.BACK, Vector2(.49, .49)],
 	["Nave marble", Vector3(.5, .004, -6.5), Vector3.UP, Vector2(.494, .494)],
 	["Court paving", Vector3(-1.5, .004, 7.5), Vector3.UP, Vector2(.491, .491)],
-	["Archive paving", Vector3(-12.625, 5.604, -19.625), Vector3.UP, Vector2(.371, .371)],
+	["Scriptorium paving", Vector3(-12.625, 5.604, -19.625), Vector3.UP, Vector2(.371, .371)],
 	["Roof flagstone", Vector3(-5.40625, 15.604, -10.6413), Vector3.UP, Vector2(.4, .309)],
 	["Nave pew", Vector3(3.28, .73, -3.838), Vector3.BACK, Vector2(1.07, .207)],
 	["Court bench", Vector3(-6.628, .828, 9), Vector3.RIGHT, Vector2(1.16, .054)],
@@ -209,7 +209,7 @@ func _strip(key: String, z: float, a: Vector2, b: Vector2, width: float) -> void
 
 
 func _glazing(i: int, half: Vector2, fixed: bool) -> void:
-	# The two lancets and the archive rose reveal their original Blender
+	# The two lancets and the Scriptorium rose reveal their original Blender
 	# tracery when mended. The roof gains a new twelve-pointed glass light.
 	var radius := minf(half.x, half.y) * (.96 if i == 3 else .42)
 	for j in 12:

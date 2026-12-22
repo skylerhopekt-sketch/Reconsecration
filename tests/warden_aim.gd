@@ -60,7 +60,7 @@ func miss(point: Vector3, detail: String) -> void:
 	check(game.focus_kind != "warden" and not game.prompt().begins_with("Warden"), detail + " prompt")
 	await press(KEY_E)
 	if price > 0:
-		await click()
+		game.sell() # A failed trade check must leave the held item intact.
 	check(game.mode == "walk" and game.book.price() == price and game.book.gold == gold, detail + " interaction")
 	if game.mode != "walk":
 		game.open("walk")

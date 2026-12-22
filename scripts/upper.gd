@@ -27,13 +27,13 @@ func setup(game) -> void:
 	_grid = game.grid
 	_architecture = game.get_node("Architecture")
 	# Open the landing continuously into the gallery before carving out
-	# walls, choir stalls and archive stacks.
+	# walls, choir stalls and scriptorium stacks.
 	_region(-28, 3.5, -8.5, 26, false)
-	_region(-11.5, -.5, -8.5, 4, false)
+	_region(-12.9, .0, -8.5, 4, false)
 	_shell()
 	_bridge()
 	_gallery()
-	_archive()
+	_scriptorium()
 	_batch_meshes()
 	_architecture = null
 	_grid = null
@@ -90,17 +90,17 @@ func _wall_box(material: String, x: float, n: float, y: float, w: float, d: floa
 		_box("wall%d_%s" % [Plan.SCREEN_EAST, material], x+w*.25,n,y,w*.5,d,h)
 		return
 	var choir := Plan.NORTH if n == PARTITION else Plan.SOUTH
-	var archive := Plan.SOUTH if n == PARTITION else Plan.NORTH
+	var scriptorium := Plan.SOUTH if n == PARTITION else Plan.NORTH
 	if n != PARTITION and d > w:
 		choir = Plan.WEST if x < Plan.CHOIR_SCREEN else Plan.EAST
-		archive = choir
+		scriptorium = choir
 	var south := n - d * .5
 	var north := n + d * .5
 	var cut := clampf(PARTITION, south, north)
 	if south < cut:
 		_box("wall%d_%s" % [Plan.FACES[16][choir], material], x, (south + cut) * .5, y, w, cut - south, h)
 	if cut < north:
-		_box("wall%d_%s" % [Plan.FACES[17][archive], material], x, (cut + north) * .5, y, w, north - cut, h)
+		_box("wall%d_%s" % [Plan.FACES[17][scriptorium], material], x, (cut + north) * .5, y, w, north - cut, h)
 
 
 func _beam(material: String, a: Vector3, b: Vector3, w: float, d: float) -> void:
@@ -225,8 +225,11 @@ func _arch(a: Vector2, b: Vector2, peak: float, thick: float) -> void:
 			var t := k*.1
 			var p := spring.lerp(apex,t*t)
 			p.y = lerpf(3.35,peak,t)
-			_beam("stone3",last,p,thick,thick)
-			_beam("ivory",last-Vector3.UP*.10,p-Vector3.UP*.10,thick*.55,thick*.55)
+			# Seat the joints inside the next voussoir instead of laying
+			# two identical broad faces over one another at each join.
+			var depth := thick + .005 * ((k + int(side == a)) % 2)
+			_beam("stone3",last,p,thick,depth)
+			_beam("ivory",last-Vector3.UP*.10,p-Vector3.UP*.10,thick*.55,depth*.55)
 			last = p
 
 
@@ -239,19 +242,19 @@ func _shell() -> void:
 			if i in [4,21] or j in [3,26]:
 				paving = "slate"
 			_box(paving,-27.625+i*.75,3.875+j*.75,-.018,.744,.744,.036)
-	_wall(-27.82,14.75,.36,22.5)
-	_wall(-8.68,14.75,.36,22.5)
-	_wall(-18.25,25.82,19.12,.36)
-	_wall(-19.62,3.68,16.44,.36)
+	_wall(-27.82,14.75,.36,22.47)
+	_wall(-8.68,14.75,.36,22.47)
+	_wall(-18.25,25.82,19.09,.36)
+	_wall(-19.62,3.68,16.41,.36)
 	_wall(-26.825,13,1.65,.36)
 	_wall(-17.5,13,9,.36)
 	_wall(-8.92,13,.36,.36)
 	for n in [4.75,11.66]:
-		_wall(Plan.CHOIR_SCREEN,n,.34,2.5 if n < 6 else 2.32)
+		_wall(Plan.CHOIR_SCREEN,n,.34,2.46 if n < 6 else 2.32)
 	for x in [-24,-11]:
 		for side in [-2,2]:
 			_column(x+side,13)
-		_arch(Vector2(x-2,13),Vector2(x+2,13),5.34,.36)
+		_arch(Vector2(x-2,13),Vector2(x+2,13),5.34,.385)
 		_wall_box("stone2",x,13,5.83,4.01,.36,.74)
 	_arch(Vector2(-14,6),Vector2(-14,10.5),5.55,.33)
 	for n in [3.88,12.6]:
@@ -283,20 +286,36 @@ func _shell() -> void:
 			var n := rng.randf_range(4.55,24.8)
 			for k in 12:
 				var length := rng.randf_range(.34,2.7)*(1.-absf(k-5.5)*.068)
-				_wall_box("leak",edge,n+.075*k,3.28-length*.5,.037,.074,length)
+				_wall_box("leak",edge,n+.075*k,3.28-length*.5,.022+.005*patch,.074,length)
 
 
 func _bridge() -> void:
-	_block(-10,1.5,3,4,.29,-.29)
-	_box("slate",-10,1.5,-.145,3,4,.29)
-	for x: float in [-11.4,-8.6]:
-		_block(x,1.5,.2,4,1.23)
-		_box("stone3",x,1.5,.17,.2,4,.34)
-		_box("brass",x,1.5,1.21,.135,4,.06)
-		for i in 23:
-			_box("iron",x,-.47+i*.177,.76,.046,.046,.91)
-		for i in 4:
-			_box("stone2",x,.08+i*1.12,.78,.22,.22,1.06)
+	# The roof of the ground passage doubles as the choir's open loggia.
+	_block(-10.75,1.75,4.5,3.5,.29,-.29)
+	_box("stone2",-10.75,1.75,-.159,4.5,3.5,.262)
+	for i in 6:
+		for j in 5:
+			_box("slate" if i in [0,5] or j == 0 else "marble",-12.625+i*.75,.35+j*.7,-.015,.744,.694,.03)
+	# Balustrades stop at the east wall of the well, leaving the sill free.
+	_block(-10.65,.14,4.2,.23,1.33)
+	_block(-8.62,1.78,.23,3.45,1.33)
+	for end in [false,true]:
+		var length := 3.15 if end else 4.04
+		var at := Vector2(-8.62,.14)
+		var dir := Vector2.DOWN if end else Vector2.LEFT
+		var mid := at + dir*length*.5
+		_box("stone3",mid.x,mid.y,.16,.21 if end else length,length if end else .21,.32)
+		_box("brass",mid.x,mid.y,1.24,.12 if end else length,length if end else .12,.08)
+		var count := 18 if end else 23
+		for i in range(1,count):
+			var p := at + dir * (length*i/count)
+			_box("iron",p.x,p.y,.765,.055,.055,.895)
+			_box("brass",p.x,p.y,.82,.078,.078,.10)
+		for i in range(1,4):
+			var p := at + dir * (length*i/3.0)
+			_box("stone2",p.x,p.y,.794,.22,.22,1.02)
+			_box("ivory",p.x,p.y,1.34,.27,.27,.09)
+	_box("stone2",-8.62,.14,.7,.29,.29,1.4)
 	_wall_box("stone3",-10,3.68,4.77,2.9,.36,2.92)
 	_arch(Vector2(-11.36,3.55),Vector2(-8.64,3.55),4.78,.23)
 	_fitting("Rose of the north wall",Vector3(0,10.15,-29.82),Vector3(-10,4.98,-3.42),.24)
@@ -320,7 +339,7 @@ func _gallery() -> void:
 	for s in [-1,1]:
 		var n: float = 8.25+s*3.62
 		for x in [-23.46,-17.2]:
-			# Keep the entire western arch open to the archive aisle.
+			# Keep the entire western arch open to the scriptorium aisle.
 			if s > 0 and x < -20:
 				continue
 			_block(x,n,4.86,.79,1.57)
@@ -338,7 +357,7 @@ func _gallery() -> void:
 	_light(Vector3(-18.2,3.3,-11.45),"82bcff",3.2,6)
 
 
-func _archive() -> void:
+func _scriptorium() -> void:
 	for x in [-21.75,-15.5]:
 		_block(x,19.25,.96,4.5,3.06)
 		# Boards and backing stop inside each bay. The old full-length
@@ -347,7 +366,7 @@ func _archive() -> void:
 			var center := 17.6 + 1.1 * bay
 			_box("walnut",x,center,1.46,.17,1.002,2.92)
 			for i in 8:
-				_box("oak",x,center,.15+.4*i,.91,1.002,.066)
+				_box("oak",x,center,.15+.4*i,.91,1.012,.066)
 		for k in 5:
 			_box("walnut",x,17.05+1.1*k,1.53,.96,.10,3.06)
 		_box("brass",x,19.25,2.99,.98,4.55,.046)

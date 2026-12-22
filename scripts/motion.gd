@@ -3,6 +3,7 @@ extends RefCounted
 ## index as moving props, so targeting and collisions always agree.
 
 const Levels := preload("res://scripts/levels.gd")
+const ThrowArc := preload("res://scripts/throw_arc.gd")
 const CELL := 1.0
 const MAX_RADIUS := .27
 const SHOE := .31
@@ -23,6 +24,7 @@ class Piece:
 
 var _game
 var _loose
+var _flying: Array[ThrowArc] = []
 var _all: Dictionary[Vector2i, Piece] = {}
 var _cells: Dictionary = {}
 var _awake: Dictionary[Vector2i, Piece] = {}
@@ -36,6 +38,7 @@ var _resting := 0.0
 func rebuild(game, loose) -> void:
 	_game = game
 	_loose = loose
+	_flying.clear()
 	_all.clear()
 	_cells.clear()
 	_awake.clear()
@@ -49,44 +52,104 @@ func rebuild(game, loose) -> void:
 			var obj: MeshInstance3D = loose._props[k]
 			if not obj.visible:
 				continue
-			var body := Piece.new()
-			body.id = Vector2i(i, k - loose._offset[i])
-			body.mesh = obj
-			body.p = Levels.plan(obj.position)
-			body.yaw = obj.rotation.y
-			body.radius = clampf(loose._radii[k], .08, MAX_RADIUS)
-			body.on_furniture = loose.is_decor(body.id) and (obj.position.y - Levels.surface(body.p) > .36 or not loose._clear(body.p))
-			body.hard = i % 6 in [1, 4] or loose._types[k] == "Bottle"
-			match loose._types[k]:
-				"Sack":
-					body.mass = 2.6
-					body.drag = 7.0
-					body.radius = .225
-				"Bedroll", "Blanket", "SleepingMat", "CardboardMat":
-					body.mass = 3.2
-					body.drag = 8.0
-				"PaperCup", "FoodCarton", "Carton", "Newspaper", "DeskPapers", "SheetMusic", "Spectacles":
-					body.mass = .60
-				"SodaCan", "TinCan", "Bottle":
-					body.mass = .78
-					body.drag = 3.85
-				"Rag", "TrashBag":
-					body.drag = 6.4
-				"Pipe", "OldBook", "Pan", "Handwheel", "Gear":
-					body.mass = 1.52
-					body.drag = 5.5
-			if game.book.poses.has(body.id):
-				var pose: Vector3 = game.book.poses[body.id]
-				var point := Vector2(pose.x, pose.y)
-				if loose._clear(point):
-					body.on_furniture = false
-					body.p = point
-					body.yaw = pose.z
-					_display(body)
-				else:
-					game.book.poses.erase(body.id)
-			_all[body.id] = body
-			_insert(body, _cell(body.p))
+			var id := Vector2i(i, k - loose._offset[i])
+			_restore(_body(id, obj))
+	for id: Vector2i in game.book.poses:
+		if id.x == game.book.FRUIT:
+			_restore(_body(id, loose.add_lemon(id)))
+
+
+func _body(id: Vector2i, mesh: MeshInstance3D) -> Piece:
+	var body := Piece.new()
+	body.id = id
+	body.mesh = mesh
+	body.p = Levels.plan(mesh.position)
+	body.yaw = mesh.rotation.y
+	if id.x == _game.book.FRUIT:
+		body.radius = .091
+		body.mass = .67
+		body.drag = 3.7
+		return body
+	var k: int = _loose._offset[id.x] + id.y
+	body.radius = clampf(_loose._radii[k], .08, MAX_RADIUS)
+	body.on_furniture = _loose.is_decor(id) and (mesh.position.y - Levels.surface(body.p) > .36 or not _loose._clear(body.p))
+	body.hard = id.x % 6 in [1, 4] or _loose._types[k] == "Bottle"
+	match _loose._types[k]:
+		"Sack":
+			body.mass = 2.6
+			body.drag = 7.0
+			body.radius = .225
+		"Bedroll", "Blanket", "SleepingMat", "CardboardMat":
+			body.mass = 3.2
+			body.drag = 8.0
+		"PaperCup", "FoodCarton", "Carton", "Newspaper", "DeskPapers", "SheetMusic", "Spectacles":
+			body.mass = .60
+		"SodaCan", "TinCan", "Bottle":
+			body.mass = .78
+			body.drag = 3.85
+		"Rag", "TrashBag":
+			body.drag = 6.4
+		"Pipe", "OldBook", "Pan", "Handwheel", "Gear":
+			body.mass = 1.52
+			body.drag = 5.5
+	return body
+
+
+func _restore(body: Piece) -> void:
+	if _game.book.poses.has(body.id):
+		var pose: Vector3 = _game.book.poses[body.id]
+		var point := Vector2(pose.x, pose.y)
+		if _loose._clear(point):
+			body.on_furniture = false
+			body.p = point
+			body.yaw = pose.z
+			_display(body)
+		elif body.id.x == _game.book.FRUIT:
+			# A door may have closed on the saved spot.
+			body.p = _game.grid.get_point_position(_game._nearest_cell(point))
+			_display(body)
+		else:
+			_game.book.poses.erase(body.id)
+	_all[body.id] = body
+	_insert(body, _cell(body.p))
+
+
+func launch(id: Vector2i) -> bool:
+	var p: Vector2 = _game.plan()
+	if not _loose._clear(p):
+		# A boot may stand inside the nav mesh's extra half-cell clearance.
+		var found := false
+		for i in range(1, 65):
+			var at := p + Vector2.RIGHT.rotated(i * 2.39996) * (.09 * sqrt(i))
+			if _loose._clear(at):
+				p = at
+				found = true
+				break
+		if not found:
+			return false
+	if not _game.book.throw_hand(id, Vector3(p.x, p.y, 0)):
+		return false
+	var obj: MeshInstance3D = _loose.add_lemon(id) if id.x == _game.book.FRUIT else _loose.piece(id.x, id.y)
+	var body := _body(id, obj)
+	body.on_furniture = false
+	body.p = p
+	obj.rotation.y = 0.
+	_flying.append(ThrowArc.new(body, _game))
+	return true
+
+
+func _air_step(dt: float) -> void:
+	for i in range(_flying.size()-1, -1, -1):
+		var arc := _flying[i]
+		if not arc.step(_game, dt):
+			continue
+		_flying.remove_at(i)
+		arc.land()
+		var body: Piece = arc.body
+		_all[body.id] = body
+		_insert(body, _cell(body.p))
+		_awake[body.id] = body
+		_changed[body.id] = body
 
 
 func _cell(p: Vector2) -> Vector2i:
@@ -129,7 +192,7 @@ func nearby(p: Vector2, radius: float) -> Array[Piece]:
 func _contact(body: Piece, speed: float) -> void:
 	if _quiet > 0.0 or speed < 1.15:
 		return
-	var distance: float = body.p.distance_to(_game.plan())
+	var distance := body.mesh.global_position.distance_to(_game.player.global_position)
 	if distance > 8.0:
 		return
 	var sample := "tin" if body.hard else "paper"
@@ -274,16 +337,20 @@ func _display(body: Piece) -> void:
 	var room: int = _game.area_at(body.p)
 	var height := float(_game.layout["piles"][room * 6][2])
 	body.mesh.position = Levels.point(body.p, height)
+	if body.id.x == _game.book.FRUIT:
+		body.mesh.position.y += .10
 	body.mesh.rotation.y = body.yaw
 
 
 func step(old: Vector2, here: Vector2, dt: float) -> void:
 	_quiet = maxf(0.0, _quiet - dt)
 	_boots(old, here, dt)
-	if not _awake.is_empty():
+	if not _awake.is_empty() or not _flying.is_empty():
 		# At maximum speed a step covers at most 6 cm, less than one radius.
 		var steps := maxi(1, ceili(dt * 120.0 - .00001))
 		for n in range(steps):
+			if not _flying.is_empty():
+				_air_step(dt / steps)
 			_advance(dt / steps)
 		for body: Piece in _changed.values():
 			_display(body)

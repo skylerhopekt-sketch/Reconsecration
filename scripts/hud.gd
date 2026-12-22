@@ -40,8 +40,6 @@ var bench_menu := preload("res://scripts/bench_menu.gd").new()
 var portraits := preload("res://scripts/portraits.gd").new()
 var inspect_item := ""
 var inspect_at := Vector2.ZERO
-var shade: GradientTexture2D
-var base_shade: GradientTexture2D
 var hits: Array[Dictionary] = []
 var page := ""
 var note := 0
@@ -80,7 +78,7 @@ const MARKS := [
 	"IronStrap","WiltedBouquet","FontDebris","Sack","robot","roll","hold","journey"
 ]
 const MAIN_ITEMS := [
-	["hand","Hand","Take one piece","Nudge a piece"],
+	["hand","Hand","Take / throw","Nudge a piece"],
 	["broom","Broom","Push debris","Gather into bag"],
 	["survey","Survey Bell","Ring","Silence"],
 	["roll","Bag roll","Bag a clump","Untie a sack"],
@@ -89,7 +87,7 @@ const MAIN_ITEMS := [
 const AREAS := [
 	"nave", "hall", "council", "archive", "vestry", "laundry", "hall", "drawing",
 	"music", "bell", "font", "court", "graves", "graves", "graves", "altar",
-	"music", "archive", "bell"
+	"music", "archive", "bell", "altar", "graves", "font"
 ]
 const GLYPHS := {
 	"walk":"gate","quit":"quit","reset":"warning","restart":"restart","help":"help",
@@ -191,9 +189,12 @@ func _lantern_symbol() -> String:
 
 
 func _equipment(at: Vector2) -> void:
-	var hand := at-Vector2(63,0)
+	var hand := at
+	at -= Vector2(63,0)
 	var equipped: String = MAIN_ITEMS[book.equipped][0]
-	if book.equipped == book.HAND and book.hand.x >= 0:
+	if game.robots.held >= 0:
+		equipped = "robot"
+	elif book.equipped == book.HAND and book.hand.x >= 0:
 		equipped = book.kind(book.hand)
 	_badge(equipped,hand,23,BRIGHT)
 	_diamond(hand-Vector2(0,30),3.5,GOLD)
@@ -204,12 +205,12 @@ func _equipment(at: Vector2) -> void:
 		_icon("lock",lock,15,MUTED)
 	if book.equipped == book.WASH:
 		for i in 3:
-			_diamond(hand-Vector2(68-i*12,0),4,VERDIGRIS if game.suds > i else MUTED.darkened(.6))
+			_diamond(at-Vector2(68-i*12,0),4,VERDIGRIS if game.suds > i else MUTED.darkened(.6))
 	elif book.equipped == book.ROLL:
-		_label("×%d" % book.bags_left,hand.x-99,hand.y+5,58,15,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+		_label("×%d" % book.bags_left,at.x-99,hand.y+5,58,15,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
 	elif game.ping_time > 0 or (book.equipped == book.SURVEY_BELL and game.ping_wait > 0):
 		var seconds: float = game.ping_time if game.ping_time > 0 else game.ping_wait
-		_label("%d s" % ceili(seconds),hand.x-99,hand.y+5,58,15,BRIGHT if game.ping_time > 0 else MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
+		_label("%d s" % ceili(seconds),at.x-99,hand.y+5,58,15,BRIGHT if game.ping_time > 0 else MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _ready() -> void:
@@ -217,17 +218,6 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	plain = ThemeDB.fallback_font
 	serif = load("res://assets/display.ttf") if ResourceLoader.exists("res://assets/display.ttf") else plain
-	shade = GradientTexture2D.new()
-	shade.gradient = Gradient.new()
-	shade.gradient.colors = PackedColorArray([Color("06080bf0"), Color("06080b00")])
-	shade.fill_from = Vector2.ZERO
-	shade.fill_to = Vector2.DOWN
-	shade.width = 2
-	shade.height = 128
-	shade.gradient.add_point(.51, Color("06080b97"))
-	base_shade = shade.duplicate()
-	base_shade.fill_from = Vector2.DOWN
-	base_shade.fill_to = Vector2.ZERO
 
 
 func _art(path: String) -> Texture2D:
@@ -335,7 +325,7 @@ func _beacon() -> void:
 func _bell_marker() -> void:
 	var camera: Camera3D = game.eyes
 	var point: Vector3 = game.ping_point()
-	if Levels.layer(Levels.plan(point)) != game.level:
+	if Levels.layer(Levels.plan(point)) != game.level or Levels.below(Levels.plan(point)) != _below():
 		return
 	point += Vector3.UP*.32
 	if camera.is_position_behind(point):
@@ -367,8 +357,13 @@ func _compass(to_warden: bool) -> void:
 	_icon("warden" if to_warden else "survey",point-Vector2(47,0),29,BRIGHT)
 	var destination := 0 if to_warden else Levels.layer(Levels.plan(game.ping_point()))
 	var caption := "%.1f m" % game.guide_distance
-	if destination != game.level:
+	var target_below := not to_warden and Levels.below(Levels.plan(game.ping_point()))
+	if _below() and not target_below:
+		caption += "   ·   Exit to graveyard"
+	elif destination != game.level:
 		caption += "   ·   Lift to " + Levels.NAMES[destination].to_lower()
+	elif target_below and not _below():
+		caption += "   ·   Mausoleum"
 	_label(caption,point.x+28,point.y+5,285,15,PAPER)
 
 
@@ -410,6 +405,7 @@ func _draw() -> void:
 		"lift": _lift()
 		"map": _map()
 		"tools": _tools()
+		"fleet": _fleet()
 		"finds": _finds()
 		"documents": reader.draw(self,entering)
 		"notes": _notes()
@@ -438,8 +434,6 @@ func _walk() -> void:
 	var away: bool = book.voyage.away()
 	var handover: bool = load_count > 0 and _at_warden()
 	var to_warden: bool = game.guide_warden
-	draw_texture_rect(shade, Rect2(0, 0, size.x, 296), false)
-	draw_texture_rect(base_shade, Rect2(0, bottom-220, size.x, 220), false)
 	_badge(AREAS[game.area],Vector2(66,59),30,GOLD)
 	_label(game.catacombs.room_name() if _below() else room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_reconsecration(Vector2(112,82))
@@ -487,10 +481,10 @@ func _walk() -> void:
 		_center(game.toast, mid, bottom - 157, 670, 20, BRIGHT, serif)
 	_load(Vector2(60,bottom-55),load_count,full)
 	var guiding: bool = (not handover and not away) if to_warden else game.ping_time > 0
-	if guiding and not _below() and game.guide_distance > .05:
+	if guiding and game.guide_distance > .05:
 		_compass(to_warden)
 	var prompt: String = game.prompt()
-	if game.focus_kind.is_empty() and game.target >= 0 and game.target_slot >= 0:
+	if game.focus_kind.is_empty() and game.target >= 0 and game.target_slot >= 0 and not (book.equipped == book.HAND and book.hand.x >= 0):
 		var width := minf(656, serif.get_string_size(prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x)
 		_icon(book.kind(Vector2i(game.target, game.target_slot)),Vector2(mid-width*.5-28,bottom-55),40)
 	_center(prompt,mid,bottom-48,656,21,BRIGHT if game.focus_kind else IVORY,serif)
@@ -564,7 +558,7 @@ func _window(title: String, w: float, h: float, close: bool = true) -> Vector2:
 func _lift() -> void:
 	var p := _window("Freight lift",580,506)
 	_center("Choose a landing",p.x+290,p.y+121,426,16,PAPER)
-	var details := ["Fenced courtyard", "Choir Gallery   ·   Vestry Archive", "Above the nave"]
+	var details := ["Nave   ·   West passage", "Choir Gallery   ·   The Scriptorium", "Above the nave"]
 	draw_line(p+Vector2(74,186),p+Vector2(74,358),RULE,2)
 	for i in range(2,-1,-1):
 		var here: bool = i == game.level
@@ -845,7 +839,7 @@ func _kit_card(at: Vector2, index: int) -> void:
 		var text: String
 		if lamp:
 			icon = "middle_mouse" if i == 0 else "kit"
-			text = "Toggle light" if i == 0 else ("Oil   " + book.hours.reserve() if owned else "Belt slot")
+			text = "Toggle light" if i == 0 else ("Oil   " + book.hours.reserve() if owned else "Left hand")
 		else:
 			text = MAIN_ITEMS[index][i+2]
 		var row := at+Vector2(88+i*144,49)
@@ -1015,7 +1009,7 @@ func _kit() -> void:
 	if _below():
 		return
 	if book.robots:
-		_button(Rect2(p.x+1014,p.y+688,222,46),"Call here","call_robot")
+		_button(Rect2(p.x+1014,p.y+688,222,46),"Call here","call_robot",-1,game.robots.held < 0)
 	else:
 		_label("Visit the Warden" if book.robot_unlocked() else "Available at 25%",p.x+899,p.y+716,337,15,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
 	_button(Rect2(p.x+496,p.y+688,292,46),"Return to the temple","walk",-1,true,true)
@@ -1058,7 +1052,7 @@ func _controls(at: Vector2) -> void:
 		["wheel","Wheel","Cycle enabled tools"],["middle_mouse","Middle","Toggle lantern"],["map","M","Map and keyring"]],
 		[["warden","LMB","Deposit with the Warden"],["armory","E","Warden’s shop, lift or bench"],
 		["door","E","Doors, storage or repairs"],
-		["find","E","Recover a special find"],["robot","E","Take the robot’s load"],
+		["find","E","Recover a special find"],["robot","E / RMB","Move robot / unload"],
 		["kit","Tab","Inventory"],["pause","Esc","Pause or go back"]]
 	]
 	for side in 2:
@@ -1095,7 +1089,7 @@ func _controls(at: Vector2) -> void:
 
 func _help() -> void:
 	var p := _window("How to play",1080,762)
-	_center("Courtyard   ·   West lift to the upper floors   ·   East workbench for repairs   ·   Warden for the wash kit",p.x+540,p.y+119,974,17,PAPER)
+	_center("Lift inside the nave’s west wall   ·   Workbench in the east courtyard   ·   Wash kit at the Warden",p.x+540,p.y+119,974,17,PAPER)
 	_help_cycle(p+Vector2(0,168))
 	_controls(p+Vector2(180,290))
 	_button(Rect2(p.x+400,p.y+690,280,45),"Return to the temple","walk",-1,true,true)
@@ -1369,9 +1363,9 @@ func _offer_detail(item: String) -> String:
 		"roll":
 			return "%d empty bags   ·   Tie up to %d nearby pieces into one slot." % [book.bags_left,book.SACK_CAPACITY]
 		"robot":
-			return game.robots.status() if book.robots else "Robots haul to the Warden. Open doors along their route, or press E to unload early."
+			return game.robots.status() if book.robots else "Robots haul to the Warden. Open doors along their route, or use RMB to unload early."
 		"lantern":
-			return "Each flask gives ten minutes of light. Your belt holds twenty minutes." if book.lantern else "The belt lantern comes with ten minutes of holy oil. Middle click to save oil."
+			return "Each flask gives ten minutes of light. The lantern holds twenty minutes." if book.lantern else "The lantern comes with ten minutes of holy oil. Middle click to save oil."
 		"bell":
 			return "Mark debris, then grime and broken fittings. Each toll lasts 12 seconds."
 		"kit":
@@ -1395,6 +1389,8 @@ func _tools() -> void:
 	else:
 		_icon("warden",p+Vector2(63,66),57,GOLD)
 		_label("Warden",p.x+101,p.y+74,150,23,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	if book.robots:
+		_button(Rect2(p+Vector2(240,44),Vector2(181,45)),"Robot upgrades","fleet",-1,_at_warden(),true)
 	_icon("gold",p+Vector2(width-112,66),38,GOLD)
 	_label(str(book.gold),p.x+width-278,p.y+75,135,28,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
 	_rule(p.x+32,p.y+103,width-64)
@@ -1423,6 +1419,39 @@ func _tools() -> void:
 	_center(hint,mid,footer.y+27,width-80,17,BRIGHT if game.sales else PAPER,serif)
 	_rule(footer.x,footer.y+40,width-64)
 	_hold_offer(footer+Vector2(0,53),shelf+Vector2(0,height+53))
+
+
+func _fleet() -> void:
+	var p := _window("Robot upgrades", 919, 564)
+	_button(Rect2(p+Vector2(38,44),Vector2(168,44)),"Upgrades","back")
+	_icon("gold",p+Vector2(793,66),34,GOLD)
+	_label(str(book.gold),p.x+670,p.y+74,96,24,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
+	_rule(p.x+36,p.y+103,847)
+	_icon("robot",p+Vector2(162,255),195,IVORY)
+	_center("Salvage fleet",p.x+162,p.y+386,232,26,IVORY,serif)
+	_center("%d / %d robots" % [book.robots,book.MAX_ROBOTS],p.x+162,p.y+418,230,17,GOLD)
+	var stats := [book.ROBOT_CAPACITIES,book.ROBOT_SPEEDS,book.ROBOT_INTERVALS]
+	for i in 3:
+		var rank: int = book.robot_levels[i]
+		var price: int = book.robot_upgrade_cost(i)
+		var at := p+Vector2(295,126+116*i)
+		var format: String = ["%d pieces","%.2f m/s","%.1f s per piece"][i]
+		var value: String = format % stats[i][rank]
+		if price >= 0:
+			value += "    →    " + format % stats[i][rank+1]
+		draw_rect(Rect2(at,Vector2(589,102)),Color("1e2020"))
+		_label(["Bin capacity","Wheel drive","Suction"][i],at.x+23,at.y+39,233,24,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+		for j in 2:
+			_diamond(at+Vector2(226+j*20,31),6,GOLD if j < rank else MUTED.darkened(.55))
+		_label(value,at.x+23,at.y+74,334,17,PAPER)
+		if price < 0:
+			_icon("check",at+Vector2(431,51),27,VERDIGRIS)
+			_label("Fully fitted",at.x+458,at.y+56,120,17,VERDIGRIS)
+		else:
+			var active: bool = _at_warden() and book.gold >= price
+			_button(Rect2(at+Vector2(387,24),Vector2(180,54)),"%d gold" % price,"buy_refit",i,active,true)
+	_rule(p.x+36,p.y+484,847)
+	_center(game.sales if game.sales else "Each upgrade applies to every robot you own and every robot you buy.",p.x+460,p.y+525,846,18,BRIGHT if game.sales else PAPER,serif)
 
 
 func _restart() -> void:
@@ -1626,8 +1655,8 @@ func _upper_art() -> Texture2D:
 	for r in cells:
 		art.fill_rect(r.grow(7),Color("705e43"))
 	for r in cells:
-		var archive := map_floor == 1 and r.position.y < _on_paper(Vector2(0,13)).y
-		var color := Color("3f382e") if archive else Color("20404a") if map_floor == 1 else Color("253642")
+		var scriptorium := map_floor == 1 and r.position.y < _on_paper(Vector2(0,13)).y
+		var color := Color("3f382e") if scriptorium else Color("20404a") if map_floor == 1 else Color("253642")
 		art.fill_rect(r,color)
 		if (r.position.x+pitch/2) % 32 == 0:
 			art.fill_rect(Rect2i(r.position,Vector2i(1,pitch)),color.lightened(.1))
@@ -1635,7 +1664,7 @@ func _upper_art() -> Texture2D:
 			art.fill_rect(Rect2i(r.position,Vector2i(pitch,1)),color.lightened(.1))
 	# Trace a route from the lift to the far side of each room.
 	var start := Vector2i((Levels.STOPS[map_floor]/step).round())
-	for area in range(Levels.GROUND_ROOMS,book.rooms.size()):
+	for area in range(Levels.GROUND_ROOMS,Levels.CRYPT_ROOM):
 		var point: Vector2 = game.points[area*6+5]
 		if Levels.layer(point) != map_floor:
 			continue
@@ -1786,7 +1815,7 @@ func _upper_labels(sheet: Rect2, view: Rect2) -> void:
 	var north := _map_point(sheet,bounds.end-Vector2(5,5))
 	if view.grow(-30).has_point(north):
 		_badge("compass",north,25,GOLD)
-	for i in range(Levels.GROUND_ROOMS,book.rooms.size()):
+	for i in range(Levels.GROUND_ROOMS,Levels.CRYPT_ROOM):
 		if Levels.layer(game.points[i*6]) != map_floor:
 			continue
 		var y: float = [8.25,19.5,16.0][i-Levels.GROUND_ROOMS]
@@ -1809,12 +1838,12 @@ func _upper_labels(sheet: Rect2, view: Rect2) -> void:
 
 
 func _lift_pin(sheet: Rect2, view: Rect2) -> void:
-	var at := _map_point(sheet,Vector2(-10+Levels.STRIDE*map_floor,-9))
+	var at := _map_point(sheet,Levels.SHAFT + Vector2(Levels.STRIDE*map_floor,0))
 	if not view.grow(-7).has_point(at):
 		return
 	var marker := at
 	if map_floor == 0:
-		# A short leader leaves the courtyard's east-facing entrance visible.
+		# A short leader leaves the tower's east-facing entrance visible.
 		marker -= Vector2(42,0)
 	marker = marker.clamp(view.position+Vector2(19,19),view.end-Vector2(19,19))
 	var hover := _hit(Rect2(marker-Vector2(18,18),Vector2(36,36)),"lift_pin")
@@ -1831,7 +1860,16 @@ func _lift_pin(sheet: Rect2, view: Rect2) -> void:
 
 
 func _plan_markers(sheet: Rect2, view: Rect2) -> void:
-	if map_floor > 0:
+	if map_floor == 0:
+		# Extend the printed ground plan through the new west doorway.
+		for block in [Rect2(-16.3, 3.6, 8.2, 3.6),Rect2(-12.8, 2.96, 5.2, 2.32)]:
+			var start := _map_point(sheet,block.position)
+			var outline := Rect2(start,block.size*MAP_SCALE*zoom)
+			for inset in [0.,.16]:
+				var rect := outline.grow(-inset*MAP_SCALE*zoom).intersection(view)
+				if rect.has_area():
+					draw_rect(rect,GOLD if inset == 0. else Color("20404a"))
+	else:
 		_upper_labels(sheet,view)
 	_keyring(sheet,view)
 	_lift_pin(sheet,view)
@@ -1854,8 +1892,8 @@ func _area_list() -> void:
 	var view := _view()
 	draw_rect(Rect2(36,view.position.y,332,view.size.y),Color("101c22"))
 	_label("A R E A",50,view.position.y+24,100,13,GOLD)
-	var row_height: float = (view.size.y - 70.0)/book.rooms.size()
-	for i in book.rooms.size():
+	var row_height: float = (view.size.y - 70.0)/Levels.CRYPT_ROOM
+	for i in Levels.CRYPT_ROOM:
 		var room: Dictionary = book.rooms[i]
 		var row := Rect2(36,view.position.y+37+row_height*i,332,row_height)
 		var hover := _hit(row,"area",i)
@@ -1956,13 +1994,13 @@ func _map() -> void:
 
 
 func _action(action: String, index: int = -1) -> void:
-	if (action in ["tools","orders"] or action.begins_with("buy")) and not _at_warden():
+	if (action in ["tools","orders","fleet"] or action.begins_with("buy")) and not _at_warden():
 		return
 	if action == "orders" and not book.restore.unlocked:
 		return
 	if action == "buy" and book.locked(index):
 		return
-	if action.begins_with("buy_") and action not in ["buy_hold","buy_oil"] and action.trim_prefix("buy_") not in _shop_stock().offers:
+	if action.begins_with("buy_") and action not in ["buy_hold","buy_oil","buy_refit"] and action.trim_prefix("buy_") not in _shop_stock().offers:
 		return
 	if (action.begins_with("buy") or action in ["single","review","confirm","guide","station"]) and game.book.voyage.away():
 		return
@@ -1976,6 +2014,8 @@ func _action(action: String, index: int = -1) -> void:
 		"buy_hold": game.buy_hold()
 		"buy_roll": game.buy_roll()
 		"buy_robot": game.buy_robot()
+		"fleet": game.open("fleet")
+		"buy_refit": game.upgrade_robot(index)
 		"call_robot": game.call_robot()
 		"buy_oil": game.buy_oil()
 		"buy_lantern": game.buy_lantern()

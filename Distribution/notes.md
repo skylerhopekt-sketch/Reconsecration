@@ -1,20 +1,26 @@
-# The gates of XVIII
+# Under the burial chapel
 
-Download **Reconsecration-Windows.zip**, extract it, run **Reconsecration.exe** and press **Enter**. This offline Windows x64 playtest uses a fresh v7 save. Earlier files remain in place.
+Download **Reconsecration-Windows.zip**, extract it, run **Reconsecration.exe** and press **Enter**. This offline Windows x64 playtest starts a fresh v8 save. Earlier files remain in place.
 
-## Two ways into the dark
+## Three chambers beneath the graveyard
 
-- Find the **Grave Robber’s Key** and look for XVIII on the mausoleum gates. Use **E** at either gate. Selling the key preserves access. **M** shows the underground map. The chapel valve lights the burial galleries.
-- A full day takes 16 minutes. The belt lantern comes with ten minutes of holy oil. Middle click toggles the flame. Refills cost 5 gold at the Warden, up to twenty minutes on your belt.
-- Six gargoyles watch the porch and roof. Both the great bell and the roof bell ring with **E**. The candle wax is black.
-- Open **Tab → Character** to inspect the exorcist. Drag to turn and pan, scroll to zoom, right-click to reset.
+Claim the **Grave Robber’s Key** and look for XVIII on either mausoleum. Press **E** to enter. Turn the gas valve in the **Burial Chapel** and open **M** for the underground plan. To the west, the **Ossuary** holds four banks of stone chests. To the east, the **Cistern** opens around a sunken pool.
 
-## Salvage and restoration
+The catacombs have tripled in size. Each chamber holds **132 pieces**. All **396** count toward the temple meter. Carry a robot through either gate and set it down to work below. It can climb the stairs to sell and return to the vaults. Its work post survives a reload.
 
-- The Warden turns to face you. Dump runs and material orders take **one minute**. Robots carry their own loads to his post, ride the lift and wait if he is away. Keep their route open.
-- Aim at a sack to see its materials. The workbench can reclaim them directly, including glass from bottles and metal from gears. Other contents retain their value.
-- Wash one wall at a time. Scrub the three laundry sinks and all 84 graves individually. Replace boarded panes, cracked mirrors, broken graveyard paving and rotten wood floors.
-- The meter now covers 2,288 pieces, 157 wash targets and 36 repairs. Robots unlock at 25% and the Survey Bell at 50%.
-- The pew nest is reachable, the upstairs aisle is clear and shelf surfaces have been separated to prevent flicker. A softer rim marks bags. Room names remain on the HUD without the descriptions.
+## Doors and the west tower
 
-**Reconsecration-Project.zip** contains the Windows build, Godot source, Blender assets and generators, including the poseable priest in `Blender/Priest/priest.blend`. The separate HTML download is the earlier browser game.
+- Press **E** to open the south doors between the nave and courtyard. The second-floor entrance works the same way. Both start closed and need no key.
+- Follow the west passage near the south end of the nave to the indoor freight lift. Press **E** at the grille. The middle landing leads to the Choir Gallery and **The Scriptorium**. The Archive remains downstairs.
+- The dark bands at the top and bottom of the screen are gone. The entrance stonework and overlapping surfaces have been adjusted to reduce flicker.
+
+## Your hands and equipment
+
+- Left-click to take a loose item. While holding it, left-click again to throw it. Aim at the Warden and left-click to sell.
+- The pack rides on your back. Your left hand carries the lantern. The right works each tool, with animated sleeves and gloves.
+- At **25%**, buy a salvage robot from the Warden. Aim at the machine and press **E** with a free hand to lift it, even when its bin is full. Left-click clear floor within 2.5 metres to set it down. Right-click a robot on the floor to unload it.
+- The Warden’s **Robot upgrades** page offers two ranks each of bin capacity, wheel drive and suction. Both machines benefit from every purchase.
+
+The meter now covers **2,684 pieces**, **157 washes** and **36 repairs**, worth **3,888 points** in all.
+
+**Reconsecration-Project.zip** includes the Windows game, Godot source, Blender projects and model generators. The separate HTML download is the earlier browser edition.

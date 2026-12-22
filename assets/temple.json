@@ -104,7 +104,7 @@
     },
     {
       "id": "records",
-      "name": "Vestry Archive",
+      "name": "The Scriptorium",
       "note": "Rain has come through the slate. A black tide mark runs the length of the shelves.",
       "units": 32
     },
@@ -113,6 +113,21 @@
       "name": "Nave Roof",
       "note": "Wind rattles the lead around the skylights. Far below, the courtyard lies still.",
       "units": 26
+    },
+    {
+      "id": "chapel",
+      "name": "Burial Chapel",
+      "units": 22
+    },
+    {
+      "id": "ossuary",
+      "name": "Ossuary",
+      "units": 22
+    },
+    {
+      "id": "cistern",
+      "name": "Cistern",
+      "units": 22
     }
   ],
   "tools": [

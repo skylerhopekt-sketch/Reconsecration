@@ -4,6 +4,7 @@ extends Node3D
 ## Convert into Godot's Y-up coordinates only at the boundary of the 3D world.
 
 const Levels := preload("res://scripts/levels.gd")
+const CryptPlan := preload("res://scripts/crypt_plan.gd")
 const Upper := preload("res://scripts/upper.gd")
 const Roof := preload("res://scripts/roof.gd")
 const Ledger = preload("res://scripts/ledger.gd")
@@ -104,6 +105,8 @@ var marker_fade := 0.0
 
 
 func plan() -> Vector2:
+	if catacombs.inside():
+		return Levels.plan(player.position)
 	return Vector2(player.position.x + level * Levels.STRIDE, -player.position.z)
 
 
@@ -116,9 +119,13 @@ func world(p: Array) -> Vector3:
 
 
 func area_at(p: Vector2) -> int:
+	if Levels.below(p):
+		return Levels.CRYPT_ROOM + CryptPlan.zone(p)
 	match Levels.layer(p):
 		1: return 16 if p.y < 13.0 else 17
 		2: return 18
+	if p.x < -8.0 and p.x > -13.2 and p.y >= 0.0 and p.y <= 3.6:
+		return 0
 	var x := absf(p.x)
 	var east := p.x > 0.0
 	if p.y < -18.0:
@@ -144,7 +151,7 @@ func area_at(p: Vector2) -> int:
 
 func _geometry() -> void:
 	# The upper floors start solid. Only actual floor slabs open cells.
-	grid.region = GROUND_REGION.expand(Vector2i(ceil(170.0 / STEP), 0))
+	grid.region = GROUND_REGION.expand(Vector2i(ceil(170.0 / STEP), -ceil((Levels.VAULT_OFFSET + CryptPlan.SOUTH + 1) / STEP)))
 	grid.cell_size = Vector2.ONE * STEP
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
@@ -152,11 +159,33 @@ func _geometry() -> void:
 	grid.update()
 	grid.fill_solid_region(Rect2i(GROUND_REGION.end.x, grid.region.position.y,
 		grid.region.end.x - GROUND_REGION.end.x, grid.region.size.y), true)
+	# Keep the vaults disconnected from the overlying graveyard.
+	grid.fill_solid_region(Rect2i(grid.region.position, Vector2i(grid.region.size.x,
+		GROUND_REGION.position.y - grid.region.position.y)), true)
+	var edge := ceili(CryptPlan.LONG_WALL / STEP)
+	for y in range(grid.region.position.y, floori((-Levels.VAULT_OFFSET - 36) / STEP)):
+		for x in range(-edge, edge + 1):
+			var pos := Vector2i(x,y)
+			if CryptPlan.clear(Vector2(pos) * STEP):
+				grid.set_point_solid(pos, false)
 	var solids := Node3D.new()
 	solids.name = "Boundaries"
 	add_child(solids)
 	preload("res://scripts/camp.gd").fit_pew(layout["boxes"])
-	for pair: Array in layout["boxes"]:
+	var masonry := preload("res://scripts/nave_masonry.gd").new()
+	add_child(masonry)
+	masonry.fit($Architecture)
+	# Cut the west nave wall for the freight passage, preserving its lintel.
+	var boxes: Array = layout.boxes
+	for i in boxes.size():
+		if is_equal_approx(boxes[i][0][0],-8.155) and is_equal_approx(boxes[i][0][1],7.975):
+			boxes[i] = [[-8.155,.32,7.55],[.4,.64,15.1]]
+			boxes.append([[-8.155,9.455,7.55],[.4,12.99,15.1]])
+			boxes.append([[-8.155,1.8,9.25],[.4,2.32,11.7]])
+			break
+	for y in [.19,3.41]:
+		grid.fill_solid_region(Rect2i(cell(Vector2(-13,y-.52)),Vector2i(21,5)), true)
+	for pair: Array in boxes:
 		var at := world(pair[0])
 		var dimensions := world(pair[1]).abs()
 		# A body per obstacle lets the physics broad phase skip distant graves.
@@ -266,6 +295,8 @@ func _ping_label() -> String:
 	var bin := book.stored(ping_id)
 	if bin >= Ledger.ROBOT_BIN:
 		return "Salvage robot %d" % (bin - Ledger.ROBOT_BIN + 1)
+	if bin < 0 and loose.spot(ping_id.x,ping_id.y).y < -5.0:
+		return "Catacombs   ·   " + loose.label(ping_id.x, ping_id.y)
 	return storage.label(bin) if bin >= 0 else loose.label(ping_id.x, ping_id.y)
 
 
@@ -289,7 +320,8 @@ func _tick_ping(dt: float) -> void:
 		_end_ping()
 		return
 	var t := fmod((PING_SECONDS - ping_time) / 1.35, 1.0)
-	if book.stored(ping_id) >= 0 or Levels.layer(Levels.plan(ping_point())) != level:
+	var destination := Levels.plan(ping_point())
+	if book.stored(ping_id) >= 0 or Levels.layer(destination) != level or Levels.below(destination) != catacombs.inside():
 		pulse.hide() # The sight marker tracks the handle, even as the drawer slides.
 		return
 	pulse.position = loose.piece(ping_id.x, ping_id.y).position + Vector3.UP * .027
@@ -323,13 +355,22 @@ func buy_robot() -> void:
 	hud.queue_redraw()
 
 
+func upgrade_robot(index: int) -> void:
+	if mode != "fleet" or not targeting_warden() or not book.upgrade_robot(index):
+		return
+	play("tin2", -4, 1.16)
+	sales = "%s %s fitted to every robot" % [["Bin","Drive","Suction"][index],["","I","II"][book.robot_levels[index]]]
+	hud.queue_redraw()
+
+
 func call_robot() -> void:
 	if catacombs.inside():
 		return
 	if not book.robots:
 		return
 	next_robot %= book.robots
-	robots.deploy(next_robot)
+	if robots.held >= 0 or not robots.deploy(next_robot):
+		return
 	open("walk")
 	notify("Robot %d assigned here" % (next_robot + 1))
 	next_robot = (next_robot + 1) % book.robots
@@ -431,6 +472,9 @@ func ring_bell() -> void:
 	if id == NO_PING:
 		id = _nearest_work(plan())
 	if id == NO_PING:
+		if not catacombs.unlocked() and book.left.slice(Levels.CRYPT_PILE).max() > 0:
+			notify("Recover the Grave Robber’s Key to enter the mausoleums")
+			return
 		notify(key_hint() if book.total_left() > 0 else "The temple is clean   ·   Deliver the last load")
 		return
 	ping_id = id
@@ -467,6 +511,9 @@ func _guide() -> void:
 		path.clear()
 		last_goal = -1
 		return
+	if catacombs.inside() != Levels.below(destination):
+		var gate_x := -8.5 if (p.x + destination.x) <= 0 else 8.5
+		destination = Vector2(gate_x, -37.42 - Levels.VAULT_OFFSET if catacombs.inside() else -35.45)
 	if Levels.layer(destination) != level:
 		destination = Levels.STOPS[level]
 	var cell := _nearest_cell(p)
@@ -668,6 +715,8 @@ func _ready() -> void:
 	layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT))
 	_append_storey(Upper.SITES, 1)
 	_append_storey(Roof.SITES, 2)
+	for site: Vector2 in CryptPlan.SITES:
+		layout.piles.append([site.x,site.y - Levels.VAULT_OFFSET,.019])
 	for i in range(Levels.GROUND_ROOMS, book.rooms.size()):
 		layout.order.append(book.rooms[i].id)
 	if layout["piles"].size() != book.left.size():
@@ -679,6 +728,9 @@ func _ready() -> void:
 		storey.setup(self)
 	add_child(lift)
 	lift.setup(self)
+	var tower := preload("res://scripts/service_tower.gd").new()
+	add_child(tower)
+	tower.setup(self)
 	add_child(orchard)
 	orchard.setup(self)
 	add_child(workbench)
@@ -717,6 +769,7 @@ func _ready() -> void:
 	lantern_glow.light_size = .19
 	lantern_glow.position = Vector3(-.27, -.33, -.19)
 	eyes.add_child(lantern_glow)
+	gear.bind(self)
 	_sync_gear()
 	if book.hand.x >= 0:
 		_lift(book.hand.x, book.hand.y, false, true)
@@ -758,7 +811,12 @@ func open(page: String) -> void:
 		return
 	if mode == "ride" or (page == "lift" and not lift.under_reticle()):
 		return
-	if page in ["tools", "orders"]:
+	if page == "fleet" and book.robots == 0:
+		return
+	if page in ["tools", "orders", "fleet"]:
+		if robots.held >= 0:
+			notify("Set down the robot first")
+			return
 		if not targeting_warden():
 			return
 		focus_kind = "warden"
@@ -888,6 +946,9 @@ func _release_actions() -> void:
 
 
 func equip(index: int) -> void:
+	if robots.held >= 0 and index != Ledger.HAND:
+		notify("Set down the robot first")
+		return
 	if not book.can_equip(index):
 		return
 	_release_actions()
@@ -1146,6 +1207,14 @@ func _nearest_work(p: Vector2) -> Vector2i:
 
 func _focus_interaction() -> void:
 	focus_kind = ""
+	if catacombs.inside():
+		focus_index = robots.focus()
+		if focus_index >= 0:
+			focus_kind = "robot"
+			return
+		focus_index = catacombs.focus()
+		focus_kind = "catacombs" if focus_index >= 0 else ""
+		return
 	focus_paper = papers.focus() if level == 0 else ""
 	if not focus_paper.is_empty():
 		focus_index = -1
@@ -1167,6 +1236,10 @@ func _focus_interaction() -> void:
 		focus_kind = "bell"
 		return
 	if level > 0:
+		focus_index = doors.focus()
+		if focus_index >= 0:
+			focus_kind = "door"
+			return
 		_work_focus()
 		return
 	focus_index = storage.focus()
@@ -1197,6 +1270,11 @@ func _focus_interaction() -> void:
 
 
 func interact() -> void:
+	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs"]:
+		notify("Set down the robot first")
+		return
+	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document"]:
+		gear.action("turn" if focus_kind in ["door","catacombs"] else "open")
 	match focus_kind:
 		"catacombs":
 			catacombs.interact(focus_index)
@@ -1211,6 +1289,7 @@ func interact() -> void:
 				notify("Buy the wash kit from the Warden   ·   60 gold")
 		"repair":
 			if book.repair(focus_index):
+				gear.action("strike")
 				repairs.refresh()
 				play("tin2", -3, .79)
 				_restored("Restored   ·   " + repairs.label(focus_index))
@@ -1227,13 +1306,11 @@ func interact() -> void:
 				focus_kind = ""
 				focus_paper = ""
 		"robot":
-			var bin := Ledger.ROBOT_BIN + focus_index
-			var items: Array[Vector2i] = []
-			items.assign(book.bins[bin])
-			if items.is_empty():
-				notify("Robot bin empty")
-			elif _gather(items, false) == 0:
-				notify("Load full")
+			if robots.pick_up(focus_index):
+				gear.action("lift")
+				_release_actions()
+				target = -1
+				focus_kind = ""
 		"storage":
 			active_bin = focus_index
 			storage.show_bin(active_bin)
@@ -1245,6 +1322,7 @@ func interact() -> void:
 			open("tools")
 		"find":
 			if book.claim_find(focus_index):
+				gear.action("take")
 				find_models[focus_index].hide()
 				selected = focus_index
 				pickup = focus_index
@@ -1326,7 +1404,18 @@ func spill_bin() -> void:
 	hud.queue_redraw()
 
 
+func _unload_robot() -> void:
+	var items: Array[Vector2i] = []
+	items.assign(book.bins[Ledger.ROBOT_BIN + focus_index])
+	if items.is_empty():
+		notify("Robot bin empty")
+	elif _gather(items, false) == 0:
+		notify("Load full")
+
+
 func prompt() -> String:
+	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs"]:
+		return "LMB   ·   Set down robot" if robots.can_place() else "Robot in hand   ·   Aim at clear floor"
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
@@ -1358,8 +1447,8 @@ func prompt() -> String:
 			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
 			var state := robots.activity(focus_index)
 			if load_count == 0:
-				return "Empty   ·   Robot bin   ·   " + state
-			return "Unload robot   ·   %d / %d   ·   %s" % [load_count, Ledger.ROBOT_CAPACITY, state]
+				return "Empty   ·   E to move robot   ·   " + state
+			return "E to move   ·   RMB to unload   ·   %d / %d   ·   %s" % [load_count, book.robot_capacity(), state]
 		"storage":
 			var empty := book.bins[focus_index].is_empty() and bin_key(focus_index) < 0
 			return ("Empty   ·   " if empty else "Search   ·   ") + storage.label(focus_index)
@@ -1373,6 +1462,8 @@ func prompt() -> String:
 			if book.price() > 0:
 				return "Warden   ·   Deposit %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
 			return "Warden   ·   Equipment and upgrades"
+	if book.equipped == Ledger.HAND and book.hand.x >= 0:
+		return "Throw   ·   " + book.title(book.hand)
 	if warden.moving and guide_warden:
 		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
 	if target >= 0 and target_slot >= 0:
@@ -1400,7 +1491,7 @@ func _candidates(brushing: bool, many: bool) -> Array[Vector2i]:
 	for body in loose.motion.nearby(p, reach + .3):
 		var i := body.id.x
 		var j := body.id.y
-		if book.masks[i] & (1 << j):
+		if i != Ledger.FRUIT and book.masks[i] & (1 << j):
 			continue
 		var angle := 34.0
 		if brushing:
@@ -1443,6 +1534,9 @@ func _piece_visible(id: Vector2i, spot: Vector3) -> bool:
 
 
 func _pick() -> int:
+	if robots.held >= 0:
+		target_slot = -1
+		return -1
 	if book.equipped in [Ledger.SURVEY_BELL, Ledger.WASH]:
 		target_slot = -1
 		return -1
@@ -1459,10 +1553,31 @@ func _clear_hand() -> void:
 	carried = null
 
 
-func _lift(i: int, slot: int, brushing: bool, resumed: bool = false) -> void:
-	var source := orchard.fruit(0 if resumed else slot) if i == Ledger.FRUIT else loose.piece(i, slot)
-	if i != Ledger.FRUIT:
+func _throw_hand() -> void:
+	var id := book.hand
+	if not loose.motion.launch(id):
+		notify("Step onto clear ground", .9)
+		return
+	gear.action("throw")
+	_clear_hand()
+	if id.x != Ledger.FRUIT:
+		size_pile(id.x)
+	gear.fill_ratio(0.)
+	play("brush", -11, 1.42)
+	toast = ""
+	delivery_requested = false
+
+
+func _lift(i: int, slot: int, brushing: bool, resumed: bool = false, from_tree: bool = false) -> void:
+	if not resumed and not brushing:
+		gear.action("take")
+	var branch := i == Ledger.FRUIT and (resumed or from_tree)
+	var source := orchard.fruit(0 if resumed else slot) if branch else loose.piece(i, slot)
+	if not branch:
 		source.hide()
+		if i == Ledger.FRUIT:
+			loose.fallen.erase(Vector2i(i,slot))
+			source.queue_free()
 	var prop := MeshInstance3D.new()
 	prop.mesh = source.mesh
 	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1475,7 +1590,7 @@ func _lift(i: int, slot: int, brushing: bool, resumed: bool = false) -> void:
 	var tween := prop.create_tween().set_parallel()
 	var time := .22 if brushing else .28
 	var in_hand := book.levels[1] == 0
-	var destination := Vector3(.32, -.235, -.56) if in_hand else Vector3(-.28, -.39, -.43)
+	var destination := Vector3(.32, -.235, -.56) if in_hand else Vector3(.42, -.28, .13)
 	var factor := .18 / maxf(.12, prop.get_aabb().size.length()) if in_hand else .025
 	if resumed:
 		prop.position = destination
@@ -1529,6 +1644,8 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 		if hit == ping_id:
 			_end_ping()
 		_lift(i, hit.y, brushing)
+		if i == Ledger.FRUIT:
+			continue
 		size_pile(i)
 		if book.left[i] == 0:
 			var found := book.find_at(i)
@@ -1573,6 +1690,7 @@ func sell() -> void:
 		notify("Follow the gold arrow to Warden")
 		return
 	var count := mini(book.voyage.space(), book.cargo.size())
+	gear.action("give")
 	var gain := book.sell(count)
 	book.voyage.accept(count)
 	book.save_game()
@@ -1633,6 +1751,7 @@ func trade(all: bool = false) -> void:
 				gain += amount
 				slots += 1
 	if gain > 0:
+		gear.action("give")
 		book.voyage.accept(slots)
 		book.save_game()
 		sales = "Sold for %d gold" % gain
@@ -1679,7 +1798,7 @@ func _mouse(event: InputEventMouseButton) -> void:
 			if event.pressed:
 				# Only a new click on the Warden can sell cargo. A held or
 				# buffered broom stroke must never turn into a deposit.
-				deposit_requested = event.button_index == MOUSE_BUTTON_LEFT and focus_kind == "warden"
+				deposit_requested = robots.held < 0 and event.button_index == MOUSE_BUTTON_LEFT and focus_kind == "warden"
 				if deposit_requested:
 					held_button = MOUSE_BUTTON_NONE
 					pressed_button = MOUSE_BUTTON_NONE
@@ -1702,6 +1821,15 @@ func _use_tool() -> void:
 		button = held_button
 	if button == MOUSE_BUTTON_NONE:
 		return
+	if robots.held >= 0:
+		_release_actions()
+		if button == MOUSE_BUTTON_LEFT and robots.place():
+			gear.action("set")
+		return
+	if button == MOUSE_BUTTON_RIGHT and focus_kind == "robot":
+		_release_actions()
+		_unload_robot()
+		return
 	# The reticle is on the Warden. Suppress leftover strokes aimed at the floor.
 	if button == MOUSE_BUTTON_LEFT and focus_kind == "warden":
 		pressed_button = MOUSE_BUTTON_NONE
@@ -1715,11 +1843,14 @@ func _use_tool() -> void:
 	var full := book.trash + book.scrap >= book.capacity()
 	match book.equipped:
 		Ledger.HAND:
+			if primary and book.hand.x >= 0:
+				_throw_hand()
+				return
 			if focus_kind == "lemon" and primary:
 				if full:
 					notify("Load full", .85)
 				elif book.pick_lemon(focus_index):
-					_lift(Ledger.FRUIT, focus_index, false)
+					_lift(Ledger.FRUIT, focus_index, false, false, true)
 					orchard.refresh()
 					gear.fill_ratio(float(book.cargo.size()) / book.capacity())
 					play("paper1", -6, 1.15)
@@ -1734,6 +1865,7 @@ func _use_tool() -> void:
 					collect(target)
 			else:
 				var forward := Vector2(-sin(player.rotation.y), cos(player.rotation.y))
+				gear.action("push")
 				loose.motion.nudge(Vector2i(target, target_slot), forward)
 		Ledger.BROOM:
 			if not primary and full:
@@ -1749,6 +1881,7 @@ func _use_tool() -> void:
 			if primary:
 				var count := loose.wrap_clump(id)
 				if count > 0:
+					gear.action("pack")
 					if book.stored(ping_id) >= Ledger.SACK_BIN:
 						ping_id = id
 					_sync_gear()
@@ -1757,6 +1890,7 @@ func _use_tool() -> void:
 				else:
 					notify("Gather two or more loose pieces together")
 			elif loose.untie(id):
+				gear.action("open")
 				play("paper1")
 				notify("Sack opened")
 			else:
@@ -1864,7 +1998,7 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	if catacombs.tick(delta):
 		return
-	if player.position.y < Levels.HEIGHTS[level] - 2.0:
+	if not catacombs.inside() and player.position.y < Levels.HEIGHTS[level] - 2.0:
 		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)
 		_last_feet = player.position
 		player.velocity = Vector3.ZERO
@@ -1884,7 +2018,7 @@ func _physics_process(delta: float) -> void:
 			footfall = 0.0
 			stride = (stride + randi_range(1, 2)) % 3
 			var shoe := "carpet" if area in [1, 2, 3, 4, 6, 7, 8] else "stone"
-			play(("gravel" if level == 0 and here.y < 0 else shoe) + str(stride + 1), -7, randf_range(.94, 1.06))
+			play(("gravel" if level == 0 and here.y < 0 and not catacombs.inside() else shoe) + str(stride + 1), -7, randf_range(.94, 1.06))
 	gear.stride(old.distance_to(here) / maxf(delta, .0001) if player.is_on_floor() else 0.0, delta)
 	if station_order:
 		if book.levels[3] < 2:

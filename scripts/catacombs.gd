@@ -72,6 +72,9 @@ func reset() -> void:
 
 func room_name() -> String:
 	var p: Vector3 = _game.player.position
+	var wing := Hall.Plan.zone(Vector2(p.x,-p.z-Hall.Plan.OFFSET))
+	if wing:
+		return Hall.Plan.WINGS[wing]
 	if p.z < 45:
 		return "West stair" if p.x < 0 else "East stair"
 	if p.z < 49.5:
@@ -135,7 +138,6 @@ func interact(index: int) -> void:
 	_gate = index
 	_time = 0.0
 	_game._release_actions()
-	_game._end_ping()
 	_game.player.velocity = Vector3.ZERO
 	_game.dropoff = false
 	_game.target = -1
@@ -159,6 +161,8 @@ func _place(index: int) -> void:
 		player.position = Vector3(GATES[index], .03, 35.45)
 		player.rotation.y = -PI / 2 if index == 0 else PI / 2
 		_game.eyes.rotation.x = 0
+	_game.area = _game.area_at(_game.plan())
+	_game.last_goal = -1
 	_game._last_feet = player.position
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
@@ -178,20 +182,16 @@ func _cross() -> void:
 	_place(_gate)
 
 
-# Called after move_and_slide and before surface fall recovery. Surface jobs
-# continue, but a footstep here must never push a piece of trash overhead.
+# During normal play the same hand, broom and bag controls work on both
+# sides of the gate. Only the short descent masks input and movement.
 func tick(delta: float) -> bool:
-	if not _below and _gate < 0:
-		return false
-	_game.doors.tick(delta)
-	_game.robots.tick(delta)
-	_game.warden.tick(delta)
-	_game._tick_ping(delta)
-	_game.wait = maxf(0, _game.wait - delta)
-	_game.station_order = false
-	var use: bool = _game.tap
-	_game._release_actions()
 	if _gate >= 0:
+		_game.doors.tick(delta)
+		_game.robots.tick(delta)
+		_game.warden.tick(delta)
+		_game._tick_ping(delta)
+		_game.wait = maxf(0, _game.wait - delta)
+		_game._release_actions()
 		var previous := _time
 		_time += delta
 		_game.player.velocity = Vector3.ZERO
@@ -202,56 +202,66 @@ func tick(delta: float) -> bool:
 			_gate = -1
 			_veil.hide()
 		return true
-	if _game.player.position.y < HEIGHT - 2:
+	if _below and _game.player.position.y < HEIGHT - 2:
 		_place(0)
-	var travel: float = _game._last_feet.distance_to(_game.player.position) if _game.player.is_on_floor() else 0.
-	_game.gear.stride(travel / maxf(delta, .0001), delta)
-	_game.footfall += travel
-	if _game.footfall > 1.5:
-		_game.footfall = 0.
-		_game.play("stone%d" % randi_range(1,3), -6, randf_range(.75,.88))
-	var active := focus()
-	_game.focus_index = active
-	_game.focus_kind = "catacombs" if active >= 0 else ""
-	if use and active >= 0:
-		interact(active)
-	return true
+		return true
+	return false
 
 
 func draw_map(hud) -> void:
-	var p: Vector2 = hud._window("Catacombs", 850, 691)
-	var origin := p + Vector2(265, 383)
-	const SCALE := 19.0
+	const SCALE := 15.5
+	var p: Vector2 = hud._window("Catacombs", 1040, 674)
+	var origin := p + Vector2(520,131-36*SCALE)
 	var stone := Color("354344")
+	var player: Vector3 = _game.player.position
+	var area := Hall.Plan.zone(Vector2(player.x,-player.z-Hall.Plan.OFFSET))
 	for side in [-1,1]:
-		var center := origin + Vector2(side * 8.5, -9.2) * SCALE
-		var flight := Rect2(center - Vector2(1.6,4.8) * SCALE, Vector2(3.2,9.6) * SCALE)
-		hud.draw_rect(flight, stone)
-		hud.draw_rect(flight, hud.RULE, false)
+		var center := origin + Vector2(side*8.5,40.5)*SCALE
+		var flight := Rect2(center-Vector2(1.6,4.5)*SCALE,Vector2(3.2,9)*SCALE)
+		hud.draw_rect(flight,stone)
+		hud.draw_rect(flight,hud.RULE,false)
 		for i in 20:
-			var tread := center + Vector2(0, -.8 + i * .3) * SCALE
-			hud.draw_line(tread - Vector2(27,0), tread + Vector2(27,0), hud.RULE)
-		hud._icon("gate", center - Vector2(0,62), 32)
-		hud._center("West" if side < 0 else "East", center.x, p.y + 108, 94, 15, hud.GOLD)
-	var floor_rect := Rect2(origin + Vector2(-10.1,-5) * SCALE, Vector2(20.2,17.5) * SCALE)
-	hud.draw_rect(floor_rect, stone)
-	hud.draw_rect(floor_rect, hud.RULE, false)
-	for side in [-1,1]:
-		var bank := Rect2(origin + Vector2(-6.9 if side < 0 else 3.25,-.5) * SCALE, Vector2(3.65,9) * SCALE)
-		hud.draw_rect(bank, hud.INK)
-		hud.draw_rect(bank, hud.RULE, false)
-		for j in 4:
-			hud._icon("graves", bank.position + Vector2(35,23 + j * 42), 22, hud.MUTED)
-	hud.draw_rect(Rect2(origin + Vector2(-.83,2.45) * SCALE, Vector2(1.66,3.1) * SCALE), hud.INK)
-	hud._icon("wheel", origin + Vector2(0,Hall.WHEEL.z - 50) * SCALE, 26, hud.BRIGHT)
-	var at := origin + Vector2(_game.player.position.x,_game.player.position.z - 50) * SCALE
-	var tip := Vector2.UP.rotated(-_game.player.rotation.y)
-	hud.draw_circle(at, 9, hud.INK)
-	hud.draw_colored_polygon(PackedVector2Array([at + tip * 16, at + tip.rotated(2.35) * 10,
-		at - tip * 4, at + tip.rotated(-2.35) * 10]), hud.VERDIGRIS)
-	hud._label(room_name(), p.x + 515, p.y + 221, 309, 24, hud.IVORY, HORIZONTAL_ALIGNMENT_LEFT, hud.serif)
+			var tread := center+Vector2(0,-1.48+i*.3)*SCALE
+			hud.draw_line(tread-Vector2(21,0),tread+Vector2(21,0),hud.RULE)
+		hud._icon("gate",center-Vector2(0,48),31)
+		hud._center("West stair" if side < 0 else "East stair",center.x,p.y+120,121,15,hud.GOLD)
+	# Draw all three wings without a line across any open passage.
+	var span := Vector2(Hall.Plan.LONG_WALL*2,Hall.Plan.SOUTH-Hall.Plan.NORTH)
+	var floor_rect := Rect2(origin+Vector2(-Hall.Plan.LONG_WALL,Hall.Plan.NORTH)*SCALE,span*SCALE)
+	hud.draw_rect(floor_rect,stone)
+	hud.draw_rect(floor_rect,hud.RULE,false)
 	for i in 3:
-		var x := p.x + 535
-		var y := p.y + 272 + i * 56
-		hud._icon(["gate","graves","wheel"][i], Vector2(x,y), 32)
-		hud._label(["Mausoleum stair","Burial vaults","Gas valve"][i], x + 35, y + 6, 220, 17)
+		var x: float = origin.x + [0.,-20.2,20.2][i]*SCALE
+		var tint: Color = hud.VERDIGRIS if i == area else hud.PAPER
+		hud._center(Hall.Plan.WINGS[i],x,p.y+246,190,22,tint,hud.serif)
+		if i == area:
+			hud._diamond(Vector2(x,p.y+259),3.6,tint)
+	for wall: Rect2 in Hall.Plan.DIVIDERS+Hall.Plan.BANKS+Hall.Plan.TOMBS+Hall.Plan.PUMPS+[Hall.Plan.TOMB,Hall.Plan.BASIN]:
+		var rect := Rect2(origin+wall.position*SCALE,wall.size*SCALE)
+		hud.draw_rect(rect,Color("163237") if wall == Hall.Plan.BASIN else hud.INK)
+		hud.draw_rect(rect,hud.RULE,false)
+		if wall in Hall.Plan.BANKS or wall in Hall.Plan.TOMBS:
+			hud._icon("graves",rect.get_center(),23,hud.MUTED)
+		if wall == Hall.Plan.BASIN:
+			hud._icon("font",rect.get_center(),34,hud.VERDIGRIS)
+	hud._icon("wheel",origin+Vector2(0,Hall.WHEEL.z)*SCALE,25,hud.BRIGHT)
+	for i in _game.book.robots:
+		var robot: Vector3 = _game.robots.point(i)
+		if robot.y < -5. and i != _game.robots.held:
+			hud._badge("robot",origin+Vector2(robot.x,robot.z)*SCALE,11,hud.VERDIGRIS)
+	if _game.ping_time > 0:
+		var mark: Vector3 = _game.ping_point()
+		if mark.y < -5.0:
+			hud._badge("survey",origin+Vector2(mark.x,mark.z)*SCALE,13,hud.BRIGHT)
+	var at := origin+Vector2(player.x,player.z)*SCALE
+	var tip := Vector2.UP.rotated(-_game.player.rotation.y)
+	hud.draw_circle(at,9,hud.INK)
+	hud.draw_colored_polygon(PackedVector2Array([at+tip*16,at+tip.rotated(2.35)*10,
+		at-tip*4,at+tip.rotated(-2.35)*10]),hud.VERDIGRIS)
+	hud._rule(p.x+50,p.y+574,940)
+	hud._label(room_name(),p.x+54,p.y+626,241,24,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	for i in 4:
+		var x := p.x+324+i*178
+		var y := p.y+618
+		hud._icon(["gate","graves","wheel","font"][i],Vector2(x,y),28)
+		hud._label(["Mausoleum","Burial vaults","Gas valve","Basin"][i],x+26,y+6,126,16)

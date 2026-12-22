@@ -166,7 +166,7 @@ func check_obstructions() -> void:
 
 func run() -> void:
 	await load_scene()
-	check(game.doors._doors.size() == 8, "All eight doorways present")
+	check(game.doors._doors.size() == 10, "Eight gallery doors and two public entrances")
 	await check_locked_warden()
 	for i in Plan.ORDER:
 		await check_pair(i)

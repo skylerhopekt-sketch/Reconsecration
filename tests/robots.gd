@@ -57,6 +57,24 @@ func aim(point: Vector3) -> void:
 	game.eyes.rotation.x = atan2(delta.y, Vector2(delta.x, delta.z).length())
 
 
+func click(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	for down in [true, false]:
+		event.pressed = down
+		game._input(event)
+	await ticks(3)
+
+
+func lift_machine() -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_E
+	for down in [true, false]:
+		event.pressed = down
+		game._input(event)
+	await ticks(3)
+
+
 func watch() -> void:
 	var post: Transform3D = game.warden.global_transform
 	for offset: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT]:
@@ -86,6 +104,7 @@ func seek_beyond_nave(phase: String) -> void:
 	await ticks(90)
 	check(fleet.point(0).distance_to(start) > .4, phase + " starts moving in the cleared nave")
 	for frame in 600:
+		game.doors.tick(.1)
 		fleet.tick(.1)
 		var pos: Vector3 = fleet.point(0)
 		var at := Vector2(pos.x,-pos.z)
@@ -174,13 +193,14 @@ func freight(level: int) -> void:
 		if found:
 			break
 	check(found, "Stage freight")
-	var start: Vector2 = Levels.STOPS[level] + Vector2(0, 2)
+	var start := Vector2(70, 5.5) if level == 1 else Vector2(150, 5.5)
 	fleet._station(0, start, game.area_at(start))
 	var gold := book.gold
 	var aboard_down := false
 	var aboard_up := false
 	var called := false
 	for frame in 1750:
+		game.doors.tick(.1)
 		fleet.tick(.1)
 		var body: Vector3 = fleet._units[0].body.global_position
 		if fleet._passenger and body.y > .3 and body.y < Levels.HEIGHTS[level] - .3:
@@ -240,7 +260,7 @@ func recall() -> void:
 			var body: Vector3 = game.robots.point(i)
 			var p := Vector2(body.x,-body.z)
 			check(game.loose._clear(p) and (i == 1 or game.area_at(p) == 1), "Works within gallery while doors remain locked")
-		if game.book.bins[Ledger.ROBOT_BIN].size() == Ledger.ROBOT_CAPACITY:
+		if game.book.bins[Ledger.ROBOT_BIN].size() == game.book.robot_capacity():
 			break
 	check(game.book.bins[Ledger.ROBOT_BIN].size() == 6, "Recalled robot resumes work")
 
@@ -282,6 +302,31 @@ func work() -> void:
 	print("SWEEP | ", fleet.status(), " | travel (m) ", moved, " | full by frame ", when)
 
 
+func relocate() -> void:
+	var fleet = game.robots
+	var bin: Array = game.book.bins[Ledger.ROBOT_BIN].duplicate()
+	var gold: int = game.book.gold
+	aim(fleet.point(0))
+	await ticks(3)
+	await lift_machine()
+	check(fleet.held == 0 and fleet.carried.visible and not fleet._units[0].body.visible, "E carries a loaded robot")
+	if fleet.held != 0:
+		return
+	check(not fleet.deploy(0) and fleet.focus() < 0, "Cannot recall or target a carried machine")
+	game.eyes.rotation.x = .25
+	await click(MOUSE_BUTTON_LEFT)
+	check(fleet.held == 0 and not fleet.can_place(), "Aiming above the floor keeps the robot in hand")
+	aim(Levels.point(fleet._units[1].p))
+	check(not fleet.can_place(), "Other sweeper reserves its footprint")
+	var target := Vector2(-1.1, 2.5)
+	aim(Levels.point(target))
+	check(fleet.can_place(), "A clear patch of nave floor is available")
+	await click(MOUSE_BUTTON_LEFT)
+	check(fleet.held == -1 and fleet._units[0].p.distance_to(target) < .04 and not fleet.carried.visible,
+			"LMB places the machine under the reticle")
+	check(game.book.bins[Ledger.ROBOT_BIN] == bin and game.book.gold == gold, "Lifting preserves the unpaid load")
+
+
 func unload() -> void:
 	var contents: Array = game.book.bins[Ledger.ROBOT_BIN]
 	check(game.book.robots == 2 and contents.size() == 6, "Reload preserves ownership and loads")
@@ -293,16 +338,11 @@ func unload() -> void:
 	aim(game.robots.point(0))
 	await ticks(5)
 	check(game.robots.focus() == 0, "Aiming identifies the correct robot")
-	check(game.prompt().begins_with("Unload robot"), "Occupied robot offers unloading")
-	var event := InputEventKey.new()
-	event.keycode = KEY_E
-	event.pressed = true
-	game._input(event)
-	event.pressed = false
-	game._input(event)
-	await ticks(3)
-	check(contents.size() == 5 and game.book.cargo.size() == 1 and ids.has(game.book.hand), "E takes one with a bare hand")
+	await click(MOUSE_BUTTON_RIGHT)
+	check(contents.size() == 5 and game.book.cargo.size() == 1 and ids.has(game.book.hand), "RMB takes one with a bare hand")
 	check(game.book.gold == gold and game.book.total_left() == stock-1, "Transfer advances cleanup once")
+	await lift_machine()
+	check(game.robots.held == -1 and ids.has(game.book.hand), "An occupied hand cannot also carry a robot")
 
 
 func deliver() -> void:
@@ -316,6 +356,7 @@ func deliver() -> void:
 			expected += book.value(id)
 	book.voyage.accept(book.voyage.space() - 1)
 	for frame in 1000:
+		game.doors.tick(.1)
 		fleet.tick(.1)
 		if book.voyage.away():
 			break
@@ -325,6 +366,7 @@ func deliver() -> void:
 	for frame in 599:
 		game.tick_voyage(.1)
 		game.warden.tick(.1)
+		game.doors.tick(.1)
 		fleet.tick(.1)
 	check(book.voyage.away() and book.gold == gold and book.total_left() == stock - 1,
 			"Full hold sends Warden away and blocks all sales")
@@ -332,6 +374,7 @@ func deliver() -> void:
 	game.warden.tick(.11)
 	check(not book.voyage.away() and not game.warden.moving, "One-minute return")
 	for frame in 400:
+		game.doors.tick(.1)
 		fleet.tick(.1)
 		if book.gold == expected:
 			break
@@ -342,11 +385,42 @@ func deliver() -> void:
 			and saved.bins[Ledger.ROBOT_BIN].is_empty() and saved.bins[Ledger.ROBOT_BIN+1].is_empty(),
 			"Saved receipts contain no duplicate robot cargo")
 	for frame in 1000:
+		game.doors.tick(.1)
 		fleet.tick(.1)
 		if fleet._load_count(0) > 0 and fleet._load_count(1) > 0:
 			break
 	for i in 2:
 		check(fleet._load_count(i) > 0 and fleet._units[i].area == 1, "Robot resumes gallery patrol after haul")
+
+
+func refits() -> void:
+	var fleet = game.robots
+	var book: Ledger = game.book
+	for rank in [1,2]:
+		for choice in 3:
+			check(book.upgrade_robot(choice), "Fleet refit %d / %d" % [rank, choice])
+		fleet.reset()
+		var unit = fleet._units[0]
+		var start: Vector2 = unit.p
+		unit.route = PackedVector2Array([start+Vector2.UP*.5])
+		fleet._move(unit, unit.route[0], .05, .2)
+		check(is_equal_approx(start.distance_to(unit.p), .2 * Ledger.ROBOT_SPEEDS[rank]), "Drive refit affects travel")
+		check(unit.cooldown == Ledger.ROBOT_INTERVALS[rank], "Suction refit affects pickup interval")
+	fleet.reset()
+	var elapsed := 0.0
+	var old: int = fleet._load_count(0)
+	for frame in 900:
+		game.doors.tick(.1)
+		fleet.tick(.1)
+		elapsed += .1
+		var count: int = fleet._load_count(0)
+		if count > old:
+			check(elapsed >= 4.49 and count == old+1, "Upgraded collection rate holds during patrol")
+			old = count
+			elapsed = 0.
+		if count == 10:
+			break
+	check(old == 10 and fleet.activity(0) == "Full", "Upgraded bin fills to ten before delivery")
 
 
 func run() -> void:
@@ -360,9 +434,13 @@ func run() -> void:
 	check(game.focus_kind == "robot" and game.prompt().begins_with("Empty"), "New robot bin reads empty")
 	work()
 	await load_scene()
+	await relocate()
+	await load_scene()
+	check(game.robots._units[0].p.distance_to(Vector2(-1.1,2.5)) < .04, "Resume at the last placement")
 	await unload()
 	recall()
 	deliver()
+	refits()
 	game.restart()
 	check(game.book.robots == 0 and game.robots.focus() == -1, "Restart removes robots")
 	await cleared_nave()
@@ -370,5 +448,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if failures == 0:
-		print("PASS | tracking, sales, partial loads, 60-second trip, reload, E, recall, return patrol, doors, both freight decks")
+		print("PASS | tracking, sales, partial loads, 60-second trip, reload, carry, unload, refits, recall, patrol, doors, both freight decks")
 	quit(1 if failures else 0)

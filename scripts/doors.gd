@@ -1,6 +1,10 @@
 extends Node3D
-## Paired pocket doors sit inside the gallery partitions. The keyring controls
-## access. Once found, a key works from either side once unlocked.
+## Eight interior pairs use the keyring. The south portal and the gallery's
+## outside landing are unkeyed. Each threshold is measured in its own plan.
+const PortalWood := preload("res://scripts/portal_wood.gd")
+const Levels := preload("res://scripts/levels.gd")
+const SOUTH := 8
+const GALLERY := 9
 
 const REACH := 2.55
 const TRAVEL := 1.15
@@ -12,6 +16,10 @@ class Door:
 	var center: Vector2
 	var across_x: bool
 	var leaves: Array[StaticBody3D] = []
+	var half_width := HALF_WIDTH
+	var travel := TRAVEL
+	var exterior := false
+	var hold := 0.0
 	var opening := false
 	var progress := 0.0
 
@@ -21,9 +29,9 @@ class Door:
 		return delta if across_x else Vector2(delta.y, delta.x)
 
 	func place() -> void:
-		var travel := smoothstep(0.0, 1.0, progress) * TRAVEL
-		leaves[0].position.x = -HALF_WIDTH * .5 - travel
-		leaves[1].position.x = HALF_WIDTH * .5 + travel
+		var offset := smoothstep(0.0, 1.0, progress) * travel
+		leaves[0].position.x = -half_width * .5 - offset
+		leaves[1].position.x = half_width * .5 + offset
 
 var _game
 var _doors: Array[Door] = []
@@ -41,13 +49,56 @@ func setup(game) -> void:
 		_pair(leaf, Vector2(side * 19.9, 17.5), false)
 		_pair(leaf, Vector2(side * 18.7, 9.2), false)
 
+	var workshop := PortalWood.new()
+	_portal(workshop, Vector2(0, -.316), 1.98)
+	_portal(workshop, Vector2(Levels.STRIDE - 10.0, 3.68), 1.08)
 
-func _pair(mesh: ArrayMesh, point: Vector2, across_x: bool) -> void:
+
+func _portal(workshop: PortalWood, point: Vector2, width: float) -> void:
+	var south := _doors.size() == SOUTH
+	_pair(workshop.leaf(width), point, true, width)
+	var door := _doors.back() as Door
+	var casing := MeshInstance3D.new()
+	casing.name = "SouthFan" if south else "GalleryCasing"
+	casing.mesh = workshop.casing(width, south)
+	door.frame.add_child(casing)
+	# Cover the fixed timberwork too. A small thrown piece can reach the
+	# fanlight, or pass between the moving leaf and the gallery's west wall.
+	var head := Vector3(4.1, 2.55, .15) if south else Vector3(2.9, 2.98, .35)
+	_fixed(door, Vector3.UP * (3.25 + head.y*.5), head)
+	# Reserve the exposed handles on fully open leaves for every route.
+	var grid: AStarGrid2D = _game.grid
+	for sign_x in [-1.0,1.0]:
+		var span := workshop.jamb_width(south, sign_x)
+		_fixed(door, Vector3(sign_x*(width+span*.5), 1.625, 0), Vector3(span, 3.25, .305))
+		var at := point + Vector2(sign_x*(width-.1),0)
+		var margin := Vector2(.43,.48)
+		var first := Vector2i(((at-margin)/grid.cell_size).ceil())
+		var last := Vector2i(((at+margin)/grid.cell_size).floor())
+		grid.fill_solid_region(Rect2i(first,last-first+Vector2i.ONE), true)
+
+
+func _fixed(door: Door, center: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	collider.shape = box
+	body.position = center
+	body.add_child(collider)
+	door.frame.add_child(body)
+
+
+func _pair(mesh: ArrayMesh, point: Vector2, across_x: bool, width := HALF_WIDTH) -> void:
 	var door := Door.new()
 	door.center = point
+	door.exterior = _doors.size() >= SOUTH
+	if door.exterior:
+		door.half_width = width
+		door.travel = width - .205
 	door.across_x = across_x
 	door.frame.name = "Threshold%02d" % _doors.size()
-	door.frame.position = Vector3(point.x, 0, -point.y)
+	door.frame.position = Levels.point(point)
 	door.frame.rotation.y = 0.0 if across_x else PI * .5
 	add_child(door.frame)
 	for i in range(2):
@@ -60,7 +111,7 @@ func _pair(mesh: ArrayMesh, point: Vector2, across_x: bool) -> void:
 		leaf.add_child(panel)
 		var collider := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
-		shape.size = Vector3(HALF_WIDTH, 3.25, .116)
+		shape.size = Vector3(width, 3.25, .184 if door.exterior else .116)
 		collider.shape = shape
 		collider.position.y = 1.625
 		leaf.add_child(collider)
@@ -71,11 +122,20 @@ func _pair(mesh: ArrayMesh, point: Vector2, across_x: bool) -> void:
 	_barriers.append(door)
 
 
+func open_entrances() -> void:
+	_game.book.entrances.fill(true)
+	reset()
+
+
 func reset() -> void:
 	_barriers.clear()
 	for index in range(_doors.size()):
 		var door := _doors[index]
-		door.opening = not locked(index) and _game.book.opened[index]
+		door.hold = 0.0
+		if door.exterior:
+			door.opening = _game.book.entrances[index - SOUTH]
+		else:
+			door.opening = not locked(index) and _game.book.opened[index]
 		door.progress = 1.0 if door.opening else 0.0
 		door.place()
 		if not door.opening:
@@ -83,7 +143,7 @@ func reset() -> void:
 
 
 func locked(index: int) -> bool:
-	return not _game.book.keys_held[index]
+	return index < SOUTH and not _game.book.keys_held[index]
 
 
 func is_open(index: int) -> bool:
@@ -93,7 +153,7 @@ func is_open(index: int) -> bool:
 func blocks(point: Vector2) -> bool:
 	for door in _barriers:
 		var d := door.offsets(point)
-		if d.x < HALF_WIDTH and d.y < .33:
+		if d.x < door.half_width and d.y < .33:
 			return true
 	return false
 
@@ -115,7 +175,7 @@ func focus() -> int:
 		if depth < 0.0 or depth > nearest:
 			continue
 		var local := door.frame.to_local(from + aim * depth)
-		if absf(local.x) > HALF_WIDTH or local.y < .16 or local.y > 3.25:
+		if absf(local.x) > door.half_width or local.y < .16 or local.y > 3.25:
 			continue
 		var ray := PhysicsRayQueryParameters3D.create(from, from + aim * depth, 1, [_game.player.get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
@@ -131,28 +191,28 @@ func _warden_passage(door: Door) -> bool:
 	# on that route, giving the leaves enough time to slide clear.
 	var drone = _game.warden
 	var here := door.offsets(_game.warden_plan())
-	if here.x < 1.85 and here.y < .8:
+	if here.x < door.half_width + .55 and here.y < .8:
 		return true
 	if not drone.moving or here.length_squared() > 49.0:
 		return false
 	for i in range(drone._next, mini(drone._next + 23, drone._route.size())):
 		var d := door.offsets(drone._route[i])
-		if d.x < HALF_WIDTH and d.y < .22:
+		if d.x < door.half_width and d.y < .22:
 			return true
 	return false
 
 
 func _obstruction(door: Door) -> String:
 	var player := door.offsets(_game.plan())
-	if player.x < 1.64 and player.y < .46:
+	if player.x < door.half_width + .34 and player.y < .46:
 		return "Step clear of the threshold"
 	if _warden_passage(door):
 		return "The Warden needs passage"
-	if _game.robots.in_threshold(door):
+	if door.hold > 0 or _game.robots.in_threshold(door):
 		return "A robot is in the doorway"
-	for piece in _game.loose.motion.nearby(door.center, 1.65):
+	for piece in _game.loose.motion.nearby(door.center, door.half_width + .35):
 		var d := door.offsets(piece.p)
-		if d.x < HALF_WIDTH and d.y < .33:
+		if d.x < door.half_width and d.y < .33:
 			return "Sweep the threshold clear"
 	return ""
 
@@ -169,22 +229,64 @@ func interact(index: int) -> void:
 		if not reason.is_empty():
 			_game.notify(reason, 1.3)
 			return
-	if not _game.book.set_door(index, not door.opening):
+	if door.exterior:
+		_game.book.entrances[index - SOUTH] = not door.opening
+		_game.book.save_game()
+	elif not _game.book.set_door(index, not door.opening):
 		return
-	door.opening = not door.opening
-	if not door.opening and not door in _barriers:
-		_barriers.append(door)
+	_target(door, not door.opening)
 	_game.play("door", -5.0, .86 if door.opening else 1.07)
+
+
+func _target(door: Door, opening: bool) -> void:
+	door.opening = opening
+	if not opening and door not in _barriers:
+		_barriers.append(door)
+	elif opening and door.progress == 1.0:
+		# A second tap or a machine can reverse a close before the next tick.
+		_barriers.erase(door)
+
+
+func robot_passage(next: Vector2) -> bool:
+	# An autonomous trip may approach either unkeyed door. A robot waits
+	# outside the moving panels until the whole threshold is clear.
+	for i in [SOUTH, GALLERY]:
+		var door := _doors[i]
+		var d := door.offsets(next)
+		if d.x <= door.half_width and d.y < .45:
+			door.hold = .45
+			return door.progress >= 1.0
+	return true
+
+
+func _traffic(index: int, door: Door, dt: float) -> void:
+	# An automatic passage leaves the player's saved choice intact. A
+	# stalled unit or fallen object keeps the doors from closing over it.
+	if _game.book.entrances[index - SOUTH]:
+		door.hold = 0.0
+		return
+	var should_open := door.hold > 0.0 or _warden_passage(door)
+	door.hold = maxf(0, door.hold - dt)
+	if not should_open and door.progress > 0.0 and not _obstruction(door).is_empty():
+		should_open = true
+	if should_open != door.opening:
+		_target(door, should_open)
+		if door.offsets(_game.plan()).length() < 7.0:
+			_game.play("door", -8.0, .84 if should_open else 1.04)
 
 
 func tick(dt: float) -> void:
 	for index in range(_doors.size()):
 		var door := _doors[index]
+		if door.exterior:
+			_traffic(index, door, dt)
+			if not door.opening and door.progress == 0.0:
+				continue
 		if locked(index) or (door.opening and door.progress == 1.0):
 			continue
-		if not door.opening:
+		if not door.exterior and not door.opening:
 			var player := door.offsets(_game.plan())
-			if _warden_passage(door) or (door.progress > 0 and player.x < 1.64 and player.y < .45):
+			if _warden_passage(door) or (door.progress > 0 and player.x < door.half_width + .34 and player.y < .45):
 				if not _game.book.set_door(index, true):
 					continue
 				door.opening = true

@@ -12,6 +12,7 @@ class TestFurniture:
 		return "Oak drawer"
 
 class TestRobots:
+	var held := -1
 	func status() -> String:
 		return "1 unit   ·   0/6"
 
@@ -271,6 +272,8 @@ func _check_shop(branches: Array, offers: Array, orders := false) -> void:
 	}
 	if orders:
 		expected.append("orders")
+	if book.robots:
+		expected.append("fleet")
 	if "lantern" in offers and book.lantern and book.hours.oil <= book.Hours.FLASK and book.can_spend(book.Hours.PRICE):
 		expected.append("buy_oil")
 	for index in branches:
@@ -822,7 +825,7 @@ func _run() -> void:
 	await _documents()
 	await _survey()
 	await _landings()
-	for i in book.rooms.size():
+	for i in Levels.CRYPT_ROOM:
 		area = i
 		pickup = i
 		await _show_page("walk")
@@ -830,7 +833,7 @@ func _run() -> void:
 		await _show_page(screen)
 		assert(not hud.hits.is_empty())
 	await _show_page("map")
-	for i in book.rooms.size():
+	for i in Levels.CRYPT_ROOM:
 		await _click("area",i)
 		assert(hud.focused_area == i)
 		var view: Rect2 = hud._view()

@@ -160,7 +160,7 @@ func tip_everything() -> void:
 	for bin: int in Plan.KEYS:
 		game.book.claim_key(bin)
 		game.book.set_door(Plan.key_in(bin), true)
-	game.doors.reset()
+	game.doors.open_entrances()
 	await ticks(3)
 	var bins_with_items := 0
 	var emptied := 0

@@ -122,8 +122,7 @@ func run() -> void:
 			and not game.orchard.fruit(0).visible, "Two-minute growth timer replaces fruit with a bud")
 	check(not game.book.deposit(5,first) and game.book.hand == first, "Fruit cannot enter furniture")
 	await branch(1)
-	await click()
-	check(game.book.harvested == 1 and game.book.fruit_time[1] == 0., "Full hand leaves the next branch ripe")
+	check(not game.book.pick_lemon(1) and game.book.harvested == 1 and game.book.fruit_time[1] == 0., "Full hand leaves the next branch ripe")
 	check_work()
 
 	await resume()

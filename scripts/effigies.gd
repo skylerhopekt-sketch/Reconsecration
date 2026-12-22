@@ -11,6 +11,7 @@ var _game
 var _portrait: SubViewport
 var _figure: Node3D
 var _camera: Camera3D
+var _pack: MeshInstance3D
 var _frame: Rect2
 var _zoom := 0.0
 var _pan := 0.0
@@ -78,6 +79,11 @@ func _studio() -> void:
 	_detail(_figure, false)
 	_portrait.add_child(_figure)
 	_figure.rotation.y = REST_ANGLE
+	_pack = _game.gear._bag.duplicate() as MeshInstance3D
+	_figure.add_child(_pack)
+	_pack.position = Vector3(0,1.432,-.281)
+	_pack.rotation = Vector3(.046,PI,0)
+	_sync_pack()
 	_camera = Camera3D.new()
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.environment = Environment.new()
@@ -90,6 +96,20 @@ func _studio() -> void:
 	_light(Vector3(1, .64, -1), Color("bbd7ff"), 3.6)
 	_light(Vector3(1, .14, 1), Color("ccdfff"), .74)
 	_update_pose()
+
+
+func _sync_pack() -> void:
+	var live: MeshInstance3D = _game.gear._bag
+	var cargo := _pack.get_node("Salvage") as MeshInstance3D
+	if _pack.visible == live.visible and _pack.mesh == live.mesh and cargo.visible == _game.gear._cargo.visible and is_equal_approx(cargo.position.y,_game.gear._cargo.position.y):
+		return
+	_pack.mesh = live.mesh
+	_pack.visible = live.visible
+	_pack.scale = live.scale
+	cargo.mesh = _game.gear._cargo.mesh
+	cargo.visible = _game.gear._cargo.visible
+	cargo.position = _game.gear._cargo.position
+	_portrait.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _light(direction: Vector3, tint: Color, strength: float) -> void:
@@ -141,6 +161,7 @@ func draw_character(hud) -> void:
 	if not _portrait:
 		_studio()
 	if _portrait:
+		_sync_pack()
 		var mid := _frame.get_center()
 		for i in range(18, 0, -1):
 			hud.draw_circle(mid, 12.3 * i, Color("ab967108"))

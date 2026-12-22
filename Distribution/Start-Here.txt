@@ -4,7 +4,8 @@ Extract the ZIP and run Reconsecration.exe. Press Enter to begin.
 Esc opens controls and menus. Move with WASD, run with Shift, look with
 the mouse. Space jumps. Scroll through owned items or press Tab for your inventory.
 
-Hand         Left click takes one piece. Right click nudges it.
+Hand         Left click takes a piece. Click again to throw it.
+             Right click nudges loose debris.
 Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
 Bag roll     Left click a clump to bag it. Right click a sack to untie it.
@@ -12,10 +13,11 @@ Bag roll     Left click a clump to bag it. Right click a sack to untie it.
 Aim at the Warden’s armor and left-click to deposit what fits for gold.
 Press E to shop while keeping your cargo. Both work with any tool equipped.
 A candle sells for 5 gold, enough for the first five-slot bag.
-Bag II costs 14 more and unlocks the 20-gold broom. Middle click toggles
-the belt lantern. It comes with ten minutes of holy oil. The Warden sells
-refills for 5 gold. The lamp holds twenty minutes. A day lasts 16 minutes.
-Press X to find the Warden.
+Bag II costs 14 more and unlocks the 20-gold broom. Wear the bag on your
+back, carry the lantern in your left hand and work with your right.
+Middle click toggles the lantern. It comes with ten minutes of holy oil.
+The Warden sells refills for 5 gold. The lamp holds twenty minutes.
+A day lasts 16 minutes. Press X to find the Warden.
 New items appear in his shop as you unlock them.
 
 Tab > Character opens the exorcist model. Drag to turn, scroll to zoom.
@@ -30,14 +32,21 @@ hand or broom. Its contents take one slot and retain their full value.
 The Warden holds 60 slots. Upgrade the hold at his post. When he leaves
 for the dump, all trade stops for one minute. Check Tab for the timer.
 
-At 25%, buy a floor robot. Tab lets you call it to a room. It takes at
-least eight seconds per loose piece. Press E to take its six-slot load.
-It takes its own loads to the Warden and waits for him during trips.
-Keep doors open along the route. Robots can ride the freight lift.
-If idle, open a door or use Call here in an area with loose debris.
+At 25%, buy a floor robot. Tab lets you call it to a room. Aim at the
+machine with a free hand and press E to lift it with its load. Left-click
+clear floor within 2.5 metres to set it down. Right-click a robot on the
+floor to unload it yourself. Robots deliver to the Warden and wait while
+he is away. Keep the side-room doors open along their route.
+Robot upgrades at the Warden improve bin capacity, wheel drive and suction.
+Each purchase benefits both robots.
 At 50%, buy the Survey Bell to mark the nearest remaining item.
 
-Use E at the west courtyard lift for the second floor and roof.
+The south doors to the courtyard start closed. Press E on either side.
+Find the indoor lift down the west passage near the south end of the nave.
+Press E at the grille. The second floor opens onto a landing. Cross it and
+press E at the doors to the Choir Gallery. The Scriptorium lies beyond it.
+Both entrances work without a key. The top lift stop serves the roof.
+
 The Warden sells a bucket, soap and sponge together for 60 gold.
 Equip the wash kit. Hold left click to scrub a stain or the altar drawing.
 Right-click to dip the sponge. One dip lasts for three marks.
@@ -74,14 +83,18 @@ Press E at a matching door. The next key is somewhere beyond it.
 The Grave Robber’s Key opens both mausoleums marked XVIII. Once you find
 it, you can sell it and still use either gate. Press E to enter, M for
 the underground map. Find the gas valve in the chapel to light the vaults.
+The Burial Chapel, Ossuary to the west and Cistern to the east each hold
+132 pieces. To start a patrol below, carry a robot through either gate
+and set it down. It can climb the stairs to sell and return on its own.
+The work post saves when you place it. Call here works above ground.
 
 Press N for field notes. Esc opens the journal through Finds. The
 Documents tab is reserved for future pages. Aim at a special find and
 press E to take it immediately, even with a full bag and trash all around
 it. Keep or sell any of the 25 finds from the journal.
-All 2,288 pieces, 157 washable marks and 36 repairs count toward 100%.
+All 2,684 pieces, 157 washable marks and 36 repairs count toward 100%.
 The restored temple stays open for exploration.
 
 The game saves automatically in
-%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v7.json
+%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v8.json
 This playtest starts a fresh save. Earlier save files remain in place.

@@ -2,6 +2,7 @@ extends Node3D
 ## One physical prop per ledger bit. A collected piece keeps its place in the
 ## layout so a reload never rearranges the remaining rubbish.
 const Levels := preload("res://scripts/levels.gd")
+const CryptPlan := preload("res://scripts/crypt_plan.gd")
 const Plan := preload("res://scripts/storage_plan.gd")
 const Catalog := preload("res://scripts/salvage.gd")
 const Camp := preload("res://scripts/camp.gd")
@@ -23,6 +24,7 @@ var _sack_mesh := preload("res://scripts/bag_models.gd").sack()
 var _radii := PackedFloat32Array()
 var _types := PackedStringArray()
 var motion := preload("res://scripts/motion.gd").new()
+var fallen: Dictionary[Vector2i, MeshInstance3D] = {}
 var _selected: MeshInstance3D
 var _rim := ShaderMaterial.new()
 var _glow := StandardMaterial3D.new()
@@ -109,12 +111,14 @@ func _fits(p: Vector2, radius: float) -> bool:
 
 
 func _clear(p: Vector2) -> bool:
+	if Levels.below(p):
+		return CryptPlan.clear(p)
 	var cell := Vector2i((p / _grid.cell_size).round())
 	return _grid.region.has_point(cell) and not _grid.is_point_solid(cell) and not _game.doors.blocks(p)
 
 
 func is_decor(id: Vector2i) -> bool:
-	return id.y >= Catalog.variants[id.x].size()
+	return id.x == _game.book.FRUIT or id.y >= Catalog.variants[id.x].size()
 
 
 func _cluster(i: int, pool: Dictionary, decor: Array[Dictionary]) -> void:
@@ -199,7 +203,17 @@ func _arrange(room: int) -> void:
 			_rest[index] = obj.transform
 
 
+func add_lemon(id: Vector2i) -> MeshInstance3D:
+	var obj := MeshInstance3D.new()
+	obj.mesh = _game.orchard.lemon()
+	add_child(obj)
+	fallen[id] = obj
+	return obj
+
+
 func piece(i: int, s: int) -> MeshInstance3D:
+	if i == _game.book.FRUIT:
+		return fallen.get(Vector2i(i,s))
 	return _props[_offset[i] + s]
 
 
@@ -208,6 +222,8 @@ func label(i: int, s: int) -> String:
 
 
 func spot(i: int, s: int) -> Vector3:
+	if i == _game.book.FRUIT:
+		return piece(i,s).global_position
 	var index := _offset[i] + s
 	return _props[index].global_transform * _centers[index]
 
@@ -229,12 +245,17 @@ func nearest(p: Vector2) -> Vector2i:
 				continue # The sack lead is tracked instead.
 			var point: Vector3 = _game.container_point(bin) if bin >= 0 else spot(i, slot)
 			var at := Levels.plan(point)
+			if Levels.below(at) and not _game.catacombs.unlocked():
+				continue
 			var door := Plan.door_for_room(_game.area_at(at))
 			if door >= 0 and _game.doors.locked(door):
 				continue
 			var distance := p.distance_squared_to(at)
-			# Finish the current floor first. Other floors are reached by lift.
-			if Levels.layer(p) != Levels.layer(at):
+			# Prioritize this floor, then the lift. Survey across the burial
+			# gates only after every accessible surface room is clear.
+			if Levels.below(at) != Levels.below(p):
+				distance += 20000.0
+			elif Levels.layer(p) != Levels.layer(at):
 				distance = 10000.0 + at.distance_squared_to(Levels.STOPS[Levels.layer(at)])
 			if distance < best:
 				best = distance
@@ -244,6 +265,9 @@ func nearest(p: Vector2) -> Vector2i:
 
 func reset() -> void:
 	highlight(-1, -1)
+	for fruit: MeshInstance3D in fallen.values():
+		fruit.queue_free()
+	fallen.clear()
 	for i in range(_offset.size() - 1):
 		var mask: int = _game.book.masks[i]
 		for k in range(_offset[i], _offset[i + 1]):
@@ -270,13 +294,13 @@ func reset() -> void:
 # the floor to the tied sack, so brushes and footsteps can move it.
 func wrap_clump(head: Vector2i) -> int:
 	var first = motion._all.get(head)
-	if not first or first.on_furniture or _game.book.sack_heads.has(head):
+	if not first or first.on_furniture or head.x == _game.book.FRUIT or _game.book.sack_heads.has(head):
 		return 0
 	var ids: Array[Vector2i] = [head]
 	var nearby := motion.nearby(first.p, 1.2)
 	nearby.sort_custom(func(a, b): return first.p.distance_squared_to(a.p) < first.p.distance_squared_to(b.p))
 	for body in nearby:
-		if body == first or body.on_furniture or _game.book.sack_heads.has(body.id):
+		if body == first or body.on_furniture or body.id.x == _game.book.FRUIT or _game.book.sack_heads.has(body.id):
 			continue
 		if first.p.distance_to(body.p) > 1.2:
 			break

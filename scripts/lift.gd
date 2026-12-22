@@ -1,9 +1,9 @@
 extends Node3D
-## Freight lift in the west court. The cage is only accessible during a ride.
+## Freight lift in the west service tower. The cage is only accessible during a ride.
 ## Machines use the same cage. A passenger call takes the next free ride.
 
 const Levels := preload("res://scripts/levels.gd")
-const CENTER := Vector3(-10, 0, 9)
+const CENTER := Vector3(Levels.SHAFT.x, 0, -Levels.SHAFT.y)
 const BOARD := .84
 const EXIT := .85
 const FREIGHT_BOARD := 3.95
@@ -31,23 +31,23 @@ var _queued := -1
 
 func setup(game) -> void:
 	_game = game
-	name = "CourtLift"
+	name = "WestLift"
 	position = CENTER
 	_finishes()
 	_shaft()
 	_cage()
 	for level in Levels.HEIGHTS.size():
 		_landing(level)
-		if level > 0:
-			_walkway(level)
+		var center := Levels.SHAFT + Vector2(Levels.STRIDE * level, 0)
+		_grid(center - Vector2.ONE * 2.1, center + Vector2.ONE * 2.1, true)
 
 
 func under_reticle() -> bool:
 	var level: int = _game.level
 	if _game.plan().distance_squared_to(Levels.STOPS[level]) > 6.25:
 		return false
-	# The gates face east in the court and north on both upper walks.
-	var normal := Vector3.RIGHT if level == 0 else Vector3.FORWARD
+	# The east openings line up vertically in the masonry.
+	var normal := Vector3.RIGHT
 	var camera: Camera3D = _game.eyes
 	var aim := -camera.global_basis.z
 	var inward := -aim.dot(normal)
@@ -116,8 +116,8 @@ func step_freight(delta: float) -> bool:
 	var aboard := clampf((_clock - .21) / (FREIGHT_BOARD - .21), 0, 1)
 	var depart := clampf((elapsed - .16) / (FREIGHT_BOARD - .16), 0, 1)
 	_freight.global_position = _start.lerp(center, aboard).lerp(_exit, depart)
-	var inward := PI * .5 if _from == 0 else PI
-	var outward := -PI * .5 if _to == 0 else 0.0
+	var inward := PI * .5
+	var outward := -PI * .5
 	var yaw := lerp_angle(_yaw, inward, smoothstep(0, .56, _clock))
 	_freight.rotation.y = lerp_angle(yaw, outward, smoothstep(-_travel, 0, elapsed))
 	if elapsed < FREIGHT_BOARD:
@@ -147,8 +147,8 @@ func step(delta: float) -> bool:
 	var exit := Levels.point(Levels.STOPS[_to], .03)
 	var aboard := smoothstep(.21, BOARD, _clock)
 	var depart := smoothstep(.13, .79, elapsed)
-	var facing := PI * .5 if _from == 0 else PI
-	var out := -PI * .5 if _to == 0 else 0.0
+	var facing := PI * .5
+	var out := -PI * .5
 	var player: CharacterBody3D = _game.player
 	# Centre an oblique approach on the access path, then enter the car.
 	player.position = _start.lerp(entry, smoothstep(0, .28, _clock)).lerp(center, aboard).lerp(exit, depart)
@@ -235,8 +235,6 @@ func _bar(coat: int, a: Vector3, b: Vector3, size: float) -> void:
 
 func _shaft() -> void:
 	_solid(Vector3(0, 9.5, 0), Vector3(3, 19, 3))
-	var center := Vector2(CENTER.x, -CENTER.z)
-	_grid(center - Vector2.ONE * 1.83, center + Vector2.ONE * 1.83, true)
 	for side in [-1.0, 1.0]:
 		for corner in [-1.0, 1.0]:
 			var post := Vector3(side * 1.37, 0, corner * 1.37)
@@ -252,20 +250,12 @@ func _shaft() -> void:
 			var h: float = levels[j]
 			var low: float = levels[j - 1]
 			_box(IRON, turn * Vector3(0, h - .08, 1.37), Vector3(2.74, .16, .17), turn)
-			if (i == 1 and j == 1) or (i == 2 and j in [3, 6]):
+			if i == 1 and j in [1, 3, 6]:
 				continue
 			for s in [-1, 1]:
 				_bar(IRON, turn * Vector3(1.32 * s, low, 1.36), turn * Vector3(-1.32 * s, h, 1.36), .081)
 			_box(BRASS, turn * Vector3(0, (h + low) * .5, 1.36), Vector3.ONE * .17, turn * Basis(Vector3.BACK, PI * .25))
 	_box(IRON, Vector3(0, 18.69, 0), Vector3(3.18, .22, 3.18))
-	var canopy := CylinderMesh.new()
-	canopy.radial_segments = 4
-	canopy.top_radius = .09
-	canopy.bottom_radius = 2.22
-	canopy.height = 2.15
-	_surface(IRON).append_from(canopy, 0, Transform3D(Basis(Vector3.UP, PI * .25), Vector3(0, 19.86, 0)))
-	_box(BRASS, Vector3(0, 21.16, 0), Vector3(.09, .76, .09))
-	_box(BRASS, Vector3(0, 21.3, 0), Vector3(.45, .085, .085))
 	_mount(self)
 
 
@@ -281,7 +271,7 @@ func _cage() -> void:
 		var turn := Basis(Vector3.UP, i * PI * .5)
 		_box(IRON, turn * Vector3(1.1, 1.21, 1.1), Vector3(.1, 2.42, .1))
 		_box(BRASS, turn * Vector3(0, 2.28, 1.12), Vector3(2.26, .07, .048), turn)
-		if i in [1, 2]:
+		if i == 1:
 			continue
 		_box(OAK, turn * Vector3(0, .39, 1.1), Vector3(2.19, .8, .086), turn)
 		_box(BRASS, turn * Vector3(0, .84, 1.05), Vector3(2.26, .061, .09), turn)
@@ -294,7 +284,7 @@ func _landing(level: int) -> void:
 	var frame := Node3D.new()
 	frame.name = "Landing%d" % level
 	add_child(frame)
-	frame.rotation.y = PI * .5 if level == 0 else PI
+	frame.rotation.y = PI * .5
 	frame.position = Vector3.UP * Levels.HEIGHTS[level] + frame.basis.z * 1.43
 	_box(IRON, Vector3(0, 2.63, .042), Vector3(2.65, .43, .13))
 	for s in [-1.0, 1.0]:
@@ -336,28 +326,3 @@ func _landing(level: int) -> void:
 			_bar(BRASS, Vector3(s * .73, 1.15, .02), tip, .043)
 			_bar(LIGHT, Vector3(s * .226, 1.15 + t * .23, .051), Vector3(0, 1.15 + t * .46, .051), .035)
 	_mount(gate)
-
-
-func _walkway(level: int) -> void:
-	var base: float = Levels.HEIGHTS[level]
-	var x: float = Levels.STOPS[level].x
-	_grid(Vector2(x - .95, -7.15), Vector2(x + .95, 0), false)
-	_solid(Vector3(0, base - .115, -5), Vector3(3, .23, 7))
-	for i in 28:
-		_box(OAK, Vector3(0, base - .072, -1.625 - i * .25), Vector3(2.88, .144, .246))
-	for s in [-1.0, 1.0]:
-		_solid(Vector3(1.41 * s, base + .77, -5), Vector3(.18, 1.54, 7))
-		_box(IRON, Vector3(1.39 * s, base - .1, -5), Vector3(.21, .33, 7))
-		_box(IRON, Vector3(1.41 * s, base + .32, -5), Vector3(.08, .09, 7))
-		_box(BRASS, Vector3(1.41 * s, base + 1.4, -5), Vector3(.1, .073, 7))
-		for i in 8:
-			var post := Vector3(1.41 * s, base, -1.5 - i)
-			_box(IRON, post + Vector3.UP * .7, Vector3(.08, 1.4, .08))
-			_box(BRASS, post + Vector3.UP * 1.46, Vector3(.117, .117, .117), Basis(Vector3.RIGHT, PI * .25))
-			if i < 7:
-				for sign in [-1, 1]:
-					var edge := post + Vector3(0, .84, -.5 + sign * .5)
-					_bar(IRON, edge, post + Vector3(0, 1.4, -.5), .034)
-					_bar(IRON, edge, post + Vector3(0, .32, -.5), .034)
-		_bar(IRON, Vector3(1.39 * s, base - 2.92, -1.37), Vector3(1.39 * s, base - .18, -5), .132)
-	_mount(self)

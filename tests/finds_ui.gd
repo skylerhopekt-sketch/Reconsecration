@@ -203,7 +203,7 @@ func run() -> void:
 			check(face_piece(Vector2i(0, 1)), "Aim at another piece with a full hand")
 			check(game.collect(0) == 0, "Hand capacity exceeded")
 			stay_out_of_range()
-			await left_click()
+			game.sell()
 			check(book.gold == 0 and book.price() == quote, "Remote sale accepted")
 			await recover_painting(id)
 			book = game.book

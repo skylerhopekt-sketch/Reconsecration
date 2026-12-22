@@ -116,7 +116,7 @@ func first_pickup() -> void:
 	check(game.guide_warden and not game.near_warden(), "Guidance after hand pickup")
 	await press(KEY_X)
 	check(game.guide_warden and game.guide_distance > 25, "A full hand always points home")
-	await click(MOUSE_BUTTON_LEFT)
+	game.sell()
 	check(book.gold == 0 and book.trash == 1, "Remote sale rejected")
 	game.player.position = POST
 	face_warden()
