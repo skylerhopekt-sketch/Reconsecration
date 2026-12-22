@@ -10,6 +10,7 @@ const Plan := preload("res://scripts/storage_plan.gd")
 const Catalog := preload("res://scripts/salvage.gd")
 const Hours := preload("res://scripts/hours.gd")
 const Consecration := preload("res://scripts/consecration.gd")
+const Binding := preload("res://scripts/binding.gd")
 const SUNRISE := 7.0
 const DUSK := 18.0
 const COURTYARD := 11
@@ -59,6 +60,9 @@ var sold: Array[bool] = []
 var gold: int = 0
 var hours := Hours.new()
 var rites := Consecration.new()
+var nile: Binding:
+	get:
+		return rites.nile
 var ward_lit: bool:
 	get:
 		return rites.ward_lit
@@ -309,6 +313,10 @@ func finished_work() -> bool:
 	return work_done() == total_work()
 
 
+func knots_untied() -> bool:
+	return completed and nile.released
+
+
 func progress() -> float:
 	return float(work_done()) / total_work()
 
@@ -376,6 +384,105 @@ func consecrate(id: String, prayers: Array) -> bool:
 
 func blessed(prayer: String) -> bool:
 	return rites.active.has(prayer)
+
+
+func accept_covenant() -> bool:
+	if nile.covenant:
+		return false
+	nile.covenant = true
+	save_game()
+	return true
+
+
+func informed(action: String) -> bool:
+	return nile.covenant and archive.has(nile.PAGES.cotton) and archive.has(nile.entry(action))
+
+
+func buy_cotton() -> bool:
+	if voyage.away() or nile.cotton or not informed("buy") or not can_spend(Binding.COTTON_PRICE):
+		return false
+	gold -= Binding.COTTON_PRICE
+	nile.cotton = true
+	save_game()
+	return true
+
+
+func anoint_cotton() -> bool:
+	if not informed("anoint") or not nile.cotton or nile.anointed or rites.ward_flasks() == 0:
+		return false
+	rites.consume("supply:olive_oil:", rites.count("olive_oil"), 1, true)
+	nile.anointed = true
+	save_game()
+	return true
+
+
+func toggle_ears() -> bool:
+	if not informed("equip") or not nile.anointed or nile.hauling:
+		return false
+	nile.ears = not nile.ears
+	save_game()
+	return true
+
+
+func _set_stage(stage: int) -> bool:
+	nile.stage = stage
+	save_game()
+	return true
+
+
+func fill_bowl() -> bool:
+	if not informed("fill") or nile.stage != Binding.Stage.EMPTY:
+		return false
+	return _set_stage(Binding.Stage.WATER)
+
+
+func mix_bowl() -> bool:
+	if not informed("mix") or not nile.water or not rites.marks.has("water"):
+		return false
+	# Validate the whole recipe before any of the three offerings leave the pouch.
+	if rites.marked("rock_salt") == 0 or rites.marked("sidr") == 0:
+		return false
+	for kind in ["rock_salt", "sidr"]:
+		rites.consume("supply:%s:" % kind, rites.count(kind), 1, true)
+	rites.marks.erase("water")
+	return _set_stage(Binding.Stage.MIXED)
+
+
+func pour_bowl() -> bool:
+	if not informed("pour") or not nile.ears or not nile.mixed or not rites.marks.has("bowl"):
+		return false
+	rites.marks.erase("bowl")
+	return _set_stage(Binding.Stage.PURE)
+
+
+func drain_cistern() -> bool:
+	if not informed("drain") or not nile.ears or nile.stage != Binding.Stage.PURE:
+		return false
+	return _set_stage(Binding.Stage.DRAINED)
+
+
+func haul_bag() -> bool:
+	if not informed("haul") or not nile.ears or nile.stage != Binding.Stage.DRAINED:
+		return false
+	return _set_stage(Binding.Stage.HAULING)
+
+
+func drop_bag() -> bool:
+	if not nile.hauling:
+		return false
+	return _set_stage(Binding.Stage.DRAINED)
+
+
+func place_bag() -> bool:
+	if not informed("haul") or not nile.hauling:
+		return false
+	return _set_stage(Binding.Stage.BIER)
+
+
+func funeral_rites() -> bool:
+	if not informed("funeral") or nile.stage != Binding.Stage.BIER:
+		return false
+	return _set_stage(Binding.Stage.RELEASED)
 
 
 func collect_supply(id: String, site: String) -> bool:
@@ -1307,14 +1414,14 @@ func load_game() -> bool:
 	file.close()
 	if not data is Dictionary or not _restore(data):
 		return false
-	# The previous executable cannot count provision purchases. Preserve its
-	# unmodified ledger once before this version starts writing new receipts.
-	if _path == DEFAULT_SAVE and not data.has("rites"):
-		var backup := _path + ".pre-courtyard"
+	# Older executables cannot count new purchases. Preserve each old ledger
+	# once before writing receipts for provisions or cotton into the v8 save.
+	if _path == DEFAULT_SAVE and (not data.has("rites") or not data.rites.has("nile")):
+		var backup := _path + (".pre-courtyard" if not data.has("rites") else ".pre-cistern")
 		if not FileAccess.file_exists(backup):
 			var err := DirAccess.copy_absolute(ProjectSettings.globalize_path(_path),ProjectSettings.globalize_path(backup))
 			if err != OK:
-				push_warning("Could not back up the pre-courtyard save: " + error_string(err))
+				push_warning("Could not back up the previous save: " + error_string(err))
 	return true
 
 
@@ -1701,7 +1808,8 @@ func _restore(state: Dictionary) -> bool:
 	var balance := sold_base + int(state["sorting_gold"]) + find_gold + sold_fruit * LEMON_PRICE - spent
 	if not _within(state.get("gold"), balance) or int(state["gold"]) != balance:
 		return false
-	if not archive.restore(state.get("archive", {"collected": [], "read": []})):
+	var journal: Variant = state.get("archive", {"collected": [], "read": []})
+	if not new_rites.nile.valid_history(journal) or not archive.restore(journal):
 		return false
 
 	# Commit only after validating the entire snapshot.

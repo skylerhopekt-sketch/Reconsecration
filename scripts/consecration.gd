@@ -4,6 +4,7 @@ extends RefCounted
 
 const Hours := preload("res://scripts/hours.gd")
 const Restoration := preload("res://scripts/restoration.gd")
+const Binding := preload("res://scripts/binding.gd")
 const OLIVES_PER_FLASK := 3
 const WARD_TIME := 240.0
 const MAX_STOCK := 256
@@ -47,17 +48,20 @@ var pressed := 0
 var burned := 0
 var ward_fuel := 0.0
 var ward_lit := false
+var nile := Binding.new()
 
 
 func count(kind: String) -> int:
 	match kind:
 		"olive": return harvested - pressed * OLIVES_PER_FLASK
-		"olive_oil": return pressed + int(bought.get(kind, 0)) - burned
-		_: return int(bought.get(kind, 0)) + collected.values().count(kind)
+		"olive_oil": return pressed + int(bought.get(kind, 0)) - burned - int(nile.anointed)
+		"rock_salt", "sidr":
+			return int(bought.get(kind, 0)) + collected.values().count(kind) - int(nile.mixed or nile.purified)
+		_: return 0
 
 
 func spent() -> int:
-	var gold := 0
+	var gold := Binding.COTTON_PRICE if nile.cotton else 0
 	for kind in bought:
 		gold += bought[kind] * int(SUPPLIES[kind].price)
 	return gold
@@ -75,9 +79,14 @@ func advance(delta: float) -> void:
 
 
 func ward_flasks() -> int:
+	return marked("olive_oil")
+
+
+func marked(kind: String) -> int:
+	var prefix := "supply:%s:" % kind
 	var total := 0
 	for key in marks:
-		if key.begins_with("supply:olive_oil:"):
+		if key.begins_with(prefix):
 			total += 1
 	return total
 
@@ -125,6 +134,12 @@ func _stack(rows: Array[Dictionary], prefix: String, label: String, quantity: in
 
 func items(book) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
+	if nile.water:
+		_item(rows, "water", "Bowl of water", "Supplies", "water")
+	if nile.mixed:
+		_item(rows, "bowl", "Water with salt and sidr", "Supplies", "bowl")
+	if nile.cotton:
+		_item(rows, "cotton", "Anointed cotton" if nile.anointed else "Cotton balls", "Gear", "cotton")
 	for kind in SUPPLIES:
 		_stack(rows, "supply:%s:" % kind, SUPPLIES[kind].name, count(kind), "Supplies", kind)
 	_item(rows, "gloves", "Work gloves", "Gear", "hand")
@@ -171,6 +186,8 @@ func _valid_prayers(prayers: Variant) -> bool:
 func apply_to(book, id: String, prayers: Array) -> bool:
 	if not _valid_prayers(prayers):
 		return false
+	if id in ["water", "bowl", "cotton"] and not book.informed(id):
+		return false
 	var selected: Array[String] = []
 	for key in known:
 		if prayers.has(key):
@@ -216,7 +233,7 @@ func sync(book) -> void:
 func snapshot() -> Dictionary:
 	return {"known":known, "marks":marks, "collected":collected, "bought":bought,
 		"olive_time":olive_time, "harvested":harvested, "pressed":pressed, "burned":burned,
-		"ward_fuel":ward_fuel, "ward_lit":ward_lit}
+		"ward_fuel":ward_fuel, "ward_lit":ward_lit, "nile":nile.snapshot()}
 
 
 func _amount(n: Variant, maximum: float) -> bool:
@@ -256,6 +273,11 @@ func read(data: Variant, lantern: bool, ordinary_lit: bool) -> bool:
 	harvested = int(data.harvested)
 	pressed = int(data.pressed)
 	burned = int(data.burned)
+	# Earlier v8 saves predate the cistern. A new quest starts empty there.
+	if data.has("nile") and not nile.read(data.nile):
+		return false
+	if marks.has("cotton") and not nile.cotton or marks.has("water") and not nile.water or marks.has("bowl") and not nile.mixed:
+		return false
 	for kind in SUPPLIES:
 		if count(kind) < 0 or count(kind) > MAX_STOCK:
 			return false

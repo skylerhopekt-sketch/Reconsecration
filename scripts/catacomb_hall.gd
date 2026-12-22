@@ -10,6 +10,9 @@ var _parts := {}
 var _gas_points: Array[Vector3] = []
 var _gas: Node3D
 var _wheel: Node3D
+var _drain: Node3D
+var _water: MeshInstance3D
+var _winch: Node3D
 
 
 func _block(finish: String, at: Vector3, size: Vector3, rotation := Basis.IDENTITY) -> void:
@@ -62,12 +65,6 @@ func _batch(architecture: Node3D, parent: Node3D) -> void:
 				finishes[key] = mat
 		if finishes.size() == TILE.size() + 1:
 			break
-	if _parts.has("water"):
-		var water := StandardMaterial3D.new()
-		water.albedo_color = Color("14403e")
-		water.roughness = .12
-		water.metallic = .32
-		finishes["water"] = water
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1818
 	for key: String in _parts:
@@ -200,6 +197,7 @@ func build(architecture: Node3D, gates: Array) -> void:
 			_beam("iron",Vector3.ZERO,p,.033)
 	_block("brass_round", Vector3.ZERO, Vector3(.125,.114,.125), Basis(Vector3.RIGHT, PI*.5))
 	_batch(architecture,_wheel)
+	_fittings(architecture)
 	set_gas(false)
 
 
@@ -326,7 +324,7 @@ func _sarcophagus() -> void:
 func _wing(side: int) -> void:
 	var west := side < 0
 	var center := 20.2 * side
-	var mid := Vector3(center,-.44,53.75)
+	var mid := Vector3(center,-.44 if west else -2.11,53.75)
 	_block("black",mid,Vector3(20.2,.21,17.5))
 	for i in 20:
 		for j in 20:
@@ -422,7 +420,27 @@ func _cistern() -> void:
 	var center := Plan.BASIN.get_center()
 	var basin := Vector3(center.x,0,center.y)
 	_solid(basin+Vector3.UP*.572,Vector3(size.x,1.144,size.y))
-	_block("water",basin+Vector3.DOWN*.237,Vector3(size.x-.75,.079,size.y-.48))
+	# A real lined well beneath the animated surface. The continuous walk
+	# collider stays under the curb even with the sluice fully open.
+	_block("slate",basin+Vector3.DOWN*1.89,Vector3(size.x,.18,size.y))
+	for side in [-1,1]:
+		_block("stone2",basin+Vector3(side*2.23,-.98,0),Vector3(.54,1.84,8.3))
+		_block("stone2",basin+Vector3(0,-.98,side*4.12),Vector3(4.2,1.84,.47))
+	# The northern rail carries a fluted pouring cup, a winch and a drain.
+	var cup := Vector3(19.2,1.13,49.45)
+	for j in 5:
+		var width := .22+.048*j
+		_block("brass_round",cup+Vector3.UP*(.044*j-.09),Vector3(width,.047,width))
+	_block("black_round",cup+Vector3.UP*.114,Vector3(.365,.014,.365))
+	_block("brass_round",cup+Vector3(0,-.015,.42),Vector3(.094,.78,.094),Basis(Vector3.RIGHT,PI*.5))
+	_block("brass_round",cup+Vector3(0,-.22,.8),Vector3(.092,.47,.092))
+	_block("iron_round",Vector3(21.45,.56,49.62),Vector3(.173,1.19,.173))
+	_block("iron_round",Vector3(21.45,1.06,49.47),Vector3(.148,.54,.148),Basis(Vector3.RIGHT,PI*.5))
+	for side in [-1,1]:
+		_block("iron",Vector3(20.24+side*.209,.8,49.47),Vector3(.067,.87,.162))
+		_beam("iron",Vector3(20.24+side*.209,1.12,49.48),Vector3(20.24,1.4,50.74),.054)
+	_block("brass_round",Vector3(20.24,1.4,50.74),Vector3(.24,.123,.24),Basis(Vector3.BACK,PI*.5))
+	_beam("black",Vector3(20.24,1.24,49.47),Vector3(20.24,1.51,50.74),.027)
 	for s: int in [-1,1]:
 		for across: bool in [false,true]:
 			var axis := Vector3.RIGHT if across else Vector3.BACK
@@ -467,3 +485,76 @@ func _cistern() -> void:
 		_light(Vector3(20.2,.79,z),Color("61b8b0"),2.9,5.7,self)
 	for x in [16.15,24.21]:
 		_light(Vector3(x,2.3,53.75),Color("87abbe"),1.84,5.1,self)
+
+
+func _fittings(architecture: Node3D) -> void:
+	_drain = Node3D.new()
+	_drain.name = "Drain handwheel"
+	_drain.position = Vector3(21.45,1.06,49.24)
+	add_child(_drain)
+	for j in 24:
+		var ray := Vector3.RIGHT.rotated(Vector3.BACK,j*TAU/24.)*.323
+		_beam("brass",ray,ray.rotated(Vector3.BACK,TAU/24.),.046)
+		if j%4 == 0:
+			_beam("iron",Vector3.ZERO,ray,.041)
+	_block("brass_round",Vector3.ZERO,Vector3(.14,.127,.14),Basis(Vector3.RIGHT,PI*.5))
+	_block("ivory_round",Vector3(.32,0,-.08),Vector3(.059,.176,.059),Basis(Vector3.RIGHT,PI*.5))
+	_batch(architecture,_drain)
+	_winch = Node3D.new()
+	_winch.name = "Windlass"
+	_winch.position = Vector3(20.24,1.12,49.38)
+	add_child(_winch)
+	var axle := Basis(Vector3.BACK,PI*.5)
+	for i in range(-5,6):
+		_block("black_round",Vector3.RIGHT*.032*i,Vector3(.29,.031,.29),axle)
+	for s in [-1,1]:
+		_block("brass_round",Vector3.RIGHT*.18*s,Vector3(.36,.032,.36),axle)
+	_block("iron_round",Vector3.ZERO,Vector3(.1,.58,.1),axle)
+	_block("brass",Vector3(.28,0,-.127),Vector3(.034,.04,.303))
+	_block("ivory_round",Vector3(.36,0,-.262),Vector3(.066,.16,.066),axle)
+	_batch(architecture,_winch)
+	var surface := PlaneMesh.new()
+	surface.size = Vector2(4.04,7.84)
+	surface.subdivide_width = 48
+	surface.subdivide_depth = 92
+	var glaze := ShaderMaterial.new()
+	glaze.shader = Shader.new()
+	glaze.shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float purity = 0.0;
+uniform float hour = 0.0;
+varying float ripple;
+void vertex() {
+	vec2 p = VERTEX.xz;
+	float d = length(p + vec2(1.0,3.5));
+	ripple = sin(8.5*p.x + 3.0*p.y + hour*1.7)
+		+ sin(12.0*p.y + hour*1.25 + cos(3.0*p.x - hour))
+		+ sin(d*17.5 - hour*4.0);
+	VERTEX.y += ripple*0.009;
+}
+void fragment() {
+	float crest = smoothstep(1.2, 3.0, ripple);
+	ALBEDO = mix(vec3(0.008,0.035,0.048),vec3(0.028,0.17,0.19),purity);
+	ALBEDO += vec3(0.055,0.12,0.125)*crest;
+	ROUGHNESS = 0.17;
+	METALLIC = 0.32;
+	EMISSION = purity * vec3(0.04,0.14,0.13) * (0.23 + crest);
+}
+"""
+	_water = MeshInstance3D.new()
+	_water.name = "Cistern water"
+	_water.mesh = surface
+	_water.material_override = glaze
+	_water.position = Vector3(20.2,-.2,53.75)
+	add_child(_water)
+
+
+func cistern_state(time: float, purity: float, drained: float, raised: float) -> void:
+	_water.visible = drained < 1.
+	_water.position.y = lerpf(-.2,-1.84,drained)
+	var glaze := _water.material_override as ShaderMaterial
+	glaze.set_shader_parameter("purity",purity)
+	glaze.set_shader_parameter("hour",time)
+	_drain.rotation.z = -minf(1.,drained*2.)*TAU*1.5
+	_winch.rotation.x = -raised*TAU*4.

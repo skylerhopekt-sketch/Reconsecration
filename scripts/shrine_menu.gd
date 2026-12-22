@@ -112,6 +112,24 @@ func key(hud, event: InputEventKey) -> bool:
 func supply_icon(hud, id: String, center: Vector2, diameter: float) -> void:
 	hud.draw_set_transform(center,0,Vector2.ONE*diameter/48.0)
 	match id:
+		"cotton":
+			for puff: Vector2 in [Vector2(-9,5),Vector2(9,5),Vector2(0,-7)]:
+				hud.draw_circle(puff,12,Color("a68e67"),true,-1.,true)
+				for angle in 7:
+					var tuft := Vector2.from_angle(TAU*angle/7.)*5.7
+					hud.draw_circle(puff+tuft-Vector2(0,1),6.6,Color("e6dfca"),true,-1.,true)
+				hud.draw_circle(puff-Vector2(2,3),7,Color("fff8e5"),true,-1.,true)
+		"water","bowl":
+			hud.draw_colored_polygon(PackedVector2Array([Vector2(-21,-3),Vector2(21,-3),Vector2(16,9),Vector2(8,16),Vector2(-8,16),Vector2(-16,9)]),Color("baa06c"))
+			hud.draw_polyline(PackedVector2Array([Vector2(-18,3),Vector2(-10,11),Vector2(10,11),Vector2(18,3)]),hud.IVORY,1.6,true)
+			hud.draw_rect(Rect2(-22,-5,44,4),hud.BRIGHT)
+			hud.draw_rect(Rect2(-18,-7,36,4),Color("6aa7ba"))
+			if id == "bowl":
+				hud.draw_colored_polygon(PackedVector2Array([Vector2(-9,-5),Vector2(-6,-16),Vector2(9,-19),Vector2(6,-9)]),Color("9cad67"))
+				hud.draw_line(Vector2(-10,-4),Vector2(8,-18),hud.IVORY,1.3,true)
+				hud._diamond(Vector2(11,-10),4,hud.IVORY)
+			else:
+				hud._diamond(Vector2(0,-15),6,Color("a7dce5"))
 		"olive_oil":
 			var bottle := PackedVector2Array([Vector2(-5,-17),Vector2(5,-17),Vector2(5,-7),
 				Vector2(12,0),Vector2(12,16),Vector2(8,20),Vector2(-8,20),Vector2(-12,16),
@@ -149,7 +167,7 @@ func supply_icon(hud, id: String, center: Vector2, diameter: float) -> void:
 
 
 func _portrait(hud, row: Dictionary, at: Vector2, diameter: float) -> void:
-	if row.icon in ["olive","olive_oil","sidr","rock_salt"]:
+	if row.icon in ["olive","olive_oil","sidr","rock_salt","water","bowl","cotton"]:
 		supply_icon(hud,row.icon,at,diameter)
 	elif row.id.begins_with("find:"):
 		var box := Rect2(at-Vector2.ONE*diameter*.5,Vector2.ONE*diameter)
@@ -313,7 +331,10 @@ func _shrine(hud) -> void:
 	var hint := "A green check marks a consecrated object. Read your prayers in the Journal."
 	if row.get("icon","") == "olive_oil":
 		hint = "Press G to burn consecrated olive oil in the lantern. Its flame wards off spirits at half brightness."
-	hud._label(hint,p.x+43,p.y+704,927,17,hud.GOLD if row.get("icon","") == "olive_oil" else hud.PAPER)
+	if hud.book.informed("bowl") and not hud.book.nile.purified:
+		hint = "Seal the entire bowl with prayer." if hud.book.nile.mixed else "Consecrate salt, sidr and water separately, then mix them in the field kit."
+	hud._button(Rect2(p.x+795,p.y+676,184,44),"Field kit   I","field_kit")
+	hud._label(hint,p.x+43,p.y+704,738,17,hud.GOLD if row.get("icon","") == "olive_oil" else hud.PAPER)
 	hud._button(Rect2(p.x+995,p.y+676,222,44),"Close   Esc","back")
 
 

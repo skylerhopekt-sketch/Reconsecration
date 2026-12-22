@@ -13,6 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - area: spirits
+            checks: binding knot coyote voice naddaha
           - area: office
             checks: courtyard consecration shrine_menu field controls jump doors storage hud exterior_doors warden_aim
           - area: travel
@@ -83,7 +85,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/preview"
           "$engine" --headless --export-release 'Windows Desktop' "$RUNNER_TEMP/preview/Reconsecration.exe"
           cp -r Licenses "$RUNNER_TEMP/preview/"
-          sed "s/@VERSION@/Courtyard preview/" Distribution/Start-Here.txt > "$RUNNER_TEMP/preview/Start-Here.txt"
+          sed "s/@VERSION@/Sanctuary preview/" Distribution/Start-Here.txt > "$RUNNER_TEMP/preview/Start-Here.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: Reconsecration-Windows

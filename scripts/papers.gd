@@ -42,6 +42,43 @@ func reset() -> void:
 		var r: Array = record.placement.get("rotation", [0, 0, 0])
 		var angles := Vector3(r[0], r[1], r[2]) * (PI / 180.0)
 		page.global_transform = Transform3D(Basis.from_euler(angles), Vector3(p[0], p[1], p[2]))
+		if record.id.begins_with("nile_"):
+			_sign(page)
+	refresh()
+
+
+func refresh() -> void:
+	var book = _game.book
+	for id: String in book.nile.PAGES.values():
+		if not _pages.has(id):
+			continue
+		var ready: bool = book.informed("cotton")
+		match id:
+			"nile_cotton": ready = book.nile.covenant
+			"nile_haul": ready = ready and book.nile.drained
+			"nile_funeral": ready = ready and book.nile.hauled
+		_pages[id].visible = ready and not book.archive.has(id)
+
+
+# A small gold seal and its floating glint distinguish the pages from litter.
+func _sign(page: MeshInstance3D) -> void:
+	var wax := StandardMaterial3D.new()
+	wax.albedo_color = Color("b8803a")
+	wax.emission_enabled = true
+	wax.emission = Color("e7af55")
+	wax.emission_energy_multiplier = .82
+	for i in 2:
+		var signet := MeshInstance3D.new()
+		var gem := SphereMesh.new()
+		gem.radial_segments = 8 if i == 0 else 4
+		gem.rings = 1
+		gem.radius = .023 if i == 0 else .028
+		gem.height = .012 if i == 0 else .107
+		gem.material = wax
+		signet.mesh = gem
+		signet.position = Vector3(0,.008,.084) if i == 0 else Vector3(0,.23,0)
+		signet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		page.add_child(signet)
 
 
 func take(id: String) -> void:
@@ -57,6 +94,15 @@ func focus() -> String:
 		var page := _pages[id]
 		if not page.visible or page.global_position.distance_to(eye.global_position) > closest + .19:
 			continue
+		if id.begins_with("nile_"):
+			# The altar collision cap extends 57 mm above its ivory slab.
+			var spot := page.global_position + Vector3.UP * (.105 if id == "nile_cotton" else .03)
+			var offset := spot - eye.global_position
+			var distance := offset.length()
+			if distance <= closest and offset.dot(-eye.global_basis.z) > distance * .982 and _game._visible_from_here(spot):
+				closest = distance
+				target = id
+				continue
 		# Test the curled sheet itself so an edge-on page cannot steal E.
 		var inverse := page.global_transform.inverse()
 		var start := inverse * eye.global_position

@@ -1,0 +1,98 @@
+extends SceneTree
+## Walk the cistern chain using ordinary purchases, harvests and shrine marks.
+const Ledger := preload("res://scripts/ledger.gd")
+var path := "user://binding-%d.json" % Time.get_ticks_usec()
+var failures := 0
+
+
+func check(ok: bool, detail: String) -> void:
+	if not ok:
+		push_error(detail)
+		failures += 1
+
+
+func snapshot() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+func _initialize() -> void:
+	var book := Ledger.new(path)
+	check(book.save_game(), "Save a first morning")
+	var legacy := snapshot()
+	legacy.rites.erase("nile")
+	check(book._restore(legacy) and not book.nile.cotton and not book.nile.released, "Migrate a pre-cistern v8 game")
+	check(book.pick_lemon(0) and book.sell() == Ledger.LEMON_PRICE, "One renewable lemon funds all three purchases")
+	check(not book.buy_cotton() and not book.fill_bowl(), "Both branches require their own page")
+	check(book.accept_covenant() and not book.buy_cotton(), "The pact leaves a page to pick up")
+	check(book.archive.discover("nile_cotton") and book.buy_cotton(), "Buy a pair of cotton balls")
+	check(not book.buy_cotton() and not book.toggle_ears(), "One pair only, plain cotton gives no protection")
+	check(book.load_game() and book.rites.spent() == book.nile.COTTON_PRICE, "Reload the cotton receipt")
+	for i in 6:
+		check(book.pick_olive(i), "Gather olives for two flasks")
+	check(book.press_oil() and book.press_oil() and not book.anoint_cotton(), "Plain oil cannot anoint")
+	check(book.consecrate("supply:olive_oil:1", ["lord"]) and book.anoint_cotton(), "Anoint with the marked flask")
+	check(book.rites.count("olive_oil") == 1 and book.rites.ward_flasks() == 0 and not book.anoint_cotton(), "Spend oil once")
+	check(book.toggle_ears() and book.load_game() and book.nile.ears, "Reload equipped ear protection")
+
+	check(book.archive.discover("nile_water") and book.fill_bowl() and not book.fill_bowl(), "Fill one bowl")
+	check(book.buy_supply("rock_salt") and book.buy_supply("sidr"), "Replace either field ingredient at the Warden")
+	check(book.collect_supply("rock_salt", "salt-a") and book.collect_supply("sidr", "sidr-a"), "Keep one spare of each")
+	check(book.consecrate("water", ["lord"]) and book.consecrate("supply:rock_salt:1", ["lord"]), "Bless water and salt")
+	var before_leaves := snapshot()
+	check(book.consecrate("supply:sidr:2", ["lord"]) and not book.mix_bowl(), "All three marks still require the recipe")
+	check(book._restore(before_leaves) and book.archive.discover("nile_bowl"), "Discover the recipe before blessing the leaves")
+	check(not book.mix_bowl() and book.rites.marked("rock_salt") == 1 and book.rites.marks.has("water"), "Failure costs nothing")
+	check(book.consecrate("supply:sidr:2", ["lord"]) and book.mix_bowl() and not book.mix_bowl(), "Mix exactly once")
+	check(book.load_game() and book.nile.mixed and not book.blessed("lord"), "All three marks leave with their ingredients")
+	check(book.rites.count("rock_salt") == 1 and book.rites.count("sidr") == 1, "Leave plain ingredients intact")
+	check(not book.consecrate("water", ["lord"]) and not book.fill_bowl(), "One vessel changes identity")
+	check(book.archive.discover("nile_pour") and not book.pour_bowl() and book.load_game(), "The whole mixture needs a fresh mark")
+	check(book.consecrate("bowl", ["lord"]) and not book.pour_bowl(), "The sealed bowl requires the pour entry")
+	check(book.archive.discover("nile_pour") and book.toggle_ears() and not book.pour_bowl(), "Cover both ears before pouring")
+	check(book.toggle_ears() and book.pour_bowl() and not book.pour_bowl(), "Pour once")
+	check(book.load_game() and book.nile.purified and not book.rites.marks.has("bowl"), "Basin and spent bowl persist")
+	check(not book.drain_cistern() and book.archive.discover("nile_drain") and book.drain_cistern(), "Learn the valve")
+	check(not book.haul_bag() and book.archive.discover("nile_haul") and book.haul_bag(), "Learn to haul the bag")
+	check(book.load_game() and book.nile.hauling and not book.toggle_ears(), "Keep protection while hauling across saves")
+	check(book.drop_bag() and not book.place_bag() and book.haul_bag(), "Return the bag to the accessible basin")
+	check(book.place_bag() and book.nile.hauled and not book.drop_bag(), "Lay the bag on the bier")
+	check(not book.funeral_rites() and book.archive.discover("nile_funeral") and book.funeral_rites(), "Only the rites release her")
+	check(book.load_game() and book.nile.released and not book.funeral_rites(), "Release persists and cannot repeat")
+	check(not book.knots_untied() and book.work_done() == 0, "Cistern progress is independent of cleanup")
+	check(book.total_earned() == Ledger.LEMON_PRICE and book.rites.spent() == 9, "Exact receipts after consumption")
+
+	var damaged := snapshot()
+	damaged.rites.nile.stage = 1.5
+	check(not book._restore(damaged) and book.nile.released, "Reject malformed progression atomically")
+	damaged = snapshot()
+	damaged.archive.collected.erase("nile_pour")
+	check(not book._restore(damaged) and book.informed("pour"), "Reject missing journal history atomically")
+	damaged = snapshot()
+	damaged.rites.nile.anointed = false
+	check(not book._restore(damaged), "Reject an impossible ear slot")
+	damaged = snapshot()
+	damaged.rites.marks.bowl = ["lord"]
+	check(not book._restore(damaged), "Reject a stale bowl blessing")
+	damaged = snapshot()
+	damaged.rites.pressed = 0
+	check(not book._restore(damaged), "Require a flask receipt for anointing")
+	book.reset()
+	check(not book.nile.ears and not book.nile.released and not book.informed("cotton"), "Reset all binding progress")
+	check(book.pick_lemon(0) and book.sell() == Ledger.LEMON_PRICE and book.buy_lantern() and book.gold == 0, "Exhaust gold")
+	check(book.accept_covenant() and book.archive.discover("nile_cotton") and not book.buy_cotton(), "The Warden still requires payment")
+	check(book.pick_lemon(1) and book.sell() == Ledger.LEMON_PRICE and book.buy_cotton(), "Recover from zero on orchard income")
+	for i in 6:
+		check(book.pick_olive(i), "Strip the tree")
+	for i in 2:
+		check(book.press_oil() and book.consecrate("supply:olive_oil:1", ["lord"]) and book.toggle_ward(), "Burn the available oil")
+		book.tick_hours(book.rites.WARD_TIME)
+	check(book.load_game() and not book.anoint_cotton() and not book.pick_olive(0), "No free oil from a spent ward")
+	book.tick_hours(book.hours.CYCLE - 2.0 * book.rites.WARD_TIME)
+	for i in 3:
+		check(book.pick_olive(i), "Regrow the lost flask")
+	check(book.press_oil() and book.consecrate("supply:olive_oil:1", ["lord"]) and book.anoint_cotton(), "Resume after regrowth")
+	check(book.load_game() and book.nile.anointed and book.rites.count("olive_oil") == 0, "Ward and cotton receipts coexist")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if failures == 0:
+		print("PASS | Seven journal gates, anointing, bowl, cistern, recovery, rites and v8 saves")
+	quit(1 if failures else 0)

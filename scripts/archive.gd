@@ -11,6 +11,14 @@ var _read: Dictionary[String, bool] = {}
 
 func _init() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SOURCE))
+	var pages: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/nile.json"))
+	if data is Array and pages is Array:
+		for row: Dictionary in pages:
+			# Display the objective until the writer supplies the actual entry.
+			if row.body.strip_edges().is_empty():
+				row.body = row.objective
+				row.byline = "Field objective"
+			data.append(row)
 	if not data is Array or not load_records(data):
 		push_warning("Invalid document catalogue at %s" % SOURCE)
 

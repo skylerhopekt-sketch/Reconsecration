@@ -95,6 +95,9 @@ var workbench := preload("res://scripts/workbench.gd").new()
 var upper := Upper.new()
 var effigies := preload("res://scripts/effigies.gd").new()
 var catacombs := preload("res://scripts/catacombs.gd").new()
+var naddaha := preload("res://scripts/naddaha.gd").new()
+var coyote := preload("res://scripts/coyote.gd").new()
+const FONT_RIM := Vector3(14,1.34,-27.38)
 var bells := preload("res://scripts/bells.gd").new()
 var washing := preload("res://scripts/washing.gd").new()
 var repairs := preload("res://scripts/repairs.gd").new()
@@ -423,6 +426,30 @@ func buy_supply(id: String) -> void:
 	else:
 		sales = "Check your gold and pouch space"
 	hud.queue_redraw()
+
+
+func buy_cotton() -> void:
+	if mode != "pouch" or not targeting_warden():
+		return
+	if book.buy_cotton():
+		play("sell")
+		sales = "Cotton balls purchased   ·   Open the field kit with I"
+	hud.queue_redraw()
+
+
+func prepare(action: String) -> void:
+	if mode != "field_kit" or book.nile.hauling:
+		return
+	var changed := false
+	match action:
+		"anoint": changed = book.anoint_cotton()
+		"ears": changed = book.toggle_ears()
+		"mix":
+			if not history.is_empty() and history.back() == "shrine" and courtyard.focus() == "shrine":
+				changed = book.mix_bowl()
+	if changed:
+		play("paper1",-5,.8)
+		hud.queue_redraw()
 
 
 func buy_oil() -> void:
@@ -832,6 +859,10 @@ func _ready() -> void:
 	catacombs.setup(self)
 	add_child(spirits)
 	spirits.setup(self)
+	add_child(naddaha)
+	naddaha.setup(self)
+	add_child(coyote)
+	coyote.setup(self)
 	_sleep_fade.color = Color("05080c")
 	_sleep_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sleep_fade.modulate.a = 0.0
@@ -866,6 +897,11 @@ func take_lift(destination: int) -> void:
 
 
 func open(page: String) -> void:
+	if mode == "coyote" or page == "coyote":
+		return
+	if book.nile.hauling and page in ["kit","lift","tools","fleet","orders","storage","bench","pouch","field_kit","shrine"]:
+		notify("Hands full   ·   Q to return the bag to the winch")
+		return
 	if page == "shrine" and (mode != "walk" or courtyard.focus() != "shrine"):
 		return
 	if page == "bench" and not workbench.under_reticle():
@@ -926,7 +962,7 @@ func _show(page: String) -> void:
 
 
 func back() -> void:
-	if mode == "ride":
+	if mode in ["ride","coyote"]:
 		return
 	if mode == "walk":
 		open("pause")
@@ -950,9 +986,32 @@ func _spawn() -> void:
 	area = area_at(plan())
 
 
+func drown() -> void:
+	_release_actions()
+	if robots.held >= 0:
+		robots.reset()
+	if book.nile.hauling:
+		book.drop_bag()
+	_end_ping()
+	catacombs.reset()
+	naddaha.reset()
+	level = 0
+	_spawn()
+	player.reset_physics_interpolation()
+	loose.highlight(-1,-1)
+	target = -1
+	focus_kind = ""
+	last_goal = -1
+	_sleep_fade.modulate.a = 1.0
+	create_tween().tween_property(_sleep_fade,"modulate:a",0.0,1.8).set_ease(Tween.EASE_IN)
+	notify("You drowned in the cistern. You wake in the trailer, coughing up water.",6.0)
+
+
 func restart() -> void:
 	catacombs.reset()
 	book.reset()
+	naddaha.reset()
+	coyote.reset()
 	_sunlight()
 	basket.fill(0)
 	orchard.refresh()
@@ -1199,13 +1258,19 @@ func _wash_step(delta: float) -> void:
 		_stop_scrubbing()
 
 
+func _completion() -> String:
+	if not book.completed:
+		return "Restoration complete   ·   Deliver the remaining salvage"
+	return "Temple reconsecrated   ·   100%" if book.knots_untied() else "Restoration complete   ·   The cistern binding remains"
+
+
 func _restored(message: String) -> void:
 	_end_ping()
 	focus_kind = ""
 	focus_index = -1
 	play("ignite", -6, 1.18)
 	if book.finished_work():
-		notify("Temple reconsecrated   ·   100%", 6)
+		notify(_completion(), 6)
 		play("bell")
 	else:
 		notify(message + "   ·   " + book.progress_text(), 2.2)
@@ -1324,9 +1389,28 @@ func _nearest_work(p: Vector2) -> Vector2i:
 	return answer
 
 
+func _at_font() -> bool:
+	var offset := FONT_RIM - eyes.global_position
+	return level == 0 and offset.length() < 2.95 and -eyes.global_basis.z.dot(offset.normalized()) > .922 and _visible_from_here(FONT_RIM)
+
+
 func _focus_interaction() -> void:
-	focus_kind = courtyard.focus()
 	focus_index = -1
+	focus_paper = ""
+	focus_kind = ""
+	if naddaha.compelled():
+		return
+	if naddaha.hauling():
+		focus_kind = naddaha.focus()
+		return
+	focus_paper = papers.focus() if level == 0 else ""
+	if not focus_paper.is_empty():
+		focus_kind = "document"
+		return
+	if _at_font():
+		focus_kind = "font"
+		return
+	focus_kind = courtyard.focus()
 	if focus_kind:
 		return
 	focus_index = olive.focus()
@@ -1338,17 +1422,15 @@ func _focus_interaction() -> void:
 		focus_kind = "devotional"
 		return
 	if catacombs.inside():
+		focus_kind = naddaha.focus()
+		if focus_kind:
+			return
 		focus_index = robots.focus()
 		if focus_index >= 0:
 			focus_kind = "robot"
 			return
 		focus_index = catacombs.focus()
 		focus_kind = "catacombs" if focus_index >= 0 else ""
-		return
-	focus_paper = papers.focus() if level == 0 else ""
-	if not focus_paper.is_empty():
-		focus_index = -1
-		focus_kind = "document"
 		return
 	focus_index = robots.focus()
 	if focus_index >= 0:
@@ -1418,6 +1500,13 @@ func interact() -> void:
 	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document","bed","press","shrine"]:
 		gear.action("turn" if focus_kind in ["door","catacombs"] else "open")
 	match focus_kind:
+		"font":
+			if _at_font() and book.fill_bowl():
+				play("paper1",-6,.72)
+				notify("Bowl filled   ·   Water added to shrine offerings")
+		"pour","drain","haul","lay","funeral":
+			naddaha.interact(focus_kind)
+			papers.refresh()
 		"bed":
 			if courtyard.focus() == "bed":
 				_sleep()
@@ -1460,8 +1549,13 @@ func interact() -> void:
 		"document":
 			if book.archive.discover(focus_paper):
 				papers.take(focus_paper)
-				book.save_game()
-				notify("Filed in Documents   ·   " + str(book.archive.find(focus_paper).title), 3.2)
+				if focus_paper.begins_with("nile_"):
+					read_document(focus_paper)
+					papers.refresh()
+					open("documents")
+				else:
+					book.save_game()
+					notify("Filed in Documents   ·   " + str(book.archive.find(focus_paper).title), 3.2)
 				play("paper1")
 				focus_kind = ""
 				focus_paper = ""
@@ -1579,6 +1673,12 @@ func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"font":
+			if not book.informed("water"):
+				return "Baptismal font   ·   Find the page in the Nave"
+			return "E   ·   Fill a bowl with water" if book.nile.stage == 0 else "Baptismal font"
+		"pour","drain","haul","lay","funeral":
+			return naddaha.label(focus_kind)
 		"bed":
 			return "E   ·   Sleep until 07:00" if book.hours.time < Ledger.SUNRISE or book.hours.time >= Ledger.DUSK else "Bed   ·   Rest after 18:00"
 		"shrine":
@@ -1613,7 +1713,7 @@ func prompt() -> String:
 		"lift":
 			return "Freight lift   ·   " + Levels.NAMES[level]
 		"document":
-			return "File   ·   " + str(book.archive.find(focus_paper).title)
+			return ("E   ·   Read   ·   " if focus_paper.begins_with("nile_") else "File   ·   ") + str(book.archive.find(focus_paper).title)
 		"robot":
 			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
 			var state := robots.activity(focus_index)
@@ -1827,7 +1927,7 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 	gear.fill_ratio(float(book.trash + book.scrap) / book.capacity())
 	play("scrub%d" % randi_range(1, 3), -2, randf_range(.92, 1.09))
 	if book.finished_work():
-		notify("Temple reconsecrated   ·   100%", 5)
+		notify(_completion(), 5)
 		play("bell")
 	elif book.total_left() == 0:
 		notify("All debris gathered   ·   Finish washing and repairs", 4)
@@ -1858,6 +1958,7 @@ func sell() -> void:
 		return
 	var count := mini(book.voyage.space(), book.cargo.size())
 	gear.action("give")
+	var finished := book.completed
 	var gain := book.sell(count)
 	book.voyage.accept(count)
 	book.save_game()
@@ -1881,6 +1982,8 @@ func sell() -> void:
 	play("sell")
 	if book.voyage.away():
 		_depart(gain)
+	if not finished and book.completed:
+		notify(_completion(),6.0)
 
 
 func _depart(gain: int) -> void:
@@ -2073,24 +2176,37 @@ func _use_tool() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if mode == "coyote":
+		coyote.handle(event)
+		return
 	if mode == "ride":
 		return
 	if event is InputEventMouseMotion and mode == "walk" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		player.rotate_y(-event.relative.x * .00225)
 		eyes.rotation.x = clampf(eyes.rotation.x - event.relative.y * .00225, -1.53, 1.5)
 	elif event is InputEventMouseButton and mode == "walk":
-		_mouse(event)
+		if not naddaha.compelled() and (not book.nile.hauling or event.button_index == MOUSE_BUTTON_MIDDLE):
+			_mouse(event)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			back()
 			return
-		if mode in ["storage", "bench", "shrine"]:
+		if mode == "walk" and naddaha.compelled() and event.keycode != KEY_I:
+			return
+		if event.keycode == KEY_I and mode in ["walk","pouch","shrine","field_kit"]:
+			open("field_kit")
+			return
+		if mode in ["storage", "bench", "shrine", "field_kit"]:
 			if event.keycode == KEY_E:
 				back()
 			return
 		if mode in ["front", "restart"]:
 			return
 		match event.keycode:
+			KEY_Q:
+				if mode == "walk" and book.drop_bag():
+					naddaha.reset()
+					notify("The bag is back at the winch.")
 			KEY_SPACE:
 				if mode == "walk":
 					jump_requested = true
@@ -2162,6 +2278,9 @@ func _physics_process(delta: float) -> void:
 	).normalized()
 	var speed := 5.6 if Input.is_key_pressed(KEY_SHIFT) else 3.2
 	var wish := player.transform.basis * direction * speed
+	wish = naddaha.guide(wish,delta)
+	if naddaha.compelled() or naddaha.hauling():
+		jump_requested = false
 	player.velocity.x = move_toward(player.velocity.x, wish.x, delta * 26)
 	player.velocity.z = move_toward(player.velocity.z, wish.z, delta * 26)
 	var landing := player.velocity.y < -3.0
@@ -2172,7 +2291,9 @@ func _physics_process(delta: float) -> void:
 	jump_requested = false
 	var old := plan()
 	player.move_and_slide()
-	if catacombs.tick(delta):
+	if catacombs.tick(delta) or naddaha.tick(delta):
+		return
+	if coyote.tick(delta):
 		return
 	if not catacombs.inside() and player.position.y < Levels.HEIGHTS[level] - 2.0:
 		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)
@@ -2212,7 +2333,7 @@ func _physics_process(delta: float) -> void:
 			notify("Station unavailable")
 	warden.tick(delta)
 	dropoff = _in_range()
-	target = _pick()
+	target = -1 if naddaha.hauling() or naddaha.compelled() else _pick()
 	_focus_interaction()
 	wait = maxf(0, wait - delta)
 	station_order = false
@@ -2225,7 +2346,7 @@ func _physics_process(delta: float) -> void:
 		deposit_requested = false
 		if focus_kind == "warden":
 			sell()
-	else:
+	elif not naddaha.hauling() and not naddaha.compelled():
 		_wash_step(delta)
 		_use_tool()
 	loose.highlight(-1 if focus_kind == "warden" else target, target_slot)
@@ -2244,6 +2365,7 @@ func _process(delta: float) -> void:
 	else:
 		eyes.position = _eye_mount
 	if mode == "walk":
+		naddaha.apply_camera()
 		gear.stride(_walk_speed, delta)
 		if lamp.visible:
 			var t := Time.get_ticks_msec() * .001

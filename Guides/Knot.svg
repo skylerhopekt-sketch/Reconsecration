@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1410" viewBox="0 0 1360 1410" role="img" aria-labelledby="title desc">
+  <title id="title">The knot · Reconsecration</title>
+  <desc id="desc">From the Nave approach the Sanctuary altar. After Coyote’s bargain, take the page he leaves behind. Read the eight brass keys in order on the left. Follow the cotton, water and grave key branches on the right. Each ritual step requires its own journal discovery. Restoring the temple and freeing El Naddaha complete the game.</desc>
+  <style>
+    text { fill:#193934; font-family:Arial,Helvetica,sans-serif; }
+    .folio { font-size:16px; font-weight:700; letter-spacing:3px; fill:#efcd8c; }
+    .heading { font-family:Georgia,'Times New Roman',serif; font-size:36px; font-weight:bold; }
+    .title { font-size:22px; font-weight:700; }
+    .counter { font-size:19px; font-weight:700; text-anchor:middle; fill:#fff7e8; }
+    .label { font-size:16px; font-weight:700; letter-spacing:2px; fill:#79511f; }
+    .body { font-size:21px; }
+    .minor { font-size:19px; fill:#526560; }
+    .gate { font-size:20px; fill:#116663; font-weight:700; }
+    .brass { stroke:#97672a; stroke-width:2.5; fill:none; }
+    .river { stroke:#116663; stroke-width:2.5; fill:none; }
+    .rule { stroke:#d8ceb8; stroke-width:1.4; }
+    .white { fill:#fffaf0; }
+  </style>
+  <rect width="1360" height="1410" fill="#faf7ed"/>
+  <path d="M0 0h1360v155H0Z" fill="#143b37"/>
+  <path d="M0 151h1360" stroke="#c69148" stroke-width="7"/>
+  <g id="masthead">
+    <text x="60" y="46" class="folio">RECONSECRATION  /  DESIGN MAP</text>
+    <text x="57" y="120" class="white" style="font: bold 72px Georgia,serif">The knot</text>
+    <text x="446" y="111" class="white" font-size="24">The eight keys and the binding of El Naddaha</text>
+    <g transform="translate(1051 77)" stroke="#efcd8c" fill="none" stroke-width="4">
+      <path d="M82 -6H254V8H243V29H226V17H214V29H198V8H82Z"/>
+      <path d="M101 -11V13M113 -11V13"/>
+      <circle cx="41" r="41"/>
+      <circle cx="41" r="32" stroke-width="1.5"/>
+      <path d="M41 -23V23M26 -8H56" stroke-width="6"/>
+    </g>
+  </g>
+  <g id="starting-point">
+    <text x="60" y="208" class="title">Trailer office</text>
+    <path d="M216 201h40m-9-9 9 9-9 9" class="brass"/>
+    <text x="280" y="208" class="title">Courtyard</text>
+    <path d="M406 201h34m-9-9 9 9-9 9" class="brass"/>
+    <text x="460" y="208" class="title">Nave</text>
+    <path d="M535 201h34m-9-9 9 9-9 9" class="brass"/>
+    <text x="589" y="208" class="title">Sanctuary altar</text>
+    <path d="M773 201h34m-9-9 9 9-9 9" class="river"/>
+    <text x="827" y="208" class="gate">Coyote’s bargain</text>
+    <path d="M1008 201h34m-9-9 9 9-9 9" class="river"/>
+    <text x="1062" y="208" class="gate">Take the altar page</text>
+    <path d="M60 242H1300M620 270V1194" class="rule"/>
+  </g>
+  <g id="brass-keys">
+    <text x="60" y="298" class="heading">The temple keys</text>
+    <text x="60" y="333" class="label">SEARCH IN ORDER</text>
+    <text x="370" y="333" class="label">ROOM OPENED</text>
+    <path d="M78 380V919" class="brass"/>
+    <g transform="translate(0 380)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">1</text>
+      <text x="114" y="-2" class="title">Nave dresser</text>
+      <text x="114" y="23" class="minor">Middle drawer</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="7" class="title">Council Room</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+    <g transform="translate(0 457)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">2</text>
+      <text x="114" y="-2" class="title">Council files</text>
+      <text x="114" y="23" class="minor">Lower drawer</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="-2" class="title">Archive</text>
+      <text x="370" y="23" class="gate">Bowl page</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+    <g transform="translate(0 534)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">3</text>
+      <text x="114" y="-2" class="title">Archive files</text>
+      <text x="114" y="23" class="minor">Upper drawer</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="7" class="title">Vestry</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+    <g transform="translate(0 611)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">4</text>
+      <text x="114" y="-2" class="title">Vestry dresser</text>
+      <text x="114" y="23" class="minor">Middle drawer</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="7" class="title">Laundry</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+    <g transform="translate(0 688)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">5</text>
+      <text x="114" y="-2" class="title">Laundry chest</text>
+      <text x="114" y="23" class="minor">Lift the lid</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="7" class="title">Drawing Room</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+    <g transform="translate(0 765)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">6</text>
+      <text x="114" y="-2" class="title">Linen dresser</text>
+      <text x="114" y="23" class="minor">Lower drawer</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="-2" class="title">Baptistry</text>
+      <text x="370" y="23" class="gate">Font and pour page</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+    <g transform="translate(0 842)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">7</text>
+      <text x="114" y="-2" class="title">Baptistry dresser</text>
+      <text x="114" y="23" class="minor">Middle drawer</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="7" class="title">Music Room</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+    <g transform="translate(0 919)">
+      <circle cx="78" r="18" fill="#79511f"/>
+      <text x="78" y="7" class="counter">8</text>
+      <text x="114" y="-2" class="title">Sheet music files</text>
+      <text x="114" y="23" class="minor">Upper drawer</text>
+      <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
+      <text x="370" y="-2" class="title">Bell Chamber</text>
+      <text x="370" y="23" class="gate">Drain page</text>
+      <path d="M114 41H588" class="rule"/>
+    </g>
+  </g>
+  <g id="restoration">
+    <text x="60" y="1015" class="heading">Restore the temple</text>
+    <text x="60" y="1057" class="body">Use the lift for the gallery and roof. Reach all</text>
+    <text x="60" y="1086" class="body">three vaults through either mausoleum.</text>
+    <text x="60" y="1131" class="title">2,684 pieces · 157 washes · 36 repairs</text>
+    <text x="60" y="1164" class="body">Sell or reclaim the last of the salvage.</text>
+  </g>
+  <g id="preparations">
+    <text x="660" y="298" class="heading">Prepare for the descent</text>
+    <text x="660" y="333" class="body">Use the Lord’s Prayer at the shrine of Jesus Christ.</text>
+    <rect x="657" y="360" width="298" height="282" rx="8" fill="#f0e8d5"/>
+    <rect x="974" y="360" width="326" height="282" rx="8" fill="#e1eee8"/>
+    <text x="679" y="401" class="title">Protect both ears</text>
+    <text x="679" y="435" class="gate">Altar page · El Naddaha</text>
+    <text x="679" y="476" class="body">
+      <tspan x="679">Buy cotton for 2 gold.</tspan>
+      <tspan x="679" dy="28">Press three olives or</tspan>
+      <tspan x="679" dy="28">buy oil for 8 gold.</tspan>
+      <tspan x="679" dy="28">Consecrate one flask.</tspan>
+      <tspan x="679" dy="28">Press I to anoint and</tspan>
+      <tspan x="679" dy="28">equip the cotton.</tspan>
+    </text>
+    <text x="994" y="401" class="title">Prepare the bowl</text>
+    <text x="994" y="435" class="gate">Nave and Archive pages</text>
+    <text x="994" y="476" class="body">
+      <tspan x="994">Draw water at the font</tspan>
+      <tspan x="994" dy="28">after key 6. Consecrate</tspan>
+      <tspan x="994" dy="28">water, rock salt and sidr</tspan>
+      <tspan x="994" dy="28">leaves separately. Mix in</tspan>
+      <tspan x="994" dy="28">the shrine’s field kit, then</tspan>
+      <tspan x="994" dy="28">consecrate the whole bowl.</tspan>
+    </text>
+    <path d="M806 642v27h331v-27M972 669v20m-8-9 8 9 8-9" class="river"/>
+    <rect x="657" y="696" width="643" height="77" fill="#143b37" rx="8"/>
+    <text x="680" y="728" class="title white">Grave Robber’s Key · Find XVIII · Courtyard pile 66</text>
+    <text x="680" y="756" class="white" font-size="20">Claim it at any time. Both mausoleums stay open after a sale.</text>
+  </g>
+  <g id="release">
+    <text x="660" y="826" class="heading">Release El Naddaha</text>
+    <path d="M678 872V1139" class="river"/>
+    <g transform="translate(0 872)">
+      <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
+      <text x="709" y="2" class="gate">Baptistry page</text>
+      <text x="709" y="30" class="body">Pour the consecrated bowl into the cistern.</text>
+    </g>
+    <g transform="translate(0 961)">
+      <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
+      <text x="709" y="2" class="gate">Bell Chamber page</text>
+      <text x="709" y="30" class="body">Turn the drain valve on the north rim.</text>
+    </g>
+    <g transform="translate(0 1050)">
+      <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
+      <text x="709" y="2" class="gate">Find the page on the exposed ledge</text>
+      <text x="709" y="30" class="body">Winch up the bag and haul it west to the chapel bier.</text>
+    </g>
+    <g transform="translate(0 1139)">
+      <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
+      <text x="709" y="2" class="gate">Lay down the bag and find the bier page</text>
+      <text x="709" y="30" class="body">Hold E for the funeral rites. El Naddaha returns to the Nile.</text>
+    </g>
+  </g>
+  <g id="ending">
+    <path d="M320 1194v22h720v-22M680 1216v22m-9-9 9 9 9-9" class="brass"/>
+    <rect x="60" y="1246" width="1240" height="74" rx="8" fill="#143b37"/>
+    <text x="680" y="1294" text-anchor="middle" class="heading white">Both threads complete · Reconsecration</text>
+    <text x="680" y="1369" class="body" text-anchor="middle">Consecrated olive oil burns at half brightness and bars spirits. The song carries through the light.</text>
+  </g>
+</svg>
