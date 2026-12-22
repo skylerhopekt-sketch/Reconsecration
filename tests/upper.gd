@@ -192,9 +192,9 @@ func check_robot() -> void:
 	game.call_robot()
 	await aim(game.robots.point(0))
 	check(game.focus_kind == "robot", "Robot in reach for unloading")
-	await click(MOUSE_BUTTON_RIGHT)
+	await click(MOUSE_BUTTON_RIGHT,true)
 	pickups.append(id)
-	check(bin.is_empty() and game.book.cargo == pickups, "RMB unloads the exact piece")
+	check(bin.is_empty() and game.book.cargo == pickups, "Shift-RMB unloads the exact piece with an occupied pack")
 
 
 func check_nudge(id: Vector2i) -> void:

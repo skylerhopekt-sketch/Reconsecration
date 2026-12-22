@@ -1308,7 +1308,7 @@ func _controls(at: Vector2) -> void:
 		["wheel","Wheel","Cycle enabled tools"],["middle_mouse","Middle","Toggle lantern"],["lamp","G","Burn consecrated oil"]],
 		[["warden","LMB","Deposit with the Warden"],["armory","E","Warden’s shop, lift or bench"],
 		["door","E","Doors, storage or repairs"],
-		["find","E","Gather, rest or consecrate"],["robot","E / RMB","Move robot / unload"],
+		["find","E","Gather, rest or consecrate"],["robot","E / Shift+RMB","Move robot / unload"],
 		["kit","Tab","Inventory"],["pause","Esc","Pause or go back"]]
 	]
 	for side in 2:
@@ -1619,7 +1619,7 @@ func _offer_detail(item: String) -> String:
 		"roll":
 			return "%d empty bags   ·   Tie up to %d nearby pieces into one slot." % [book.bags_left,book.SACK_CAPACITY]
 		"robot":
-			return game.robots.status() if book.robots else "Robots haul to the Warden. Open doors along their route, or use RMB to unload early."
+			return game.robots.status() if book.robots else "Robots haul to the Warden. Open doors along their route, or use Shift + RMB to unload early."
 		"lantern":
 			return "Each flask gives ten minutes of light. The lantern holds twenty minutes." if book.lantern else "The lantern comes with ten minutes of lamp oil. Middle click to save oil."
 		"bell":

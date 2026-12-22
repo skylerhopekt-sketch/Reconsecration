@@ -233,6 +233,14 @@ func run() -> void:
 		check(book.cargo == [id] and book.hand.x < 0 and book.poses.has(other),"Throw the retrieved piece")
 		await click(1,MOUSE_BUTTON_RIGHT)
 		check(book.hand == id and snap.load_game() and snap.hand == id,"The next retrieval reaches the previous piece")
+		# Fill the remaining slots while an earlier object is in the hand.
+		for n in 4:
+			check(book.clean(1,n+3) == 1,"Fill slot %d" % (n+2))
+		await click(1,MOUSE_BUTTON_RIGHT)
+		check(book.cargo.size() == book.capacity() and book.cargo.back() == id and book.hand.x < 0,"Stowing changes recency in a full bag")
+		await click(1,MOUSE_BUTTON_RIGHT)
+		check(book.hand == id and snap.load_game() and snap.hand == id and snap.cargo == book.cargo,
+				"Retrieve from a full bag while preserving each slot")
 
 	game.restart()
 	check(book.claim_find(game.catacombs._key), "Discover key")

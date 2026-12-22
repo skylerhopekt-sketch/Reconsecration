@@ -83,8 +83,8 @@ for the dump, all trade stops for one minute. Check Tab for the timer.
 
 At 25%, buy a floor robot. Tab lets you call it to a room. Aim at the
 machine with a free hand and press E to lift it with its load. Left-click
-clear floor within 2.5 metres to set it down. Right-click a robot on the
-floor to unload it yourself. Robots deliver to the Warden and wait while
+clear floor within 2.5 metres to set it down. Shift + right click a robot
+to unload it yourself. Robots deliver to the Warden and wait while
 he is away. Keep the side-room doors open along their route.
 Robot upgrades at the Warden improve bin capacity, wheel drive and suction.
 Each purchase benefits both robots.

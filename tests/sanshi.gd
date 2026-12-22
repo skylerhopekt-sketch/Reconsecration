@@ -28,6 +28,16 @@ func hungry() -> void:
 	game.player.position = Vector3(0,.03,-2.9)
 	await settle()
 	check(game.sanshi.fed == -1,"Leaving ends the truce")
+	var book = game.book
+	check(book.claim_find(0) and book.sell_find(0) == 45 and book.buy_lantern(),"Buy a lantern")
+	check(book.buy_supply("olive_oil") and book.consecrate("supply:olive_oil:1",["lord"]),"Prepare ward fuel")
+	game.toggle_ward()
+	await approach(0,1.41)
+	check(book.ward_lit and not game.sanshi.striking() and not game.sanshi.worms[0].visible,"Warded light repels the spirit")
+	check(not book.offer_sanshi(0,false),"The ward cannot replace a fruit offering")
+	game.player.position = Vector3(0,.04,-2.9)
+	await settle()
+	game.toggle_ward()
 
 
 func prepare_charms() -> void:

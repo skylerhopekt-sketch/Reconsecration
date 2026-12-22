@@ -108,6 +108,18 @@ func run() -> void:
 	verify_save(first, ids[1])
 	check(book.clean(stubs.x, stubs.y) == 1 and not book.place_white_candle(stubs), "Spent stubs cannot be relit")
 	check(not lights.place(Vector2i(-1, -1)) and book.white_candles == 1, "Invalid IDs cost nothing")
+	check(book.sell() > 0 and book.buy_white_candle() and book.accept_covenant(),"Visit the higher candle stands")
+	game.papers.refresh()
+	for index in [25,33]:
+		var raised := ids[index]
+		var spot: Vector3 = lights.spots[raised].origin
+		check(book.clean(raised.x,raised.y) == 1 and book.sell() > 0,"Remove taper %d" % index)
+		game.loose.reset()
+		await aim(Vector3(spot.x,.04,spot.z+1.84),spot+Vector3.UP*.121)
+		check(game.focus_kind == "taper" and game.candle_id == raised,"Reach elevated wick %d at %s" % [index,spot])
+		await press(KEY_E)
+		check(book.relit.has(raised) and lights.models[raised].visible,"Relight elevated wick %d" % index)
+	check(book.white_candles == 0 and book.relit.size() == 3 and book.load_game(),"Reload ritual circle, altar and font")
 	game.restart()
 	await ticks(5)
 	check(book.white_candles == 0 and book.relit.is_empty() and not lights.models[first].visible,

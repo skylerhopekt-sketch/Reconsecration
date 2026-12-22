@@ -1853,11 +1853,13 @@ func prompt() -> String:
 			var paper: Dictionary = book.archive.find(focus_paper)
 			return "E   ·   Read   ·   " + str(paper.get("short_title",paper.title))
 		"robot":
+			if book.equipped == Ledger.HAND and book.hand.x >= 0:
+				return "RMB   ·   Bag the held item first"
 			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
 			var state := robots.activity(focus_index)
 			if load_count == 0:
 				return "Empty   ·   E to move robot   ·   " + state
-			return "E to move   ·   RMB to unload   ·   %d / %d   ·   %s" % [load_count, book.robot_capacity(), state]
+			return "E to move   ·   Shift + RMB to unload   ·   %d / %d   ·   %s" % [load_count, book.robot_capacity(), state]
 		"storage":
 			var empty := book.bins[focus_index].is_empty() and bin_key(focus_index) < 0
 			return ("Empty   ·   " if empty else "Search   ·   ") + storage.label(focus_index)
@@ -2244,15 +2246,15 @@ func _use_tool() -> void:
 			play("paper2",-6,1.08)
 			notify("Bagged   ·   %d / %d" % [book.cargo.size(),book.capacity()],1.15)
 		return
-	if button == MOUSE_BUTTON_RIGHT and focus_kind == "robot":
-		_release_actions()
-		_unload_robot()
-		return
 	if button == MOUSE_BUTTON_RIGHT and book.equipped == Ledger.HAND and not nudge_requested and book.retrieve_last():
 		_release_actions()
 		_lift(book.hand.x,book.hand.y,false,true)
 		play("paper1",-6,1.06)
 		toast = ""
+		return
+	if button == MOUSE_BUTTON_RIGHT and focus_kind == "robot":
+		_release_actions()
+		_unload_robot()
 		return
 	# The reticle is on the Warden. Suppress leftover strokes aimed at the floor.
 	if button == MOUSE_BUTTON_LEFT and focus_kind == "warden":

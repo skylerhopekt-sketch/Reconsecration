@@ -119,7 +119,7 @@ After Bag I, buy **12 empty sacks for 12 gold**. Equip the roll and left-click a
 
 At **25%**, buy a salvage robot for **420 gold**. A second costs **680**. Choose **Tab → Call here** to bring one to your area. Each sweeps its room first, then follows open routes on the same floor. Furnishings, tied sacks and drawers are yours to handle.
 
-Aim at a robot with a free hand and press **E** to lift it, cargo and all. You can open doors and use the lift while carrying it. Aim at clear floor within 2.5 metres and **left-click** to set it down. **Right-click** a robot on the floor to take salvage from its bin.
+Aim at a robot with a free hand and press **E** to lift it, cargo and all. You can open doors and use the lift while carrying it. Aim at clear floor within 2.5 metres and **left-click** to set it down. **Shift + right click** a robot on the floor to take salvage from its bin.
 
 The first robot holds **six pieces** and takes at least **eight seconds** per pickup. At the Warden, open **Robot upgrades** to increase capacity, driving speed and suction for both machines. A full robot takes its load to the Warden. It also delivers a partial load once it runs out of reachable work. It rides the lift, sells what fits and waits for his return when he leaves. Keep the side-room doors open along its route.
 

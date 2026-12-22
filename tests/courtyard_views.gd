@@ -122,6 +122,35 @@ func bell_chamber() -> bool:
 	return blood > .025 and gain > .10 and ember > .065 and bone > .07
 
 
+func vessel() -> bool:
+	# A fixed view should show both the fruit and the spectral mouth. Compare
+	# the same pixels after the ritual, keeping the camera and clock still.
+	game.death_token.hide()
+	game.level = 0
+	var actor = game.sanshi
+	var altar: Node3D = actor.altars[0]
+	game.player.position = altar.position+altar.basis.z*2.94
+	game.player.rotation = Vector3.ZERO
+	var camera: Camera3D = game.eyes
+	camera.fov = 51.
+	camera.look_at(altar.to_global(Vector3(0,1.21,.34)))
+	game.player.reset_physics_interpolation()
+	actor.tick(0.)
+	var first := await capture()
+	var fruit := mean_colour(first,Rect2(.405,.605,.19,.135))
+	var mouth := camera.unproject_position(actor.worms[0].global_position)/Vector2(root.size)
+	actor.worms[0].hide()
+	var empty := await capture()
+	var contrast := 0.
+	for i in 11:
+		for j in 11:
+			var region := Rect2(mouth+Vector2((i-5)*.006,(j-5)*.01),Vector2(.006,.01))
+			contrast += absf(mean_colour(first,region).get_luminance()-mean_colour(empty,region).get_luminance())
+	contrast /= 121.
+	print("Vessels | offerings %.4f | worm contrast %.4f" % [fruit.get_luminance(),contrast])
+	return fruit.get_luminance() > .03 and contrast > .018
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
@@ -156,9 +185,12 @@ func run() -> void:
 	var visible_bell := await bell_chamber()
 	if not visible_bell:
 		push_error("Check the painted lids, opening eye and apparition in the Bell Chamber")
+	var visible_shrine := await vessel()
+	if not visible_shrine:
+		push_error("Check the offerings and worm in the Nave")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not pass_test:
 		push_error("Check illumination at night")
-	quit(0 if pass_test and readable and visible_bell else 1)
+	quit(0 if pass_test and readable and visible_bell and visible_shrine else 1)
