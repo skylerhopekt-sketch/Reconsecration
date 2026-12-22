@@ -55,6 +55,12 @@ Press E at the trailer press to turn three olives into one flask of oil.
 The Warden's Supplies counter offers olive oil, rock salt and sidr leaves.
 Open Tab > Pouch to check your stock.
 
+Read the sheet beside the courtyard firepit. Press E at the stone ring.
+Lay one lumber, light it with consecrated olive oil and recite the prayer
+from the Vestry dresser. The third brass key opens the Vestry. The white
+fire burns black candles and spent tapers. Each piece keeps its cleanup
+credit and yields no gold. The fire stays lit.
+
 White candles cost 1 gold each at the Warden's Supplies counter. Remove
 an old candle, then press E at its empty spot to place a white one.
 All 41 replacements are optional and stay in place between visits.

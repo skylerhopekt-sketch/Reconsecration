@@ -64,6 +64,31 @@ Each row names **where to look** and **which door the key opens**. The game enfo
 
 Press **E** to search, take the key, then operate its door. The keyring works with a full hand. Closing a door leaves its key on the ring. The Bell keeper’s trunk (bin 25) lies beyond the final lock. The Ruqyah prayers lie on a separate page in that room.
 
+### The courtyard firepit
+
+This optional route leaves all eight brass locks, repairs and the three spirit encounters available. The stone ring and the little table beside it stand between the trailer steps and the west planter.
+
+| Page | Location | Discovery |
+| --- | --- | --- |
+| `firepit` | Courtyard · table beside the stone ring | **A Fire for Cursed Things** opens the firepit and adds one unit of lumber to the Warden’s order allowance. |
+| `michael` | Vestry · dresser top · key 3 | Read **Prayer to St. Michael the Archangel** to learn it at the trailer shrine. The fourth key remains accessible in the middle drawer. |
+
+```mermaid
+flowchart TD
+    guide["Read the courtyard instructions"] --> lay["Lay one lumber"]
+    stock["Reclaim or order lumber"] --> lay
+    lay --> kindle["Light the wood"]
+    oil["Consecrate one flask of olive oil"] --> kindle
+    kindle --> rite["Recite St. Michael’s prayer"]
+    key["Key 3 opens the Vestry"] --> page["Read the prayer"]
+    page --> rite
+    rite --> pyre["Consecrated fire"]
+    pyre --> ash["Burn one cursed object"]
+    tapers["Black candles or spent tapers"] --> ash
+```
+
+The wood and oil are spent once. The fire stays lit between visits. The ritual uses the flask directly, so the player can perform it before buying the lantern. A marked object keeps the prayer without gaining a separate power. Burned pieces keep their cleanup credit and yield no gold. An empty candle position still accepts a white replacement.
+
 ### Other ways through the building
 
 | Route | Requirement | Reach |
@@ -231,7 +256,7 @@ Pour at the north lip of the cistern and use the valve on that rim. Once the wat
 
 ## Restoration and supplies
 
-The restoration meter measures 3,888 points. Clearing all three Sanshi shrines, washing the eye from the bell and freeing El Naddaha are separate requirements for the ending. Sell or reclaim the last remaining salvage in hand, bag or sacks. Fruit can stay in the bag.
+The restoration meter measures 3,888 points. Clearing all three Sanshi shrines, washing the eye from the bell and freeing El Naddaha are separate requirements for the ending. Sell or reclaim remaining salvage, or burn cursed candles in the courtyard firepit. Fruit can stay in the bag.
 
 | Required work | How to proceed | Points |
 | --- | --- | ---: |
@@ -239,7 +264,7 @@ The restoration meter measures 3,888 points. Clearing all three Sanshi shrines, 
 | 157 washes | Buy the 60-gold wash kit. Scrub 20 floor marks, 50 wall faces, 84 graves and 3 sinks | 628 |
 | 36 repairs | Pay 120 gold at the east courtyard workbench. Craft and fit 22 windows, 8 tiles and 6 woodwork parts | 576 |
 
-Reclaim matching cargo or order missing materials through the Warden at 45 gold per unit, up to 12 per trip. All repairs together take 12 lumber, 16 stone, 44 glass and 36 metal. A full hold or a supply order sends the Warden away for one minute. When funds run low, the lemon tree inside the graveyard gate provides four renewable fruit worth 15 gold each.
+Reclaim matching cargo or order missing materials through the Warden at 45 gold per unit, up to 12 per trip. All repairs together take 12 lumber, 16 stone, 44 glass and 36 metal. The optional firepit takes one additional lumber. A full hold or a supply order sends the Warden away for one minute. When funds run low, the lemon tree inside the graveyard gate provides four renewable fruit worth 15 gold each.
 
 | Optional branch | Access |
 | --- | --- |

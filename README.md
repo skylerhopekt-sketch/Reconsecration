@@ -25,6 +25,12 @@ The shop opens with the bag, lantern, wash kit and Warden hold. New branches app
 
 The **lantern** costs **15 gold** and arrives lit with ten minutes of lamp oil. Middle-click or select the lantern slot to toggle the flame. Only a lit lantern burns oil. The clock and remaining burn time appear beneath the area name. At ten minutes or less, the Warden can sell you another ten-minute flask for **5 gold**. A full reserve lasts twenty minutes. Time of day and oil consumption pause in menus.
 
+## A fire for cursed things
+
+Read the page on the table beside the courtyard firepit. Press **E** at the ring to lay one unit of lumber from the workbench and light it with a flask of consecrated olive oil. The third brass key opens the Vestry. Read the prayer on the dresser and return to the ring to recite it. Fague’s words appear over the fire as the flame turns white.
+
+The fire stays consecrated. Press **E** to choose a black candle or spent tapers from your hand or bag. Burning a piece counts toward cleanup and earns no gold. The original candle spot remains available for a white candle.
+
 ## The three Sanshi shrines
 
 Before you open the south doors, **carry an olive or a lemon**. Worm spirits guard the heaps of fruit in the Nave, the Scriptorium and on the roof. They devour anyone who draws near empty-handed. The lantern ward keeps them at bay. Press **E** to leave plain fruit for safe passage. The worms grow hungry again once you move more than four metres away.
@@ -87,7 +93,7 @@ Hold either broom button for repeated strokes. A tin skitters over marble. A wat
 
 The **Temple restoration** meter reaches 100% at **3,888 points**. Full reconsecration also requires settling the remaining cargo, clearing all three Sanshi shrines, lifting the curse of the great bell and releasing El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
 
-**White candles** cost **1 gold** each at **Warden → Supplies**. Remove an old candle, then aim at the empty spot and press **E** to set a white candle there. The temple has 41 such positions. Spent tapers count as salvage only. Replacing candles is optional, and the game remembers each one.
+**White candles** cost **1 gold** each at **Warden → Supplies**. Remove an old candle, then aim at the empty spot and press **E** to set a white candle there. The temple has 41 such positions. Spent tapers leave no replacement spot. Replacing candles is optional, and the game remembers each one.
 
 | Work | Count | Points each | Total |
 | --- | ---: | ---: | ---: |

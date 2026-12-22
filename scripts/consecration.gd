@@ -6,6 +6,7 @@ const Hours := preload("res://scripts/hours.gd")
 const Restoration := preload("res://scripts/restoration.gd")
 const Binding := preload("res://scripts/binding.gd")
 const Sanshi := preload("res://scripts/sanshi_state.gd")
+const Pyre := preload("res://scripts/pyre_state.gd")
 const OLIVES_PER_FLASK := 3
 const WARD_TIME := 240.0
 const MAX_STOCK := 256
@@ -47,6 +48,10 @@ const PRAYERS := {
 		"name":"Consecration of a Fu Charm", "source":"Scriptorium", "document":"fu_prayer",
 		"text":"", "effect":"Seal a Fu Charm to hide inside an offering."
 	},
+	"michael": {
+		"name":"St. Michael the Archangel", "source":"Vestry", "document":"michael",
+		"text":"", "effect":"A prayer of intercession."
+	},
 	"labor": {
 		"name":"Prayer for Labor", "source":"Psalm 90:17",
 		"text":"And let the beauty of the LORD our God be upon us. And establish thou the work of our hands upon us. Yea, the work of our hands establish thou it.",
@@ -67,12 +72,13 @@ var ward_fuel := 0.0
 var ward_lit := false
 var nile := Binding.new()
 var sanshi := Sanshi.new()
+var pyre := Pyre.new()
 
 
 func count(kind: String) -> int:
 	match kind:
 		"olive": return harvested - pressed * OLIVES_PER_FLASK - sanshi.olives
-		"olive_oil": return pressed + int(bought.get(kind, 0)) - burned - int(nile.anointed)
+		"olive_oil": return pressed + int(bought.get(kind, 0)) - burned - int(nile.anointed) - int(pyre.lit)
 		"rock_salt", "sidr":
 			return int(bought.get(kind, 0)) + collected.values().count(kind) - int(nile.mixed or nile.purified)
 		_: return 0

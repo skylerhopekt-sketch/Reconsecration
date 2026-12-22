@@ -1,8 +1,9 @@
 extends RefCounted
 ## The workbench accounts for reclaimed and purchased materials. Every unit
-## ends up in stock, in a spare part or in the building.
+## ends up in stock, in a spare part, in the building or in the firepit.
 
 const MATERIALS := ["Lumber", "Stone", "Glass", "Metal"]
+const Pyre := preload("res://scripts/pyre_state.gd")
 const PARTS := ["Window", "Floor tile", "Woodwork"]
 const RECIPES := [[0, 0, 2, 1], [0, 2, 0, 1], [2, 0, 0, 1]]
 const PRICE := 45
@@ -21,6 +22,7 @@ var kit := false
 # The eye is a curse, kept apart from the original restoration score.
 var bell_clean := false
 var unlocked := false
+var pyre: Pyre
 var stock: Array[int] = [0, 0, 0, 0]
 var parts: Array[int] = [0, 0, 0]
 var receipts: Dictionary[String, int] = {}
@@ -31,7 +33,8 @@ var washed: Array[bool] = []
 var fixed: Array[bool] = []
 
 
-func _init() -> void:
+func _init(firepit: Pyre = null) -> void:
+	pyre = firepit if firepit != null else Pyre.new()
 	washed.resize(GRIME)
 	fixed.resize(REPAIRS)
 
@@ -71,6 +74,8 @@ func needed(material: int) -> int:
 	if material < 0 or material >= MATERIALS.size():
 		return 0
 	var missing := -stock[material] - pending[material]
+	if material == Pyre.LUMBER and pyre.informed and pyre.stage == Pyre.Stage.EMPTY:
+		missing += 1
 	for part in PARTS.size():
 		missing += (required(part) - _made(part)) * RECIPES[part][material]
 	return maxi(missing, 0)
@@ -141,8 +146,8 @@ func read(data: Variant, collected: Array[int]) -> bool:
 		in_transit += pending[material]
 		if pending[material] > bought[material] or in_transit > ORDER_LIMIT:
 			return false
-		var consumed := 0
-		var demand := 0
+		var consumed := int(material == Pyre.LUMBER and pyre.stage > Pyre.Stage.EMPTY)
+		var demand := int(material == Pyre.LUMBER and pyre.informed)
 		for part in PARTS.size():
 			var made := _made(part)
 			if made > required(part):

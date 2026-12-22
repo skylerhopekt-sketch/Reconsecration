@@ -136,9 +136,12 @@ func vessel() -> bool:
 	camera.look_at(altar.to_global(Vector3(0,1.21,.34)))
 	game.player.reset_physics_interpolation()
 	actor.tick(0.)
+	var fruit := mean_colour(await capture(),Rect2(.405,.605,.19,.135))
+	# The viewport's logical window is larger than the test render target.
+	# Centre the lens on the mouth and compare normalized image coordinates.
+	camera.look_at(actor.worms[0].global_position)
 	var first := await capture()
-	var fruit := mean_colour(first,Rect2(.405,.605,.19,.135))
-	var mouth := camera.unproject_position(actor.worms[0].global_position)/Vector2(root.size)
+	var mouth := Vector2(.5,.5)
 	actor.worms[0].hide()
 	var empty := await capture()
 	var contrast := 0.

@@ -8,6 +8,14 @@ The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the doc
 
 Aim at a paper and press **E**. The sheet opens over the dimmed room. Select earlier titles on the left and turn long pages with the arrow keys or wheel. Press **Esc** to resume. Return through **J** or **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
 
+## The courtyard firepit
+
+**A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the first step and lets the Warden supply one extra unit of lumber. The prayer is a separate discovery.
+
+## Prayer to St. Michael the Archangel
+
+The sheet marked `michael` rests on the Vestry dresser above the fourth key. Reading it adds the complete prayer to the journal and the list of prayers at the trailer shrine. It can be used alone or alongside another prayer. Its mark carries no additional power.
+
 ## Three documents for the Sanshi
 
 These pages in [documents.json](../assets/documents.json) form an independent branch of [the puzzle map](Knot.md#the-three-sanshi-shrines). Keep the prayer and the recipe on separate sheets. Players may reach the Scriptorium first by lift.

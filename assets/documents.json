@@ -78,5 +78,46 @@
         0
       ]
     }
+  },
+  {
+    "id": "michael",
+    "kind": "document",
+    "title": "Prayer to St. Michael the Archangel",
+    "short_title": "St. Michael the Archangel",
+    "byline": "",
+    "date": "",
+    "body": "St. Michael the Archangel,\ndefend us in battle.\nBe our defense against the wickedness and snares of the Devil.\nMay God rebuke him, we humbly pray,\nand do thou,\nO Prince of the heavenly hosts,\nby the power of God,\nthrust into hell Satan,\nand all the evil spirits,\nwho prowl about the world\nseeking the ruin of souls. Amen.",
+    "placement": {
+      "position": [
+        -16.47,
+        1.122,
+        -14.96
+      ],
+      "rotation": [
+        0,
+        7,
+        0
+      ]
+    }
+  },
+  {
+    "id": "firepit",
+    "kind": "document",
+    "title": "A Fire for Cursed Things",
+    "byline": "",
+    "date": "",
+    "body": "Lay one measure of lumber inside the stone ring in the courtyard. Reclaim sound wood at the workbench, or order it through the Warden.\n\nPour a flask of consecrated olive oil over the wood. Touch a flame to the grain and let it catch.\n\nWhile the flame is low, say the Prayer to St. Michael the Archangel. A copy lies on the dresser in the Vestry.\n\nWhen the heart of the fire turns white, give it the black candles and the spent ends of their tapers. Feed them to the fire one at a time.\n\nWhat passes into that flame is lost for good.",
+    "placement": {
+      "position": [
+        -15.75,
+        0.835,
+        4.75
+      ],
+      "rotation": [
+        0,
+        -9,
+        0
+      ]
+    }
   }
 ]

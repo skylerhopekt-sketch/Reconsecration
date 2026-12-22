@@ -4,6 +4,7 @@ extends Node3D
 ## the top edge points toward -Z. For a wall facing +Z use [90, 0, 0].
 
 const REACH := 2.5
+const SEALED := ["death_token","sanshi","fu_recipe","fu_prayer","michael","firepit"]
 const WIDTH := .22
 const HEIGHT := .28
 const FONT := preload("res://assets/display.ttf")
@@ -42,7 +43,7 @@ func reset() -> void:
 		var r: Array = record.placement.get("rotation", [0, 0, 0])
 		var angles := Vector3(r[0], r[1], r[2]) * (PI / 180.0)
 		page.global_transform = Transform3D(Basis.from_euler(angles), Vector3(p[0], p[1], p[2]))
-		if record.id.begins_with("nile_") or record.id in ["death_token","sanshi","fu_recipe","fu_prayer"]:
+		if record.id.begins_with("nile_") or record.id in SEALED:
 			_sign(page)
 	refresh()
 
@@ -90,7 +91,7 @@ func focus() -> String:
 		var page := _pages[id]
 		if not page.visible or page.global_position.distance_to(eye.global_position) > closest + .19:
 			continue
-		if id.begins_with("nile_") or id in ["death_token","sanshi","fu_recipe","fu_prayer"]:
+		if id.begins_with("nile_") or id in SEALED:
 			# The altar collision cap extends 57 mm above its ivory slab.
 			var spot := page.global_position + Vector3.UP * (.105 if id == "nile_cotton" else .03)
 			var offset := spot - eye.global_position

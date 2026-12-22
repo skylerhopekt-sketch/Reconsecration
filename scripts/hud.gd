@@ -92,7 +92,7 @@ const AREAS := [
 	"music", "archive", "bell", "altar", "graves", "font"
 ]
 const GLYPHS := {
-	"shrine":"altar","prayers":"journal","pouch":"bag","field_kit":"kit","ward":"lamp","offering":"altar","offerings":"altar",
+	"shrine":"altar","prayers":"journal","pouch":"bag","field_kit":"kit","ward":"lamp","offering":"altar","offerings":"altar","firepit":"lamp",
 	"walk":"gate","quit":"quit","reset":"warning","restart":"restart","help":"help",
 	"finds":"journal","map":"map","tools":"armory","notes":"notes","back":"back",
 	"mute":"mute","confirm":"check","single":"trade","review":"trade",
@@ -429,6 +429,7 @@ func _draw() -> void:
 		"shrine","prayers","bless": shrine_menu.draw(self,entering)
 		"pouch": _pouch()
 		"field_kit": _field_kit()
+		"firepit": game.firepit.draw(self)
 		"offering": _offering()
 		"offerings": _offerings()
 		"orders": orders_menu.draw(self)
@@ -446,6 +447,8 @@ func _at_warden() -> bool:
 
 func _walk() -> void:
 	var mid := size.x * .5
+	if game.get("firepit"):
+		game.firepit.draw_signal(self)
 	if game.get("sanshi"):
 		game.sanshi.draw_signal(self)
 		if game.sanshi.striking():
@@ -518,6 +521,8 @@ func _walk() -> void:
 			draw_arc(center,22,-PI*.5,-PI*.5+TAU*game.scrub_fraction,40,VERDIGRIS,3,true)
 	elif game.focus_kind == "repair":
 		_badge(["pane","tile","rail"][book.restore.Plan.PART_IDS[game.focus_index]],center,17,BRIGHT)
+	elif game.focus_kind == "firepit":
+		_badge("lamp",center,18,BRIGHT)
 	elif game.focus_kind in ["sanshi","ink","taper"]:
 		_badge("altar" if game.focus_kind == "sanshi" else "lamp" if game.focus_kind == "taper" else "journal",center,17,GOLD)
 	elif game.focus_kind == "bench":
@@ -2283,6 +2288,10 @@ func _map() -> void:
 
 
 func _action(action: String, index: int = -1) -> void:
+	if action.begins_with("pyre_") and page == "firepit":
+		game.firepit.action(action)
+		queue_redraw()
+		return
 	if action.begins_with("rite_") and page in ["shrine","prayers","bless"]:
 		shrine_menu.action(self,action,index)
 		queue_redraw()

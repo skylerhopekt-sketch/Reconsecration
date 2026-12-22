@@ -104,6 +104,7 @@ var naddaha := preload("res://scripts/naddaha.gd").new()
 var coyote := preload("res://scripts/coyote.gd").new()
 const FONT_RIM := Vector3(14,1.34,-27.38)
 var bells := preload("res://scripts/bells.gd").new()
+var firepit := preload("res://scripts/firepit.gd").new()
 var sanshi := preload("res://scripts/sanshi.gd").new()
 var white_candles := preload("res://scripts/white_candles.gd").new()
 var candle_id := Vector2i(-1,-1)
@@ -832,6 +833,8 @@ func _ready() -> void:
 	doors.setup(self)
 	add_child(storage)
 	storage.setup(self)
+	add_child(firepit)
+	firepit.setup(self)
 	add_child(sanshi)
 	sanshi.setup(self)
 	add_child(loose)
@@ -1060,6 +1063,7 @@ func restart() -> void:
 	death_token.reset()
 	sanshi.reset()
 	white_candles.reset()
+	firepit.reset()
 	_sunlight()
 	basket.fill(0)
 	orchard.refresh()
@@ -1522,6 +1526,9 @@ func _focus_interaction() -> void:
 	if not focus_paper.is_empty():
 		focus_kind = "document"
 		return
+	if level == 0 and firepit.focus():
+		focus_kind = "firepit"
+		return
 	focus_kind = sanshi.focus()
 	if focus_kind:
 		return
@@ -1623,6 +1630,8 @@ func interact() -> void:
 	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document","bed","press","shrine"]:
 		gear.action("turn" if focus_kind in ["door","catacombs"] else "open")
 	match focus_kind:
+		"firepit":
+			firepit.interact()
 		"sanshi","paper","ink":
 			sanshi.interact(focus_kind)
 		"taper":
@@ -1800,6 +1809,8 @@ func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"firepit":
+			return firepit.label()
 		"sanshi","paper","ink":
 			return sanshi.label(focus_kind)
 		"taper":
@@ -2360,7 +2371,7 @@ func _input(event: InputEvent) -> void:
 			if event.keycode in [KEY_E,KEY_J]:
 				back()
 			return
-		if mode in ["storage", "bench", "shrine", "field_kit", "recipes", "bless", "offering", "offerings"]:
+		if mode in ["storage", "bench", "shrine", "field_kit", "recipes", "bless", "offering", "offerings", "firepit"]:
 			if event.keycode == KEY_E:
 				back()
 			return

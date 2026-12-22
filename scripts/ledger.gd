@@ -12,6 +12,7 @@ const Hours := preload("res://scripts/hours.gd")
 const Consecration := preload("res://scripts/consecration.gd")
 const Binding := preload("res://scripts/binding.gd")
 const Sanshi := preload("res://scripts/sanshi_state.gd")
+const Pyre := preload("res://scripts/pyre_state.gd")
 const SUNRISE := 7.0
 const DUSK := 18.0
 const COURTYARD := 11
@@ -69,6 +70,9 @@ var nile: Binding:
 var sanshi: Sanshi:
 	get:
 		return rites.sanshi
+var pyre: Pyre:
+	get:
+		return rites.pyre
 var ward_lit: bool:
 	get:
 		return rites.ward_lit
@@ -175,7 +179,7 @@ func _start() -> void:
 	hours = Hours.new()
 	rites = Consecration.new()
 	archive.reset()
-	restore = Restoration.new()
+	restore = Restoration.new(rites.pyre)
 	trash = 0
 	scrap = 0
 	_most_picked = 0
@@ -413,7 +417,7 @@ func learn_prayer(id: String) -> bool:
 		return false
 	if page.begins_with("nile_") and not informed("cotton"):
 		return false
-	if page == "fu_prayer" and archive.unread(page):
+	if not page.is_empty() and not page.begins_with("nile_") and archive.unread(page):
 		return false
 	rites.known.append(id)
 	save_game()
@@ -424,6 +428,8 @@ func read_page(id: String) -> void:
 	if not archive.has(id):
 		return
 	var changed := archive.mark_read(id)
+	if id == "firepit":
+		pyre.informed = true
 	for prayer: String in Consecration.PRAYERS:
 		if Consecration.PRAYERS[prayer].get("document", "") == id and learn_prayer(prayer):
 			return # The prayer and read status were saved together.
@@ -444,6 +450,28 @@ func consecrate(id: String, prayers: Array) -> bool:
 
 func blessed(prayer: String) -> bool:
 	return rites.active.has(prayer)
+
+
+func tend_pyre() -> bool:
+	if not pyre.advance(self):
+		return false
+	save_game()
+	return true
+
+
+func cursed(id: Vector2i) -> bool:
+	return kind(id) in Pyre.CURSED and stored(id) < SACK_BIN and not pyre.burned.has(id)
+
+
+func burn_curse(id: Vector2i) -> bool:
+	if not pyre.active or not cargo.has(id) or not cursed(id):
+		return false
+	_release_slot(id)
+	cargo.erase(id)
+	pyre.burned.append(id)
+	_refresh()
+	save_game()
+	return true
 
 
 func gather_fu(kind: String) -> bool:
@@ -1502,6 +1530,7 @@ func save_game() -> bool:
 		"sorting_gold": _sorting_gold,
 		"voyage": voyage.snapshot(), "hours": hours.snapshot(),
 		"rites": rites.snapshot(),
+		"pyre": {"stage":pyre.stage, "burned":_piece_rows(pyre.burned)},
 		"archive": archive.snapshot(),
 		"restore": restore.snapshot(),
 		"fruit_time": fruit_time, "harvested": harvested, "fallen": fallen,
@@ -1903,11 +1932,30 @@ func _restore(state: Dictionary) -> bool:
 		if not new_bins[bin].is_empty() and not assigned.has(bin):
 			return false
 
-	# Every cleared piece outside the bag was either sold or reclaimed.
-	var workshop := Restoration.new()
+	# Burned pieces retain their cleanup bits. Exclude each one from both
+	# the Warden's receipts and the material pool before checking the balance.
+	var journal: Variant = state.get("archive", {"collected": [], "read": []})
+	var new_rites := Consecration.new()
+	var fire: Variant = state.get("pyre", {"stage":0, "burned":[]})
+	if not new_rites.pyre.read(fire, journal):
+		return false
+	if new_rites.pyre.lit and not state.has("rites"):
+		return false
+	if not _read_pieces(fire.burned, collected, true, new_masks, seen, new_rites.pyre.burned):
+		return false
+	for id in new_rites.pyre.burned:
+		var type_name := Catalog.kind(id)
+		if type_name not in Pyre.CURSED:
+			return false
+		sold_base -= Catalog.value(id)
+		var material: int = Catalog.RECLAIM.get(type_name, -1)
+		if material >= 0:
+			materials[material] -= 1
+			available[type_name] -= 1
+	var workshop := Restoration.new(new_rites.pyre)
 	if not workshop.read(state.get("restore"), materials):
 		return false
-	var sold_count := collected - held_debris
+	var sold_count := collected - held_debris - new_rites.pyre.burned.size()
 	# Bottles and panes yield equal glass but have different sale prices.
 	var receipts: Variant = state.restore.get("receipts")
 	if not receipts is Dictionary:
@@ -1971,7 +2019,6 @@ func _restore(state: Dictionary) -> bool:
 	var dial := Hours.new()
 	if not dial.read(state.get("hours"), new_lantern, new_lantern_lit):
 		return false
-	var new_rites := Consecration.new()
 	if state.has("rites") and not new_rites.read(state.rites, new_lantern, new_lantern_lit):
 		return false
 	var new_poses := _read_poses(state.get("poses"), new_masks, new_stored)
@@ -1993,7 +2040,6 @@ func _restore(state: Dictionary) -> bool:
 	var balance := sold_base + int(state["sorting_gold"]) + find_gold + sold_fruit * LEMON_PRICE - spent
 	if not _within(state.get("gold"), balance) or int(state["gold"]) != balance:
 		return false
-	var journal: Variant = state.get("archive", {"collected": [], "read": []})
 	# Previous preview saves used the dossier to authorize anointing.
 	# Keep an already prepared pair and grant its corresponding recipe.
 	if journal is Dictionary and journal.get("collected") is Array and new_rites.nile.anointed:
@@ -2008,7 +2054,7 @@ func _restore(state: Dictionary) -> bool:
 		var page: String = Consecration.PRAYERS[prayer].get("document", "")
 		if page.is_empty():
 			continue
-		var learned: bool = journal.read.has(page) if page == "fu_prayer" else journal.collected.has(page)
+		var learned: bool = journal.collected.has(page) if page.begins_with("nile_") else journal.read.has(page)
 		if new_rites.known.has(prayer):
 			if not learned:
 				return false

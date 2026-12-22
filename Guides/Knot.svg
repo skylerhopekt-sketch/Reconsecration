@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="2040" viewBox="0 0 1360 2040" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="2285" viewBox="0 0 1360 2285" role="img" aria-labelledby="title desc">
   <title id="title">The knot · Reconsecration</title>
-  <desc id="desc">Read the eight brass keys in order on the left. The Music Room holds the Death Token warning. Keep still when the eye opens and the bell tolls, then advance in the quiet. Coyote’s altar page reveals two recipes and the Ruqyah prayers. Follow the cotton, water and grave key branches on the right. The Archive holds the Fu recipe and yellow paper. The Scriptorium holds the prayer and red cinnabar ink. Read Daoist Sanshi in the Nave. Offer a lemon or olive with a hidden charm at each shrine. Restore the temple, wash the great bell, clear all three shrines and release El Naddaha. White candles are optional.</desc>
+  <desc id="desc">Read the eight brass keys in order on the left. The Music Room holds the Death Token warning. Keep still when the eye opens and the bell tolls, then advance in the quiet. Coyote’s altar page reveals two recipes and the Ruqyah prayers. Follow the cotton, water and grave key branches on the right. The Archive holds the Fu recipe and yellow paper. The Scriptorium holds the prayer and red cinnabar ink. Read Daoist Sanshi in the Nave. Offer a lemon or olive with a hidden charm at each shrine. Restore the temple, wash the great bell, clear all three shrines and release El Naddaha. Read the firepit instructions, lay lumber, light with consecrated oil, then recite the prayer on the Vestry dresser. The firepit and white candles are optional.</desc>
   <style>
     text { fill:#193934; font-family:Arial,Helvetica,sans-serif; }
     .folio { font-size:16px; font-weight:700; letter-spacing:3px; fill:#efcd8c; }
@@ -16,7 +16,7 @@
     .rule { stroke:#d8ceb8; stroke-width:1.4; }
     .white { fill:#fffaf0; }
   </style>
-  <rect width="1360" height="2040" fill="#faf7ed"/>
+  <rect width="1360" height="2285" fill="#faf7ed"/>
   <path d="M0 0h1360v155H0Z" fill="#143b37"/>
   <path d="M0 151h1360" stroke="#c69148" stroke-width="7"/>
   <g id="masthead">
@@ -248,5 +248,20 @@
     <text x="680" y="1886" text-anchor="middle" class="heading white">Four threads complete · Reconsecration</text>
     <text x="680" y="1960" class="body" text-anchor="middle">Consecrated oil bars spirits at half brightness. The song and the omen still reach you.</text>
     <text x="680" y="1998" class="minor" text-anchor="middle">Optional · Buy white candles for 1 gold each at the Warden’s Supplies counter. Press E at any of the 41 vacant candle spots.</text>
+  </g>
+  <g id="firepit" text-anchor="middle">
+    <path class="rule" d="M60 2030H1300"/>
+    <text x="680" y="2071" class="label">OPTIONAL   /   THE COURTYARD FIREPIT</text>
+    <rect x="60" y="2102" width="353" height="102" rx="8" fill="#efe5cb"/>
+    <rect x="498" y="2102" width="364" height="102" rx="8" fill="#efe5cb"/>
+    <rect x="947" y="2102" width="353" height="102" rx="8" fill="#e0ece4"/>
+    <text x="236" y="2144" class="title">Read the courtyard sheet</text>
+    <text x="236" y="2176" class="minor">Lay one unit of lumber</text>
+    <text x="680" y="2144" class="title">Light the wood</text>
+    <text x="680" y="2176" class="minor">One flask of consecrated olive oil</text>
+    <text x="1123" y="2144" class="title">Recite St. Michael’s prayer</text>
+    <text x="1123" y="2176" class="minor">Vestry dresser · key 3</text>
+    <path class="brass" d="M413 2153H483m-10-8 10 8-10 8M862 2153H932m-10-8 10 8-10 8"/>
+    <text x="680" y="2250" class="body">Burn black candles and spent tapers in the consecrated fire. Each piece keeps its cleanup credit and earns no gold.</text>
   </g>
 </svg>

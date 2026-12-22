@@ -133,6 +133,12 @@ func brass_route() -> void:
 		reached.append(room)
 		if room == 3:
 			discover("fu_recipe",room)
+		if room == 4:
+			check(not book.rites.known.has("michael"),"Find the Vestry sheet before learning St. Michael")
+			discover("michael",room)
+			check(book.rites.known.has("michael") and book.consecrate("gloves",["michael"]),
+					"St. Michael is available for consecration")
+			check(book.load_game() and book.rites.marks.get("gloves",[]) == ["michael"],"Keep the prayer after reload")
 		if room == 8:
 			check(game.doors.locked(7),"The warning must precede the bell door")
 			discover("death_token",room)
@@ -174,6 +180,8 @@ func run() -> void:
 	check(game.area_at(game.plan()) == 11 and book.station == 11, "Office and Warden in courtyard")
 	check(book.sleep() > 0.0, "Start the route by daylight")
 	reached.append_array([12, 13, 14])
+	discover("firepit",11)
+	check(book.pyre.informed and not book.rites.known.has("michael"),"The instructions point to a separate prayer")
 	grave_route()
 	brass_route()
 	check(reached.size() == book.rooms.size(), "Guide covers every room")
