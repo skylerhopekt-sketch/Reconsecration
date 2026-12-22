@@ -92,6 +92,22 @@ func follow(goal: Vector2) -> void:
 			if steps > 45:
 				error = "Failed to follow waypoint %s from %s" % [target, game.plan()]
 				return
+			# Brake on the first movement of the lids. Keep testing floor
+			# continuity while the great bell tolls, then resume the route.
+			var omen := game.death_token
+			if omen.phase in [omen.Phase.WARNING,omen.Phase.WATCH]:
+				forward(false)
+				for frame in 320:
+					await physics_frame
+					observe()
+					if not error.is_empty():
+						return
+					if omen.phase == omen.Phase.QUIET:
+						break
+				if omen.phase != omen.Phase.QUIET:
+					error = "The eye did not close after a motionless watch"
+					return
+				continue
 			steer(target - game.plan())
 			forward(true)
 			await physics_frame
@@ -203,6 +219,10 @@ func run() -> void:
 		if not error.is_empty():
 			break
 		await walk_to(i)
+		if i == 59 and error.is_empty():
+			await follow(Levels.plan(game.bells.APPROACHES[0]))
+			if error.is_empty() and game.player.position.distance_to(game.bells.APPROACHES[0]) > .55:
+				error = "Did not reach the far end of the extended chamber"
 		if not error.is_empty():
 			push_error("Pile %d (%s) | %s" % [i, game.book.rooms[floori(i/6.0)]["name"], error])
 			break

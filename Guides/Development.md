@@ -24,6 +24,7 @@ godot --headless --script res://tests/coyote.gd
 godot --headless --script res://tests/binding.gd
 godot --headless --script res://tests/voice.gd
 godot --headless --script res://tests/naddaha.gd
+godot --headless --script res://tests/death_token.gd
 godot --headless --script res://tests/catacombs.gd
 godot --headless --script res://tests/crypt_wings.gd
 godot --headless --script res://tests/crypt_robots.gd
@@ -92,6 +93,10 @@ The three robot upgrade tracks live in `ledger.gd`. Each of the two paid ranks a
 The pew nest uses a seat-height hull with separate arms and back, so the reticle can reach it. The camp extraction keeps the supported twig and shell groups. Candles and spent tapers use black wax. `loose.gd` applies the softer amber edge shader to tied sacks and rubbish sacks.
 
 [Document authoring](Documents.md) covers the catalogue and discovery screen. The [progression map](Knot.md) tracks locks, page locations and the rules for each puzzle. Keep the diagrams and the route test in sync when adding a spirit.
+
+The last key sits below the Music Room warning (`death_token`). At load, `bell_extension.gd` extends the casting hall east by nine metres. Keep the collision bounds, map, saved item limits, wall wash and Ruqyah page aligned with the second bay. The original shell anchors the animated blood in `bell_eye.gd`. The curse uses the great bell’s clapper and pauses with the game. The apparition and timing live in `bell_apparition.gd` and `death_token.gd`. Walking and jumping count during the watch. Turning the camera is safe.
+
+A completed wash saves `restore.bell_clean`. Missing flags on older saves default to a cursed bell. The eye is independent of the 3,888 restoration points. Full reconsecration requires clearing it, releasing El Naddaha and finishing the original restoration and deliveries.
 
 The one-time conversation lives in `assets/coyote.json`. Its last line triggers a separate save before the altar sheet appears. The four `nile_*` IDs in `assets/nile.json` gate actions through `ledger.informed`. The altar dossier and Bell Chamber manuscript contain the author’s text. Finding `nile_funeral` teaches `ruqyah` and unlocks the rite at the bier.
 

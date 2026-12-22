@@ -126,10 +126,17 @@ func clean() -> void:
 	await ticks(106)
 	mouse(false)
 	check(book.restore.bell_clean and not actor.eye.visible and game.suds == suds-1,"One wash removes the eye and its curse")
+	# The engine advances physics at 8x, while audio mixes in real time.
+	# Observe silence before making a manual sound, then time the clapper.
+	for frame in 540:
+		await physics_frame
+		if actor.phase != actor.Phase.IDLE or bell._time[0] >= 0. or bell._voices[0].playing:
+			check(false,"A clean bell must stay silent until touched")
+			break
 	await press(KEY_E,18)
-	check(bell._voices[0].playing,"The clean bell still rings by hand")
-	await ticks(520)
-	check(actor.phase == actor.Phase.IDLE and not bell._voices[0].playing,"The bell stays silent across another cycle")
+	check(bell._voices[0].playing and not actor.eye.visible,"The clean bell still rings by hand")
+	await ticks(270)
+	check(actor.phase == actor.Phase.IDLE and bell._arms[0].rotation.is_zero_approx(),"The manual stroke settles without an omen")
 	check(book.load_game() and book.restore.bell_clean and not book.wash_bell(),"The clean bell persists")
 	game.restart()
 	check(not game.book.restore.bell_clean and actor.eye.visible,"Restart paints the eye again")

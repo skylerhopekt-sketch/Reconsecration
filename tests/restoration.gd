@@ -96,8 +96,9 @@ func wall_state() -> void:
 		else:
 			# Each side room has a separate mark per face. Only the
 			# selected face loses its overlay during the first circuit.
-			var patches := 2 if mark in [24, 25, 29] else 1
-			check(removed == patches * 1128 * 3, "Partial wall overlays %d" % mark)
+			# The Bell Chamber’s north wall now carries one patch per bay.
+			var patches := 2 if mark in [24, 25, 29, 32] else 1
+			check(removed == patches * 1128 * 3, "Wall %d removed %d of %d overlay indices" % [mark,removed,patches*1128*3])
 			var finish: String = {28: "stone3", 32: "limestone", 33: "ivory"}.get(mark, "plaster")
 			check(mesh.surface_find_by_name(finish) >= 0 and mesh.surface_find_by_name(finish + " clean") >= 0,
 					"Dirty and clean wall finishes %d" % mark)

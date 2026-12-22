@@ -33,6 +33,12 @@ func inspect_meshes() -> void:
 	var pieces = repairs._pieces
 	var architecture := game.get_node("Architecture") as Node
 	var source := preload("res://assets/temple.glb").instantiate()
+	# The repair extractor receives the full two-bay room. Compare all
+	# retained and removed faces to that geometry, including its new window.
+	var belfry: MeshInstance3D = source.get_node("East Bell Chamber masonry")
+	var single := faces(belfry.mesh)
+	preload("res://scripts/bell_extension.gd")._masonry(belfry)
+	check(faces(belfry.mesh) > single and faces(belfry.mesh) < 2*single, "Add a bay without doubling the end walls")
 	for group: String in pieces.GROUPS:
 		var original := faces(source.get_node(group).mesh)
 		var detached := 0
