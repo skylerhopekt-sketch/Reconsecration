@@ -33,6 +33,9 @@ func load_scene() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	# Unassigned robots still resume by the first pews.
+	game.player.position = Vector3(0, .03, -2)
+	game.player.rotation.y = 0.0
 	await ticks(8)
 
 
@@ -87,7 +90,7 @@ func watch() -> void:
 
 
 func buy() -> void:
-	game.player.position = Vector3(.25, .02, -3.75)
+	game.player.position = game.warden.global_position + Vector3(-1.15, -1.4, .45)
 	aim(game.warden.global_position)
 	await ticks(5)
 	var gold: int = game.book.gold
@@ -102,8 +105,8 @@ func seek_beyond_nave(phase: String) -> void:
 	var start: Vector3 = fleet.point(0)
 	var load_before: int = game.book.bins[Ledger.ROBOT_BIN].size()
 	await ticks(90)
-	check(fleet.point(0).distance_to(start) > .4, phase + " starts moving in the cleared nave")
-	for frame in 600:
+	check(fleet.point(0).distance_to(start) > .4, phase + " starts moving after purchase or reload")
+	for frame in 1000:
 		game.doors.tick(.1)
 		fleet.tick(.1)
 		var pos: Vector3 = fleet.point(0)
@@ -174,6 +177,7 @@ func check_council_door() -> void:
 	check(contents.is_empty() and book.gold > gold and game.robots._at_post(game.robots._units[0]),
 			"Last piece sells at the actual post after reopening")
 	for frame in 1000:
+		game.doors.tick(.1)
 		game.robots.tick(.1)
 		if game.robots._units[0].job == game.robots.Job.SWEEP:
 			break
@@ -231,12 +235,12 @@ func cleared_nave() -> void:
 	fund(true)
 	await load_scene()
 	check(game.book.remaining(0) == 0, "Nave cleared before first robot purchase")
-	game.player.position = Vector3(.25,.02,-3.75)
+	game.player.position = game.warden.global_position + Vector3(-1.15, -1.4, .45)
 	aim(game.warden.global_position)
 	await ticks(5)
 	game.open("tools")
 	game.buy_robot()
-	check(game.mode == "tools" and game.book.robots == 1, "Purchase at the Warden in the cleared nave")
+	check(game.mode == "tools" and game.book.robots == 1, "Purchase in the courtyard after clearing the nave")
 	game.back()
 	await seek_beyond_nave("Purchase")
 	await load_scene()

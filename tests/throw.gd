@@ -188,7 +188,7 @@ func run() -> void:
 		check(prop.position.y > 15.5 and Levels.layer(game.loose.motion._all[id].p) == 2, "Roof item stays upstairs")
 		await pick(id)
 	game.level = 0
-	await stand(Vector3(.25,.03,-3.75))
+	await stand(game.warden.global_position + Vector3(-1.15, -1.4, .45))
 	await aim(game.warden.global_position)
 	await click()
 	check(book.gold == worth and book.hand.x < 0 and not prop.visible, "Aimed Warden collects once")

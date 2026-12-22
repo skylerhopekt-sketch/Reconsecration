@@ -36,6 +36,7 @@ var serif: Font
 var plain: Font
 var images := {}
 var orders_menu := preload("res://scripts/orders_menu.gd").new()
+var shrine_menu := preload("res://scripts/shrine_menu.gd").new()
 var bench_menu := preload("res://scripts/bench_menu.gd").new()
 var portraits := preload("res://scripts/portraits.gd").new()
 var inspect_item := ""
@@ -90,6 +91,7 @@ const AREAS := [
 	"music", "archive", "bell", "altar", "graves", "font"
 ]
 const GLYPHS := {
+	"shrine":"altar","prayers":"journal","pouch":"bag","ward":"lamp",
 	"walk":"gate","quit":"quit","reset":"warning","restart":"restart","help":"help",
 	"finds":"journal","map":"map","tools":"armory","notes":"notes","back":"back",
 	"mute":"mute","confirm":"check","single":"trade","review":"trade",
@@ -185,7 +187,12 @@ func _load(at: Vector2, count: int, full: bool) -> void:
 
 
 func _lantern_symbol() -> String:
-	return "lamp" if book.lantern_lit else "lamp_off"
+	return "lamp" if book.lantern_lit or book.ward_lit else "lamp_off"
+
+
+func _ward_time() -> String:
+	var left := ceili(book.rites.ward_fuel)
+	return "%d:%02d" % [left/60,left%60]
 
 
 func _equipment(at: Vector2) -> void:
@@ -198,7 +205,7 @@ func _equipment(at: Vector2) -> void:
 		equipped = book.kind(book.hand)
 	_badge(equipped,hand,23,BRIGHT)
 	_diamond(hand-Vector2(0,30),3.5,GOLD)
-	_badge(_lantern_symbol(),at,21,BRIGHT if book.lantern_lit else Color("90897b"))
+	_badge(_lantern_symbol(),at,21,VERDIGRIS if book.ward_lit else BRIGHT if book.lantern_lit else Color("90897b"))
 	if not book.lantern:
 		var lock := at+Vector2(14,13)
 		draw_circle(lock,10,INK)
@@ -411,6 +418,8 @@ func _draw() -> void:
 		"notes": _notes()
 		"help": _help()
 		"bench": bench_menu.draw(self)
+		"shrine","prayers": shrine_menu.draw(self,entering)
+		"pouch": _pouch()
 		"orders": orders_menu.draw(self)
 		"restart": _restart()
 	_inspect_item()
@@ -439,9 +448,11 @@ func _walk() -> void:
 	_reconsecration(Vector2(112,82))
 	_label(book.hours.clock(),112,109,92,15,PAPER)
 	if book.lantern:
-		var tint := GOLD if book.hours.oil > 60.0 else Color("f19462")
+		var tint := VERDIGRIS if book.ward_lit else GOLD if book.hours.oil > 60.0 else Color("f19462")
 		_icon(_lantern_symbol(),Vector2(190,103),23,tint)
-		_label(book.hours.reserve(),207,109,77,15,tint)
+		_label("Ward   " + _ward_time() if book.ward_lit else book.hours.reserve(),207,109,124,15,tint)
+		if book.rites.ward_fuel > 0.0 or book.rites.ward_flasks() > 0:
+			_label("G   ·   Extinguish" if book.ward_lit else "G   ·   Ward",327 if book.ward_lit else 277,109,171,15,VERDIGRIS)
 	_icon("gold",Vector2(right-15,44),36,BRIGHT)
 	_label(str(book.gold),right-268,54,223,32,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
 	if away or _at_warden():
@@ -454,7 +465,11 @@ func _walk() -> void:
 	if game.ping_time > 0:
 		_bell_marker()
 	var center := size * .5
-	if game.focus_kind in ["document","paper"]:
+	if game.focus_kind == "olive":
+		shrine_menu.supply_icon(self,"olive",center,32)
+	elif game.focus_kind in ["bed","press","shrine"]:
+		_badge({"bed":"Bedroll","press":"Bottle","shrine":"altar"}[game.focus_kind],center,15,BRIGHT)
+	elif game.focus_kind in ["document","paper","devotional"]:
 		_badge("clue",center,15,BRIGHT)
 	elif game.focus_kind == "lemon":
 		_badge("Lemon",center,15,BRIGHT)
@@ -810,7 +825,7 @@ func _order_arrow(at: Vector2, index: int, up: bool, enabled: bool) -> void:
 func _kit_card(at: Vector2, index: int) -> void:
 	var lamp := index == MAIN_ITEMS.size()
 	var owned: bool = book.lantern if lamp else book.can_equip(index)
-	var active: bool = book.lantern_lit if lamp else book.equipped == index
+	var active: bool = (book.ward_lit or book.lantern_lit) if lamp else book.equipped == index
 	var card := Rect2(at,Vector2(491 if lamp else 383,68))
 	var hover := owned and _hit(card,"lantern" if lamp else "equip",index)
 	var tint := BRIGHT if hover or active else GOLD if owned else MUTED
@@ -830,7 +845,7 @@ func _kit_card(at: Vector2, index: int) -> void:
 	var mark := "check" if active else "arrow"
 	if lamp:
 		mark = "lamp" if active else "lamp_off"
-		status = "Lit" if active else "Unlit"
+		status = "Warded" if book.ward_lit else "Lit" if active else "Unlit"
 	if not owned:
 		mark = "lock"
 		status = "Warden" if index == book.WASH else "Locked"
@@ -841,7 +856,7 @@ func _kit_card(at: Vector2, index: int) -> void:
 		var text: String
 		if lamp:
 			icon = "middle_mouse" if i == 0 else "kit"
-			text = "Toggle light" if i == 0 else ("Oil   " + book.hours.reserve() if owned else "Left hand")
+			text = "Toggle light" if i == 0 else ("Ward   " + _ward_time() if book.ward_lit else "Oil   " + book.hours.reserve() if owned else "Left hand")
 		else:
 			text = MAIN_ITEMS[index][i+2]
 		var row := at+Vector2(88+i*144,49)
@@ -951,6 +966,47 @@ func _inventory_load(at: Vector2) -> void:
 		_button(Rect2(summary+Vector2(600,-17),Vector2(44,34)),"›","cargo_page",1,cargo_page+1 < pages)
 
 
+func _pouch() -> void:
+	var p := _window("Supply pouch",884,677)
+	var at_shop := _at_warden()
+	_button(Rect2(p.x+45,p.y+47,172,43),"Prayers   P","prayers")
+	_icon("gold",p+Vector2(683,70),31,GOLD)
+	_label(str(book.gold),p.x+709,p.y+78,95,23,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_rule(p.x+44,p.y+113,796)
+	var descriptions := {
+		"olive":"Press three olives in the trailer for one flask.",
+		"olive_oil":"Consecrate a flask to keep spirits at bay.",
+		"rock_salt":"Rose crystals gathered by the graveyard gate.",
+		"sidr":"Dried leaves tied with a strand of flax."
+	}
+	var index := 0
+	for id: String in book.rites.SUPPLIES:
+		var row: Dictionary = book.rites.SUPPLIES[id]
+		var at := p+Vector2(45,128+86*index)
+		draw_rect(Rect2(at,Vector2(794,80)),Color("192021"))
+		shrine_menu.supply_icon(self,id,at+Vector2(48,40),60)
+		_label(row.name,at.x+100,at.y+34,245,23,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+		_label(descriptions[id],at.x+100,at.y+61,440,15,PAPER)
+		_label("× %d" % book.rites.count(id),at.x+495,at.y+46,85,20,BRIGHT)
+		if row.price and at_shop:
+			_button(Rect2(at+Vector2(585,16),Vector2(187,48)),"Buy   ·   %d gold" % row.price,
+					"buy_supply",index,book.can_spend(row.price) and book.rites.count(id) < book.rites.MAX_STOCK,true)
+		else:
+			_label("East courtyard" if not row.price else "Warden   ·   %d gold" % row.price,at.x+569,at.y+46,190,16,GOLD,HORIZONTAL_ALIGNMENT_RIGHT)
+		index += 1
+	_rule(p.x+44,p.y+483,796)
+	_icon("lamp",p+Vector2(92,533),46,VERDIGRIS)
+	_label("Consecrated oil   ·   %d sealed   ·   %s in lantern" % [book.rites.ward_flasks(),_ward_time()],
+		p.x+145,p.y+527,467,20,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label("Each flask gives four minutes of protection at half brightness.",p.x+145,p.y+554,456,15,PAPER)
+	var ready: bool = book.lantern and (book.rites.ward_fuel > 0 or book.rites.ward_flasks() > 0)
+	_button(Rect2(p.x+623,p.y+510,207,49),"Extinguish   G" if book.ward_lit else "Light ward   G","ward",-1,ready,ready)
+	_rule(p.x+44,p.y+582,796)
+	var hint := "Visit the Warden for supplies." if not at_shop else "Purchases go straight into your pouch."
+	_label(game.sales if game.sales else hint,p.x+49,p.y+633,563,17,GOLD)
+	_button(Rect2(p.x+623,p.y+601,207,49),"Back","back")
+
+
 func _kit() -> void:
 	var p := _window("Inventory",1284,762)
 	_badge("gold",p+Vector2(77,69),26,GOLD)
@@ -958,7 +1014,8 @@ func _kit() -> void:
 	_label(str(book.gold),p.x+117,p.y+87,126,28,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_icon("journey" if book.voyage.away() else "hold",p+Vector2(269,69),32,GOLD)
 	_label(book.voyage.status(),p.x+297,p.y+75,205,16,IVORY)
-	_button(Rect2(p+Vector2(786,50),Vector2(156,42)),"Character","character")
+	_button(Rect2(p+Vector2(749,50),Vector2(98,42)),"Pouch","pouch")
+	_button(Rect2(p+Vector2(855,50),Vector2(108,42)),"Character","character")
 	var ring := Rect2(p+Vector2(972,39),Vector2(223,61))
 	var hover := _hit(ring,"map")
 	_icon("keyring",p+Vector2(1004,69),40,BRIGHT if hover else GOLD)
@@ -1051,10 +1108,10 @@ func _help_cycle(p: Vector2) -> void:
 func _controls(at: Vector2) -> void:
 	var columns := [
 		[["walk","WASD","Walk"],["speed","Shift","Run"],["nudge","Space","Jump"],["mouse","Mouse","Look around"],
-		["wheel","Wheel","Cycle enabled tools"],["middle_mouse","Middle","Toggle lantern"],["map","M","Map and keyring"]],
+		["wheel","Wheel","Cycle enabled tools"],["middle_mouse","Middle","Toggle lantern"],["lamp","G","Burn consecrated oil"]],
 		[["warden","LMB","Deposit with the Warden"],["armory","E","Warden’s shop, lift or bench"],
 		["door","E","Doors, storage or repairs"],
-		["find","E","Recover a special find"],["robot","E / RMB","Move robot / unload"],
+		["find","E","Gather, rest or consecrate"],["robot","E / RMB","Move robot / unload"],
 		["kit","Tab","Inventory"],["pause","Esc","Pause or go back"]]
 	]
 	for side in 2:
@@ -1091,7 +1148,7 @@ func _controls(at: Vector2) -> void:
 
 func _help() -> void:
 	var p := _window("How to play",1080,762)
-	_center("Lift inside the nave’s west wall   ·   Workbench in the east courtyard   ·   Wash kit at the Warden",p.x+540,p.y+119,974,17,PAPER)
+	_center("M   ·   Map and keyring          P   ·   Prayers          Tab   ·   Pouch          E   ·   Bed, press and shrine in the west trailer",p.x+540,p.y+119,974,17,PAPER)
 	_help_cycle(p+Vector2(0,168))
 	_controls(p+Vector2(180,290))
 	_button(Rect2(p.x+400,p.y+690,280,45),"Return to the temple","walk",-1,true,true)
@@ -1386,6 +1443,7 @@ func _tools() -> void:
 	var height := maxi(496 if branches.size() == 4 else 252, offers.size()*99-10)
 	var p := _window("Upgrades",width,height+267)
 	var mid := p.x+width*.5
+	_button(Rect2(p.x+width-337,p.y+44,138,45),"Supplies","pouch",-1,_at_warden(),true)
 	if stock.orders:
 		_button(Rect2(p+Vector2(32,44),Vector2(193,45)),"Order materials","orders",-1,_at_warden(),true)
 	else:
@@ -1394,7 +1452,7 @@ func _tools() -> void:
 	if book.robots:
 		_button(Rect2(p+Vector2(240,44),Vector2(181,45)),"Robot upgrades","fleet",-1,_at_warden(),true)
 	_icon("gold",p+Vector2(width-112,66),38,GOLD)
-	_label(str(book.gold),p.x+width-278,p.y+75,135,28,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
+	_label(str(book.gold),p.x+width-196,p.y+75,76,23,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
 	_rule(p.x+32,p.y+103,width-64)
 	var top := p+Vector2(32,117)
 	var shelf := top+Vector2(tree_width+50,0)
@@ -1480,19 +1538,19 @@ func _notes() -> void:
 
 
 func _journal_tabs(p: Vector2) -> void:
-	var titles := ["Finds","Documents"]
-	for i in 2:
-		var action := "finds" if i == 0 else "documents"
-		var tab := Rect2(p.x+43+128*i,p.y+39,117+56*i,44)
+	var titles := ["Finds","Documents","Prayers"]
+	for i in titles.size():
+		var action: String = ["finds","documents","prayers"][i]
+		var tab := Rect2(p.x+[33,139,288][i],p.y+43,[100,143,118][i],44)
 		if page == action:
 			draw_rect(tab,Color("332b1f"))
 			draw_rect(tab,GOLD,false)
 			_icon(GLYPHS[action],tab.position+Vector2(25,22),24,BRIGHT)
-			_label(titles[i],tab.position.x+46,tab.position.y+28,tab.size.x-54,16,IVORY)
+			_label(titles[i],tab.position.x+42,tab.position.y+28,tab.size.x-46,15,IVORY)
 		else:
 			_button(tab,titles[i],action)
 		if action == "documents" and book.archive.unread_count() > 0:
-			draw_circle(tab.position+Vector2(163,9),4,BRIGHT)
+			draw_circle(tab.position+Vector2(134,9),4,BRIGHT)
 
 
 func _find_offer() -> Vector2i:
@@ -1863,6 +1921,13 @@ func _lift_pin(sheet: Rect2, view: Rect2) -> void:
 
 func _plan_markers(sheet: Rect2, view: Rect2) -> void:
 	if map_floor == 0:
+		# Redraw the widened court over the two former fence lines.
+		for wing in [Rect2(-27,0,15.45,18),Rect2(11.55,0,15.45,18),Rect2(-23,-4,4,10),Rect2(-19,-8.25,2.6,1.5)]:
+			var origin := _map_point(sheet,wing.position)
+			for inset in [0.0,.14]:
+				var area := Rect2(origin,wing.size*MAP_SCALE*zoom).grow(-inset*MAP_SCALE*zoom).intersection(view)
+				if area.has_area():
+					draw_rect(area,GOLD if inset == 0.0 else Color("25444b") if wing.size.x > 10 else Color("44382d"))
 		# Extend the printed ground plan through the new west doorway.
 		for block in [Rect2(-16.3, 3.6, 8.2, 3.6),Rect2(-12.8, 2.96, 5.2, 2.32)]:
 			var start := _map_point(sheet,block.position)
@@ -1876,6 +1941,11 @@ func _plan_markers(sheet: Rect2, view: Rect2) -> void:
 	_keyring(sheet,view)
 	_lift_pin(sheet,view)
 	if map_floor == 0:
+		_plan_pin(sheet,view,Levels.plan(Levels.Courtyard.SPAWN),"altar")
+		var tree := _map_point(sheet,Levels.plan(Levels.Courtyard.OLIVE))
+		if view.grow(-21).has_point(tree):
+			draw_circle(tree,18,INK)
+			shrine_menu.supply_icon(self,"olive",tree,35)
 		_plan_pin(sheet,view,Vector2(9.65,-9),"bucket")
 		_plan_pin(sheet,view,Vector2(5.65,-18.9),"Lemon")
 	for i in book.robots:
@@ -1996,13 +2066,17 @@ func _map() -> void:
 
 
 func _action(action: String, index: int = -1) -> void:
+	if action.begins_with("rite_") and page in ["shrine","prayers"]:
+		shrine_menu.action(self,action,index)
+		queue_redraw()
+		return
 	if (action in ["tools","orders","fleet"] or action.begins_with("buy")) and not _at_warden():
 		return
 	if action == "orders" and not book.restore.unlocked:
 		return
 	if action == "buy" and book.locked(index):
 		return
-	if action.begins_with("buy_") and action not in ["buy_hold","buy_oil","buy_refit"] and action.trim_prefix("buy_") not in _shop_stock().offers:
+	if action.begins_with("buy_") and action not in ["buy_hold","buy_oil","buy_refit","buy_supply"] and action.trim_prefix("buy_") not in _shop_stock().offers:
 		return
 	if (action.begins_with("buy") or action in ["single","review","confirm","guide","station"]) and game.book.voyage.away():
 		return
@@ -2020,6 +2094,10 @@ func _action(action: String, index: int = -1) -> void:
 		"buy_refit": game.upgrade_robot(index)
 		"call_robot": game.call_robot()
 		"buy_oil": game.buy_oil()
+		"buy_supply":
+			if index >= 0 and index < book.rites.SUPPLIES.size():
+				game.buy_supply(book.rites.SUPPLIES.keys()[index])
+		"ward": game.toggle_ward()
 		"buy_lantern": game.buy_lantern()
 		"tool_toggle": book.toggle_wheel_tool(index)
 		"tool_up": book.move_tool(index,-1)
@@ -2092,6 +2170,10 @@ func _input(event: InputEvent) -> void:
 	if game == null or game.mode == "walk" or game.mode != page:
 		return
 	if event is InputEventKey and event.pressed:
+		if page in ["shrine","prayers"] and shrine_menu.key(self,event):
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+			return
 		if review:
 			if event.keycode == KEY_ESCAPE:
 				_action("cancel")

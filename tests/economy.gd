@@ -860,7 +860,7 @@ func check_bell(path: String) -> void:
 
 func check_station(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
-	check(game.station == 0 and not game.assign_station(15), "station starts in the nave")
+	check(game.station == 11 and not game.assign_station(15), "station starts in the courtyard")
 	# An early Sanctuary find funds the bag, broom and dispatch unlock.
 	check(game.claim_find(game.find_at(95)) and not game.exposed(game.find_at(95)), "claim Sanctuary idol before cleanup")
 	check(game.sell_find(game.find_at(95)) == int(game.finds[game.find_at(95)]["gold"]), "station equipment funds")
@@ -868,9 +868,9 @@ func check_station(path: String) -> void:
 		check(game.upgrade(tool), "dispatch prerequisite")
 	check(game.work_done() == 0 and game.load_game() and game.sold[game.find_at(95)],
 			"early find funds purchases without clearing debris")
-	check(not game.assign_station(11) and game.station == 0, "Warden I stays at the nave")
+	check(not game.assign_station(0) and game.station == 11, "Warden I stays in the courtyard")
 	var early: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	early["station"] = 11
+	early["station"] = 0
 	check(write_fixture(path, early) and not game.load_game(), "reject early station in save")
 	check(game.upgrade(3) and game.clean(85, 23) == 1, "Warden II and unpaid scrap")
 	check(not game.assign_station(2), "dispatch to a locked post requires its key")
@@ -890,7 +890,7 @@ func check_station(path: String) -> void:
 	check(resumed.assign_station(0) and resumed.assign_station(14), "return to nave and reassign")
 	check(resumed.claim_key(1) and resumed.assign_station(2) and resumed.load_game(), "dispatch to unlocked Council Room")
 	resumed.reset()
-	check(game.load_game() and game.station == 0, "reset restores nave station")
+	check(game.load_game() and game.station == 11, "reset restores courtyard station")
 
 
 func check_upgrades(path: String, with_finds: bool, buy_bell: bool, light := LanternPlan.SKIP, automation := false) -> void:

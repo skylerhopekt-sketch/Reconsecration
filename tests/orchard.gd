@@ -74,7 +74,7 @@ func branch(i: int) -> void:
 
 
 func deliver(count: int) -> void:
-	await stand(Vector3(.25,.03,-3.75))
+	await stand(game.warden.global_position + Vector3(-1.15, -1.4, .45))
 	await aim(game.warden.global_position)
 	var gold: int = game.book.gold
 	var space: int = game.book.voyage.space()

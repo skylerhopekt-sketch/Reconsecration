@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine" --editor-only
@@ -19,7 +19,8 @@ jobs:
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E '^SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
-          for check in playtest ${CHECKS:-}; do
+          for check in consecration shrine_menu hud economy orchard controls field warden_aim jump robots survey explore playtest; do
+            echo "Checking $check"
             timeout 240 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
           done

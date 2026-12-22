@@ -63,7 +63,7 @@ func load_scene() -> void:
 
 func check_locked_warden() -> void:
 	game.book.levels[3] = 2
-	check(not game.warden.dispatch(2) and game.book.station == 0, "No Warden bypass into the locked Council Room")
+	check(not game.warden.dispatch(2) and game.book.station == 11, "No Warden bypass into the locked Council Room")
 	game.book.levels[3] = 0
 	var center: Vector2 = game.doors._doors[2].center
 	game.warden.position = Vector3(center.x + .5, 1.43, -center.y)
@@ -151,7 +151,8 @@ func check_obstructions() -> void:
 	check(not game.doors.is_open(0), "Clear threshold closes")
 	game.book.levels[3] = 2
 	check(game.warden.dispatch(3), "Route to Archive while closed")
-	for frame in range(500):
+	# The Warden now approaches the Archive through the courtyard doors.
+	for frame in range(1000):
 		if not game.warden.moving:
 			break
 		await physics_frame

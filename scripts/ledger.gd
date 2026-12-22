@@ -9,6 +9,10 @@ const FINDS_PATH := "res://assets/finds.json"
 const Plan := preload("res://scripts/storage_plan.gd")
 const Catalog := preload("res://scripts/salvage.gd")
 const Hours := preload("res://scripts/hours.gd")
+const Consecration := preload("res://scripts/consecration.gd")
+const SUNRISE := 7.0
+const DUSK := 18.0
+const COURTYARD := 11
 const Voyage := preload("res://scripts/voyage.gd")
 const Archive := preload("res://scripts/archive.gd")
 const Restoration := preload("res://scripts/restoration.gd")
@@ -54,6 +58,10 @@ var finds: Array[Dictionary] = []
 var sold: Array[bool] = []
 var gold: int = 0
 var hours := Hours.new()
+var rites := Consecration.new()
+var ward_lit: bool:
+	get:
+		return rites.ward_lit
 var voyage := Voyage.new()
 var archive := Archive.new()
 var restore: Restoration
@@ -79,7 +87,7 @@ var hand: Vector2i:
 var trash: int = 0
 var scrap: int = 0
 var levels: Array[int] = [0, 0, 0, 0]
-var station: int = 0
+var station: int = COURTYARD
 var bell: bool = false
 var lantern: bool = false
 var lantern_lit: bool = false
@@ -152,6 +160,7 @@ func _start() -> void:
 	gold = 0
 	voyage.reset()
 	hours = Hours.new()
+	rites = Consecration.new()
 	archive.reset()
 	restore = Restoration.new()
 	trash = 0
@@ -187,7 +196,7 @@ func _start() -> void:
 		var empty: Array[Vector2i] = []
 		bins.append(empty)
 	levels.fill(0)
-	station = 0
+	station = COURTYARD
 	bell = false
 	lantern = false
 	lantern_lit = false
@@ -346,17 +355,114 @@ func buy_oil() -> bool:
 	return true
 
 
+func learn_prayer(id: String) -> bool:
+	if not Consecration.PRAYERS.has(id) or rites.known.has(id):
+		return false
+	rites.known.append(id)
+	save_game()
+	return true
+
+
+func shrine_items() -> Array[Dictionary]:
+	return rites.items(self)
+
+
+func consecrate(id: String, prayers: Array) -> bool:
+	if not rites.apply_to(self, id, prayers):
+		return false
+	save_game()
+	return true
+
+
+func blessed(prayer: String) -> bool:
+	return rites.active.has(prayer)
+
+
+func collect_supply(id: String, site: String) -> bool:
+	if id not in ["rock_salt", "sidr"] or site.is_empty() or rites.collected.has(site):
+		return false
+	if rites.count(id) >= Consecration.MAX_STOCK:
+		return false
+	rites.collected[site] = id
+	save_game()
+	return true
+
+
+func buy_supply(id: String) -> bool:
+	if voyage.away() or not Consecration.SUPPLIES.has(id):
+		return false
+	var amount: int = Consecration.SUPPLIES[id].price
+	if amount <= 0 or not can_spend(amount) or rites.count(id) >= Consecration.MAX_STOCK:
+		return false
+	gold -= amount
+	rites.bought[id] = int(rites.bought.get(id, 0)) + 1
+	save_game()
+	return true
+
+
+func pick_olive(index: int) -> bool:
+	if index < 0 or index >= rites.olive_time.size() or rites.olive_time[index] > 0.0:
+		return false
+	if rites.count("olive") >= Consecration.MAX_STOCK:
+		return false
+	rites.harvested += 1
+	rites.olive_time[index] = Hours.CYCLE
+	save_game()
+	return true
+
+
+func press_oil() -> bool:
+	var olives := rites.count("olive")
+	if olives < Consecration.OLIVES_PER_FLASK or rites.count("olive_oil") >= Consecration.MAX_STOCK:
+		return false
+	rites.consume("supply:olive:", olives, Consecration.OLIVES_PER_FLASK)
+	rites.pressed += 1
+	save_game()
+	return true
+
+
+func sleep() -> float:
+	if hours.time >= SUNRISE and hours.time < DUSK:
+		return 0.0
+	var elapsed := fposmod(SUNRISE - hours.time, 24.0) * Hours.CYCLE / 24.0
+	lantern_lit = false
+	rites.ward_lit = false
+	hours.time = SUNRISE
+	rites.advance(elapsed)
+	tick_fruit(elapsed)
+	save_game()
+	return elapsed
+
+
 func tick_hours(delta: float) -> bool:
-	var persist := hours.advance(delta, lantern_lit)
-	var dry := lantern_lit and hours.oil <= 0.0
+	if delta <= 0.0 or not is_finite(delta):
+		return false
+	var protected_flame := ward_lit
+	rites.advance(delta)
+	var persist := hours.advance(delta, lantern_lit, 0.75 if blessed("light") else 1.0)
+	var dry := (lantern_lit and hours.oil <= 0.0) or (protected_flame and not ward_lit)
 	if dry:
 		lantern_lit = false
-	if persist:
+	if persist or dry:
 		save_game()
 	return dry
 
 
+func toggle_ward() -> bool:
+	if not lantern:
+		return false
+	if ward_lit:
+		rites.ward_lit = false
+	elif not rites.light_ward():
+		return false
+	lantern_lit = false
+	save_game()
+	return true
+
+
 func toggle_lantern() -> bool:
+	if ward_lit:
+		return toggle_ward()
 	if not lantern or hours.oil <= 0.0:
 		return false
 	lantern_lit = not lantern_lit
@@ -645,6 +751,7 @@ func craft(part: int) -> bool:
 	if not restore.can_craft(part):
 		return false
 	for material in Restoration.MATERIALS.size():
+		rites.consume("stock:%d:" % material, restore.stock[material], Restoration.RECIPES[part][material])
 		restore.stock[material] -= Restoration.RECIPES[part][material]
 	restore.parts[part] += 1
 	save_game()
@@ -657,6 +764,7 @@ func repair(index: int) -> bool:
 	var part: int = Restoration.Plan.PART_IDS[index]
 	if restore.parts[part] == 0:
 		return false
+	rites.consume("part:%d:" % part, restore.parts[part], 1)
 	restore.parts[part] -= 1
 	restore.fixed[index] = true
 	_refresh()
@@ -665,11 +773,11 @@ func repair(index: int) -> bool:
 
 
 func power() -> int:
-	return int(tools[0]["values"][levels[0]])
+	return int(tools[0]["values"][levels[0]]) + int(blessed("labor"))
 
 
 func reach() -> float:
-	return float(tools[0]["reach"][levels[0]])
+	return float(tools[0]["reach"][levels[0]]) + (0.5 if blessed("lord") else 0.0)
 
 
 func capacity() -> int:
@@ -677,7 +785,7 @@ func capacity() -> int:
 
 
 func warden_radius() -> float:
-	return float(tools[3]["values"][levels[3]])
+	return float(tools[3]["values"][levels[3]]) + (0.75 if blessed("peace") else 0.0)
 
 
 func assign_station(index: int) -> bool:
@@ -1103,6 +1211,7 @@ func _piece_rows(pieces: Array) -> Array:
 
 
 func save_game() -> bool:
+	rites.sync(self)
 	# IDs preserve journal entries and receipts when the catalogue is reordered.
 	var claimed_ids: Array[String] = []
 	var sold_ids: Array[String] = []
@@ -1133,6 +1242,7 @@ func save_game() -> bool:
 		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap, "station": station,
 		"sorting_gold": _sorting_gold,
 		"voyage": voyage.snapshot(), "hours": hours.snapshot(),
+		"rites": rites.snapshot(),
 		"archive": archive.snapshot(),
 		"restore": restore.snapshot(),
 		"fruit_time": fruit_time, "harvested": harvested, "fallen": fallen,
@@ -1216,7 +1326,7 @@ func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int,
 
 
 func total_earned() -> int:
-	return gold + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + _spent(levels, bell, lantern, robots, robot_levels, rolls_bought)
+	return gold + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + rites.spent() + _spent(levels, bell, lantern, robots, robot_levels, rolls_bought)
 
 
 func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
@@ -1340,7 +1450,10 @@ func _restore(state: Dictionary) -> bool:
 	if not _within(state.get("station"), Levels.GROUND_ROOMS - 1):
 		return false
 	var new_station := int(state["station"])
-	if new_station != 0 and new_levels[3] < 2:
+	# Version 8 used the nave as its starting post. Leave player orders intact.
+	if not state.has("rites") and new_station == 0 and new_levels[3] < 2:
+		new_station = COURTYARD
+	if new_station != COURTYARD and new_levels[3] < 2:
 		return false
 
 	var new_keys: Array[bool] = []
@@ -1567,7 +1680,10 @@ func _restore(state: Dictionary) -> bool:
 	var dial := Hours.new()
 	if not dial.read(state.get("hours"), new_lantern, new_lantern_lit):
 		return false
-	var spent := dial.bought * Hours.PRICE + transit.spent() + workshop.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_refits, new_rolls)
+	var new_rites := Consecration.new()
+	if state.has("rites") and not new_rites.read(state.rites, new_lantern, new_lantern_lit):
+		return false
+	var spent := dial.bought * Hours.PRICE + transit.spent() + workshop.spent() + new_rites.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_refits, new_rolls)
 	# Sorting bonuses were earned at the rank held on each sale.
 	var max_bonus := sold_count * int(tools[2]["values"][new_levels[2]])
 	if not _within(state.get("sorting_gold"), max_bonus):
@@ -1617,6 +1733,8 @@ func _restore(state: Dictionary) -> bool:
 	gold = int(state["gold"])
 	trash = held_trash
 	scrap = held_scrap
+	rites = new_rites
+	rites.sync(self)
 	_refresh()
 	save_ok = true
 	return true

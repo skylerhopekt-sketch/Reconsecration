@@ -14,7 +14,8 @@ script = ExtResource("1_main")
 [node name="Architecture" parent="." instance=ExtResource("2_arch")]
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 0.03, -2)
+position = Vector3(-21.35, 0.87, 9)
+rotation = Vector3(0, -1.5707963, 0)
 floor_snap_length = 0.12
 
 [node name="Body" type="CollisionShape3D" parent="Player"]

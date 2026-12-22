@@ -65,6 +65,7 @@ func aim(point: Vector3) -> void:
 func movement() -> void:
 	# Keep the same duration for each key, including time to come to rest.
 	game.player.position = Vector3(0, .03, -17.5)
+	game.player.rotation.y = 0.0
 	await ticks(10)
 	var origin: Vector2 = game.plan()
 	var stride := 0.0
@@ -176,7 +177,7 @@ func shelf_nudge() -> void:
 func prepare_galleries() -> void:
 	# Clear space around the test pieces. Ordinary sales pay for the broom.
 	var book = game.book
-	game.player.position = Vector3(.25, .02, -3.75)
+	game.player.position = game.warden.global_position + Vector3(-1.15, -1.4, .45)
 	aim(game.warden.global_position)
 	await ticks(4)
 	for room in [1, 6]:
@@ -307,7 +308,7 @@ func run() -> void:
 	await load_scene()
 	check(finish.distance_to(game.loose.spot(WEST, 0)) < .01 and game.book.poses.has(Vector2i(WEST, 0)),
 			"Displaced item survived reload")
-	game.player.position = Vector3(.25, .02, -3.75)
+	game.player.position = game.warden.global_position + Vector3(-1.15, -1.4, .45)
 	aim(game.warden.global_position)
 	await ticks(3)
 	mouse(MOUSE_BUTTON_LEFT, true)

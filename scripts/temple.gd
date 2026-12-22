@@ -12,7 +12,8 @@ const Plan := preload("res://scripts/storage_plan.gd")
 const REACH := 2.5
 const STEP := 0.25
 const GROUND_REGION := Rect2i(-136, -188, 273, 325)
-const START := Vector3(0, 0.03, -2)
+const Courtyard := preload("res://scripts/courtyard.gd")
+const START := Courtyard.SPAWN
 const LAYOUT := "res://assets/layout.json"
 const NO_PING := Vector2i(-1, -1)
 const WASH_MARK := -3
@@ -82,6 +83,12 @@ var doors := preload("res://scripts/doors.gd").new()
 var lantern_glow := OmniLight3D.new()
 var gear := preload("res://scripts/gear.gd").new()
 var loose := preload("res://scripts/loose.gd").new()
+var courtyard := Courtyard.new()
+var olive := preload("res://scripts/olive.gd").new()
+var devotionals := preload("res://scripts/devotional_finds.gd").new()
+var spirits := preload("res://scripts/spirits.gd").new()
+var _sleep_fade := ColorRect.new()
+var _day_lights: Dictionary[Light3D, float] = {}
 var orchard := preload("res://scripts/orchard.gd").new()
 var basket: Array[int] = [0,0,0,0]
 var workbench := preload("res://scripts/workbench.gd").new()
@@ -177,6 +184,7 @@ func _geometry() -> void:
 	masonry.fit($Architecture)
 	# Cut the west nave wall for the freight passage, preserving its lintel.
 	var boxes: Array = layout.boxes
+	Courtyard.expand_bounds(boxes)
 	for i in boxes.size():
 		if is_equal_approx(boxes[i][0][0],-8.155) and is_equal_approx(boxes[i][0][1],7.975):
 			boxes[i] = [[-8.155,.32,7.55],[.4,.64,15.1]]
@@ -406,6 +414,17 @@ func buy_hold() -> void:
 	hud.queue_redraw()
 
 
+func buy_supply(id: String) -> void:
+	if mode != "pouch" or not targeting_warden():
+		return
+	if book.buy_supply(id):
+		sales = "%s   ·   %d in pouch" % [book.rites.SUPPLIES[id].name, book.rites.count(id)]
+		play("sell")
+	else:
+		sales = "Check your gold and pouch space"
+	hud.queue_redraw()
+
+
 func buy_oil() -> void:
 	if targeting_warden() and book.buy_oil():
 		sales = "Holy oil   ·   %s remaining" % book.hours.reserve()
@@ -547,13 +566,24 @@ func _sunlight() -> void:
 	var ember := 1.0 - smoothstep(.0, .32, absf(elevation))
 	moon.rotation_degrees = Vector3(-21.0 - 42.0 * _daylight, 34.0 - 74.0 * cos(phase), 0)
 	moon.light_color = Color("adc8ff").lerp(Color("fff0d3"), _daylight).lerp(Color("ffac78"), ember)
-	moon.light_energy = .74 + _daylight * 1.18
+	moon.light_energy = lerpf(.008,1.92,_daylight)
+	for source in _day_lights:
+		source.light_energy = _day_lights[source] * lerpf(.006,1.0,_daylight)
+	_ambient()
 	sky_world.fog_light_color = Color("7489ab").lerp(Color("c1cace"), _daylight).lerp(Color("dc9272"), ember)
-	sky_world.fog_light_energy = .48 + .34 * _daylight
-	_sky_colors.sky_top_color = Color("172745").lerp(Color("5179a0"), _daylight)
-	_sky_colors.sky_horizon_color = Color("8495b3").lerp(Color("d9e2e7"), _daylight).lerp(Color("f89965"), ember)
+	sky_world.fog_light_energy = lerpf(.014,.82,_daylight)
+	_sky_colors.sky_top_color = Color("030713").lerp(Color("5179a0"), _daylight)
+	_sky_colors.sky_horizon_color = Color("101728").lerp(Color("d9e2e7"), _daylight).lerp(Color("f89965"), ember)
 	_sky_colors.ground_horizon_color = _sky_colors.sky_horizon_color.darkened(.12)
 	_last_sky = floori(t * 60.0)
+
+
+func _ambient() -> void:
+	var restored := float(book.restore.washed.count(true) + book.restore.fixed.count(true)) / (washing.COUNT + repairs.COUNT)
+	sky_world.fog_density = lerpf(.0032,.0085,exterior) * (1.0 - .34*restored)
+	sky_world.ambient_light_color = Color("8095b0").lerp(Color("e2e7f3"),_daylight).lerp(Color("fce4bc"),restored)
+	sky_world.ambient_light_energy = lerpf(.009,lerpf(.64,.81,exterior)+.21*restored,_daylight)
+	sky_world.ambient_light_sky_contribution = .12 * _daylight
 
 
 func _lighting() -> void:
@@ -594,7 +624,13 @@ func _lighting() -> void:
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 69.0
 	add_child(moon)
-	_sunlight()
+	# Scale the authored sky fill on every deck. Preserve local task lights,
+	# the Warden's visor, the porch beacon and the lantern in the player's hand.
+	for source: Light3D in find_children("*","Light3D",true,false):
+		if source != moon and not (player.is_ancestor_of(source) or courtyard.is_ancestor_of(source)
+				or warden.is_ancestor_of(source) or robots.is_ancestor_of(source) or lift.is_ancestor_of(source)
+				or loose.is_ancestor_of(source)):
+			_day_lights[source] = source.light_energy
 	for light: Array in layout["lights"]:
 		if light[0] == "Candles" or str(light[0]).begins_with("Taper "):
 			continue # Lit candles carry their own light.
@@ -609,6 +645,7 @@ func _lighting() -> void:
 		practical.distance_fade_begin = 26.0
 		practical.distance_fade_length = 14.0
 		add_child(practical)
+		_day_lights[practical] = practical.light_energy
 	for source in [[-3, 6, 6.5], [3, 22, 7.2], [0, 28, 5], [-25, 20, 3], [25, 15, 3]]:
 		var glow := OmniLight3D.new()
 		glow.position = world(source)
@@ -616,6 +653,8 @@ func _lighting() -> void:
 		glow.omni_range = 11.0
 		glow.light_energy = 2.6
 		add_child(glow)
+		_day_lights[glow] = glow.light_energy
+	_sunlight()
 	marker = OmniLight3D.new()
 	marker.light_color = Color("ffcc76")
 	marker.omni_range = 1.8
@@ -723,6 +762,13 @@ func _ready() -> void:
 		push_error("The temple plan and ledger have different pile counts.")
 		return
 	_geometry()
+	add_child(courtyard)
+	courtyard.setup(self)
+	add_child(olive)
+	olive.setup(self)
+	add_child(devotionals)
+	devotionals.setup(self)
+	_spawn()
 	for storey in [upper, Roof.new()]:
 		add_child(storey)
 		storey.setup(self)
@@ -778,6 +824,13 @@ func _ready() -> void:
 	effigies.setup(self)
 	add_child(catacombs)
 	catacombs.setup(self)
+	add_child(spirits)
+	spirits.setup(self)
+	_sleep_fade.color = Color("05080c")
+	_sleep_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sleep_fade.modulate.a = 0.0
+	$Canvas.add_child(_sleep_fade)
+	_sleep_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_audio()
 	hud.game = self
 	eyes.rotation.x = -.085
@@ -807,13 +860,15 @@ func take_lift(destination: int) -> void:
 
 
 func open(page: String) -> void:
+	if page == "shrine" and (mode != "walk" or courtyard.focus() != "shrine"):
+		return
 	if page == "bench" and not workbench.under_reticle():
 		return
 	if mode == "ride" or (page == "lift" and not lift.under_reticle()):
 		return
 	if page == "fleet" and book.robots == 0:
 		return
-	if page in ["tools", "orders", "fleet"]:
+	if page in ["tools", "orders", "fleet", "provisions"]:
 		if robots.held >= 0:
 			notify("Set down the robot first")
 			return
@@ -877,12 +932,25 @@ func quit_game() -> void:
 	get_tree().quit()
 
 
+func _spawn() -> void:
+	player.position = START
+	player.rotation = Vector3(0,Courtyard.YAW,0)
+	player.velocity = Vector3.ZERO
+	_last_feet = START
+	eyes.position = _eye_mount
+	eyes.rotation.x = -.085
+	area = area_at(plan())
+
+
 func restart() -> void:
 	catacombs.reset()
 	book.reset()
 	_sunlight()
 	basket.fill(0)
 	orchard.refresh()
+	olive.refresh()
+	devotionals.refresh()
+	spirits.reset()
 	washing.refresh()
 	repairs.refresh()
 	workbench.refresh()
@@ -911,17 +979,11 @@ func restart() -> void:
 	for i in range(points.size()):
 		size_pile(i, false)
 	level = 0
-	player.position = START
-	_last_feet = player.position
-	eyes.position = _eye_mount
-	player.velocity = Vector3.ZERO
-	player.rotation = Vector3.ZERO
-	eyes.rotation.x = -.085
+	_spawn()
 	target = -1
 	pickup = -1
 	selected = 0
 	toast = ""
-	area = 0
 	marker.visible = false
 	open("walk")
 	_guide()
@@ -973,6 +1035,48 @@ func cycle_tool(direction: int) -> void:
 			return
 
 
+func _sleep() -> void:
+	var elapsed := book.sleep()
+	if elapsed <= 0.0:
+		notify("Return after 18:00 to sleep until morning")
+		return
+	tick_voyage(elapsed)
+	warden.reset()
+	orchard.refresh()
+	olive.refresh()
+	spirits.reset()
+	_spawn()
+	_sync_gear()
+	_sunlight()
+	_sleep_fade.modulate.a = 1.0
+	create_tween().tween_property(_sleep_fade,"modulate:a",0.0,1.4).set_ease(Tween.EASE_IN)
+	play("bell",-9,.85)
+	notify("07:00   ·   Morning in the courtyard",4.0)
+
+
+func consecrate(id: String, prayers: Array) -> bool:
+	if mode != "shrine" or not book.consecrate(id,prayers):
+		return false
+	play("bell",-7,1.3)
+	return true
+
+
+func toggle_ward() -> void:
+	if mode not in ["walk","pouch"]:
+		return
+	if mode == "pouch":
+		open("walk")
+	if not book.lantern:
+		notify("Buy a lantern from the Warden first")
+	elif not book.toggle_ward():
+		notify("Consecrate olive oil at the trailer shrine first")
+	else:
+		_sync_gear()
+		spirits.tick(0,_daylight)
+		play("ignite" if book.ward_lit else "creak",-7,1.20)
+		notify("Consecrated oil   ·   Spirits cannot enter the light" if book.ward_lit else "Lantern extinguished")
+
+
 func toggle_lantern() -> void:
 	if book.toggle_lantern():
 		_sync_gear()
@@ -1010,13 +1114,20 @@ func order_station() -> void:
 func _sync_gear() -> void:
 	workbench.equip(book.equipped == Ledger.WASH)
 	roll.visible = book.equipped == Ledger.ROLL
-	lamp.visible = book.lantern and book.lantern_lit
+	lamp.visible = book.lantern and (book.lantern_lit or book.ward_lit)
+	_flame(1.0)
 	lantern_glow.visible = lamp.visible
 	if is_instance_valid(carried):
 		carried.visible = book.equipped == Ledger.HAND
-	gear.set_accessories(book.lantern, book.lantern_lit, book.equipped == Ledger.SURVEY_BELL)
+	gear.set_accessories(book.lantern, lamp.visible, book.equipped == Ledger.SURVEY_BELL)
 	gear.equip(book.levels[0], book.levels[1], broom_equipped)
 	gear.fill_ratio(float(book.trash + book.scrap) / book.capacity())
+
+
+func _flame(flicker: float) -> void:
+	var energy := flicker * (.5 if book.ward_lit else 1.0)
+	lamp.light_energy = 4.6 * energy
+	lantern_glow.light_energy = 1.15 * energy
 
 
 func warden_plan() -> Vector2:
@@ -1206,7 +1317,18 @@ func _nearest_work(p: Vector2) -> Vector2i:
 
 
 func _focus_interaction() -> void:
-	focus_kind = ""
+	focus_kind = courtyard.focus()
+	focus_index = -1
+	if focus_kind:
+		return
+	focus_index = olive.focus()
+	if focus_index >= 0:
+		focus_kind = "olive"
+		return
+	focus_index = devotionals.focus()
+	if focus_index >= 0:
+		focus_kind = "devotional"
+		return
 	if catacombs.inside():
 		focus_index = robots.focus()
 		if focus_index >= 0:
@@ -1269,13 +1391,43 @@ func _focus_interaction() -> void:
 		_work_focus()
 
 
+func _harvest() -> void:
+	if olive.focus() != focus_index:
+		return
+	if book.pick_olive(focus_index):
+		olive.refresh()
+		gear.action("take")
+		play("paper1",-6,1.2)
+		notify("Olive picked   ·   %d in pouch" % book.rites.count("olive"),1.4)
+	elif book.rites.olive_time[focus_index] <= 0.0:
+		notify("Pouch full")
+
+
 func interact() -> void:
 	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs"]:
 		notify("Set down the robot first")
 		return
-	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document"]:
+	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document","bed","press","shrine"]:
 		gear.action("turn" if focus_kind in ["door","catacombs"] else "open")
 	match focus_kind:
+		"bed":
+			if courtyard.focus() == "bed":
+				_sleep()
+		"shrine":
+			open("shrine")
+		"press":
+			if courtyard.focus() != "press":
+				return
+			if book.press_oil():
+				play("creak",-3,.79)
+				notify("Olive oil pressed   ·   Offer it at the shrine")
+			else:
+				notify("Gather three olives from the east courtyard" if book.rites.count("olive") < 3 else "Pouch full")
+		"olive":
+			_harvest()
+		"devotional":
+			devotionals.take(focus_index)
+			focus_kind = ""
 		"catacombs":
 			catacombs.interact(focus_index)
 		"bell":
@@ -1419,6 +1571,17 @@ func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"bed":
+			return "E   ·   Sleep until 07:00" if book.hours.time < Ledger.SUNRISE or book.hours.time >= Ledger.DUSK else "Bed   ·   Rest after 18:00"
+		"shrine":
+			return "E   ·   Shrine of Jesus Christ   ·   Consecrate"
+		"press":
+			return "E   ·   Press olive oil   ·   %d / %d olives" % [book.rites.count("olive"),book.rites.OLIVES_PER_FLASK]
+		"devotional":
+			return "E   ·   " + devotionals.label(focus_index)
+		"olive":
+			var minutes := ceili(book.rites.olive_time[focus_index] * 1440.0 / Ledger.Hours.CYCLE)
+			return "Olive   ·   Ripe in %dh %02dm" % [minutes/60, minutes%60] if minutes > 0 else "E   ·   Pick olive"
 		"catacombs":
 			return catacombs.label(focus_index)
 		"bell":
@@ -1484,7 +1647,7 @@ func prompt() -> String:
 func _candidates(brushing: bool, many: bool) -> Array[Vector2i]:
 	var p := plan()
 	var forward := Vector2(-sin(player.rotation.y), cos(player.rotation.y))
-	var reach := book.reach() if brushing else REACH
+	var reach := book.reach() if brushing else REACH + (.5 if book.blessed("lord") else 0.0)
 	var ranked: Array = []
 	var result: Array[Vector2i] = []
 	# Pieces may be many rooms away from the site where they started.
@@ -1842,6 +2005,9 @@ func _use_tool() -> void:
 			if primary and book.hand.x >= 0:
 				_throw_hand()
 				return
+			if focus_kind == "olive" and primary:
+				_harvest()
+				return
 			if focus_kind == "lemon" and primary:
 				if full:
 					notify("Load full", .85)
@@ -1910,7 +2076,7 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE:
 			back()
 			return
-		if mode in ["storage", "bench"]:
+		if mode in ["storage", "bench", "shrine"]:
 			if event.keycode == KEY_E:
 				back()
 			return
@@ -1926,6 +2092,8 @@ func _input(event: InputEvent) -> void:
 			KEY_TAB:
 				if mode in ["walk", "pause", "kit"]:
 					open("kit")
+			KEY_G: toggle_ward()
+			KEY_P: open("prayers")
 			KEY_N: open("notes")
 			KEY_M: open("map")
 			KEY_X:
@@ -1957,9 +2125,13 @@ func _physics_process(delta: float) -> void:
 			doors.tick(delta)
 			warden.tick(delta)
 	if mode in ["walk", "ride"]:
+		var ward := book.ward_lit
+		var ripe_olives := book.rites.olive_time.count(0.0)
 		if book.tick_hours(delta):
 			_sync_gear()
-			notify("The lantern has burned through its holy oil", 3.0)
+			notify("Consecrated oil spent   ·   The ward has faded" if ward else "The lantern has burned through its holy oil", 3.0)
+		if book.rites.olive_time.count(0.0) != ripe_olives:
+			olive.refresh()
 		if floori(book.hours.time * 60.0) != _last_sky:
 			_sunlight()
 	if mode == "ride":
@@ -2002,6 +2174,7 @@ func _physics_process(delta: float) -> void:
 	doors.tick(delta)
 	loose.motion.step(old if player.is_on_floor() else here, here, delta)
 	robots.tick(delta)
+	spirits.tick(delta,_daylight)
 	_tick_ping(delta)
 	var current := area_at(here)
 	if current != area:
@@ -2067,8 +2240,7 @@ func _process(delta: float) -> void:
 		if lamp.visible:
 			var t := Time.get_ticks_msec() * .001
 			var flicker := 1.0 + .021 * sin(8.5 * t) + .014 * sin(17.4 * t + sin(3.5 * t))
-			lamp.light_energy = 4.6 * flicker
-			lantern_glow.light_energy = 1.15 * flicker
+			_flame(flicker)
 		toast_time -= delta
 		pickup_time -= delta
 		if toast_time <= 0:
@@ -2080,10 +2252,7 @@ func _process(delta: float) -> void:
 			marker.light_energy = 3.5 * marker_fade
 			marker.visible = marker_fade > 0
 		exterior = move_toward(exterior, 0.0 if catacombs.inside() else (1.0 if level == 2 else smoothstep(-2.0, 2.0, player.position.z)), delta * .68)
-		var restored := float(book.restore.washed.count(true) + book.restore.fixed.count(true)) / (washing.COUNT + repairs.COUNT)
-		sky_world.fog_density = lerpf(.0032, .0085, exterior) * (1.0 - .34 * restored)
-		sky_world.ambient_light_color = Color("a2b8de").lerp(Color("e2e7f3"), _daylight).lerp(Color("fce4bc"),restored)
-		sky_world.ambient_light_energy = lerpf(.36, .53, exterior) + .21 * restored + .28 * _daylight
+		_ambient()
 	if not voices.is_empty():
 		ambience.volume_db = -80.0 if muted else linear_to_db(maxf(.0001, 1.0 - exterior)) - 2.0
 		yard.volume_db = -80.0 if muted else linear_to_db(maxf(.0001, exterior)) - 2.0

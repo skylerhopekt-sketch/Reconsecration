@@ -81,7 +81,7 @@ func check_locked_dispatch(door: int) -> void:
 	# level before any transaction can write the campaign.
 	game.book.levels[3] = 2
 	check(not game.warden.dispatch(Plan.room_for_door(door)), "Warden accepted locked destination %d" % door)
-	check(not game.warden.moving and game.book.station == 0, "Warden retained original station")
+	check(not game.warden.moving and game.book.station == 11, "Warden retained courtyard station")
 	game.book.levels[3] = 0
 
 
@@ -182,6 +182,10 @@ func tip_everything() -> void:
 
 func run() -> void:
 	await resume_game()
+	# Start the key route from the office with the public doors open.
+	game.book.entrances[0] = true
+	game.doors.reset()
+	await ticks(3)
 	check(Plan.KEYS.size() == 8, "Eight keys in the temple")
 	for i in range(Plan.KEYS.size()):
 		var bin: int = Plan.KEYS[i]

@@ -19,6 +19,7 @@ func check(ok: bool, detail: String) -> void:
 func pick(branch: int, distance: float) -> void:
 	var fruit: Vector3 = game.orchard.point(branch)
 	game.player.position = Vector3(fruit.x,.03,fruit.z+distance)
+	game.player.rotation.y = 0.0
 	var aim: Vector3 = fruit-game.eyes.global_position
 	game.eyes.rotation.x = atan2(aim.y,-aim.z)
 	game.focus_kind = "lemon"

@@ -2,6 +2,7 @@ extends RefCounted
 ## Each storey occupies a separate strip of the shared navigation grid.
 ## Physics and rendering use the stacked world. Save data uses plan coordinates.
 
+const Courtyard := preload("res://scripts/courtyard.gd")
 const STRIDE := 80.0
 const HEIGHTS := [0.0, 5.6, 15.6]
 const SHAFT := Vector2(-14.5, 1.8)
@@ -28,14 +29,14 @@ static func surface(p: Vector2) -> float:
 		var z := -p.y - VAULT_OFFSET
 		var stair := clampf(floorf((45.0 - z) / .3), 0, 20) if absf(p.x) < 10.0 else 0.0
 		return CRYPT_FLOOR + .15 * stair
-	return HEIGHTS[layer(p)]
+	return Courtyard.deck(p) if layer(p) == 0 else HEIGHTS[layer(p)]
 
 
 static func point(p: Vector2, height: float = 0.0) -> Vector3:
 	if below(p):
 		return Vector3(p.x, surface(p) + height, -p.y - VAULT_OFFSET)
 	var floor_id := layer(p)
-	return Vector3(p.x - STRIDE * floor_id, HEIGHTS[floor_id] + height, -p.y)
+	return Vector3(p.x - STRIDE * floor_id, surface(p) + height, -p.y)
 
 
 static func plan(v: Vector3) -> Vector2:

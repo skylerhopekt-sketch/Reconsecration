@@ -4,7 +4,7 @@ extends Node3D
 
 const Levels := preload("res://scripts/levels.gd")
 const FRAME: PackedScene = preload("res://assets/warden.glb")
-const START := Vector2(1.40, 4.20)
+const NAVE := Vector2(1.40, 4.20)
 const HEIGHT := 1.43
 const SPEED := 6.0
 const CLIMB := 3.0
@@ -90,7 +90,9 @@ func reset() -> void:
 
 func _post(room: int) -> Vector2:
 	if room == 0:
-		return START
+		return NAVE
+	if room == 11:
+		return Levels.Courtyard.WARDEN
 	return _grid.get_point_position(_station_cell(room))
 
 
@@ -99,6 +101,8 @@ func _take_post() -> void:
 	var room: int = _game.book.station
 	var seat := _post(room)
 	var face: Vector2 = (Vector2(0, 2) if room == 0 else _game.points[room * 6]) - seat
+	if room == 11:
+		face = Vector2.LEFT
 	# Rebuild the exact rest basis. Carrying over the in-flight scale
 	# accumulates rounding error over repeated departures and arrivals.
 	var heading := Basis(Vector3.UP, atan2(face.x, -face.y))

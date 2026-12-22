@@ -9,10 +9,10 @@ var bought := 0
 var _unsaved := 0.0
 
 
-func advance(delta: float, lit: bool) -> bool:
+func advance(delta: float, lit: bool, burn_rate := 1.0) -> bool:
 	time = fposmod(time + 24.0 * delta / CYCLE, 24.0)
 	if lit:
-		oil = maxf(0.0, oil - delta)
+		oil = maxf(0.0, oil - delta * burn_rate)
 	_unsaved += delta
 	if _unsaved >= 15.0 or (lit and oil <= 0.0):
 		_unsaved = 0.0

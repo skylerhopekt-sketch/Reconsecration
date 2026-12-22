@@ -156,7 +156,7 @@ func capture(file: String) -> void:
 
 
 func face_warden() -> void:
-	game.player.position = Vector3(.25, .03, -3.75)
+	game.player.position = game.warden.global_position + Vector3(-1.15, -1.4, .45)
 	var offset: Vector3 = game.warden.global_position - game.eyes.global_position
 	game.player.rotation.y = atan2(-offset.x, -offset.z)
 	game.eyes.rotation.x = atan2(offset.y, Vector2(offset.x, offset.z).length())
@@ -165,8 +165,8 @@ func face_warden() -> void:
 
 
 func trade_with_cargo() -> void:
-	# Face the helm from the nave, keeping the reticle below the visor.
-	await look_from(Vector3(.35, .03, -2.55), game.warden.global_position + Vector3.DOWN * .12)
+	# Face the helm from the office side, keeping the reticle below the visor.
+	await look_from(game.warden.global_position + Vector3(-1.9, -1.4, .35), game.warden.global_position + Vector3.DOWN * .12)
 	var cargo: Array = game.book.cargo.duplicate()
 	var balance: int = game.book.gold
 	var quote: int = game.book.price()
@@ -319,7 +319,7 @@ func shop_progression() -> void:
 		check(action_box(action).has_area(), "Available shop action " + action)
 	await capture("Reconsecration-Shop-Full.png")
 	await click("buy_lantern")
-	check(action_box("buy_oil").has_area(), "Holy oil appears once the lantern is owned")
+	check(action_box("buy_oil").has_area(), "Lamp oil appears once the lantern is owned")
 	var prior: int = book.gold
 	await click("buy_oil")
 	check(book.gold == prior - 5 and not action_box("buy_oil").has_area(), "One flask fills the reserve")

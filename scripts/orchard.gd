@@ -136,13 +136,13 @@ func fruit(i: int) -> MeshInstance3D:
 
 
 func focus() -> int:
-	if _game.level != 0 or _game.eyes.global_position.distance_squared_to(CENTER) > 30.0:
+	if _game.level != 0 or _game.eyes.global_position.distance_squared_to(position) > 30.0:
 		return -1
 	var eye: Camera3D = _game.eyes
 	var aim := -eye.global_basis.z
 	var best := -1
 	var closest := INF
-	for i in BRANCHES.size():
+	for i in _ripe.size():
 		var direction := point(i) - eye.global_position
 		var depth := direction.dot(aim)
 		if depth < .04 or direction.length_squared() > REACH*REACH:
@@ -206,7 +206,7 @@ func _trunk_collision(grid: AStarGrid2D) -> void:
 	body.position.y = shape.height * .5
 	body.add_child(collider)
 	add_child(body)
-	var at := Vector2(CENTER.x, -CENTER.z)
+	var at := Vector2(position.x, -position.z)
 	var mid := Vector2i((at / grid.cell_size).round())
 	var margin := shape.radius + .33
 	var span := ceili(margin / grid.cell_size.x)

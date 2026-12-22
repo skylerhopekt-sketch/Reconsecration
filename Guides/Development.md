@@ -16,6 +16,8 @@ godot --headless --script res://tests/broom_pose.gd
 godot --headless --script res://tests/hand_pickup.gd
 godot --headless --fixed-fps 30 --script res://tests/hand_reel.gd
 godot --headless --script res://tests/playtest.gd
+godot --headless --script res://tests/consecration.gd
+godot --headless --script res://tests/shrine_menu.gd
 godot --headless --script res://tests/catacombs.gd
 godot --headless --script res://tests/crypt_wings.gd
 godot --headless --script res://tests/crypt_robots.gd
@@ -97,7 +99,17 @@ Each compartment holds up to eight pieces. scripts/storage.gd places the cabinet
 
 A special find can be claimed on sight within reach. Its journal claim and subsequent sale use separate persistent IDs. Clearing the associated pile gives a journal hint if the player missed it. Moving items in and out of storage leaves those receipts intact. The Grave Robber’s Key uses the journal discovery flag for both mausoleums. Its sale leaves the flag set. `catacombs.gd` controls the thresholds and local map. `catacomb_hall.gd` builds the underground stairs, chapel, ossuary and cistern on first entry. `crypt_plan.gd` defines the walls, obstacles and six debris sites in each wing. `levels.gd` separates the underground plan from the surface grid.
 
-The Warden turns his armor and targeting meshes together while remaining at his assigned post. `bells.gd` animates the original iron clappers and synthesizes two separate tolls. `hours.gd` starts at 04:30 and advances a full day in 960 seconds of walking or lift travel. The lit lantern uses one second of oil per active second. The initial 600 seconds come with the lantern. A 5-gold flask adds 600 seconds up to a reserve of 1,200. Menu time advances the Warden’s return clock while the day and oil pause.
+The Warden starts in the courtyard, at station 11. He turns his armor and targeting meshes together while remaining at his assigned post. Older v8 saves at the original starting station move to the courtyard before the player earns the dispatch permit. Saves with a permit retain their orders. `bells.gd` animates the original iron clappers and synthesizes two separate tolls.
+
+## Office, provisions and prayers
+
+`courtyard.gd` supplies the spawn, office floor heights and courtyard post. `hours.gd` starts at 04:30 and advances a full day in 960 seconds of walking or lift travel. From 18:00 until 07:00, `ledger.sleep()` douses both flames, advances both trees to 07:00 and returns the elapsed seconds for the Warden’s trip. Menu time advances the trip while the day and oil pause.
+
+`consecration.gd` keeps the prayer catalogue, marked objects and supply receipts under the optional v8 `rites` key. Stable prayer IDs belong in the catalogue and the corresponding field placement. Only the Lord’s Prayer starts in the journal. Each marked object carries a set of learned prayers. Each effect applies once while its object is in the player’s possession. A dropped or stored piece retains its mark until sale or reclamation. When quantities change, use `consume` to preserve marked units when possible.
+
+The six olives grow independently for one full day after picking. Three make a flask of olive oil. Bought, gathered, pressed and burned units have separate receipts. The Warden sells olive oil for 8 gold, rock salt for 3 and sidr leaves for 4. Each pouch stock holds 256 units. Add new material IDs to `SUPPLIES` and assign permanent site IDs to one-time field pickups.
+
+The ordinary lantern starts with 600 seconds of lamp oil. A 5-gold refill adds another 600 seconds up to a reserve of 1,200. The Prayer for Light reduces ordinary consumption by 25%. A consecrated flask of olive oil fuels a separate, half-bright flame for 240 seconds. Lighting it consumes the marked flask only when its reservoir is empty. The two flames are mutually exclusive and preserve their remaining fuel when extinguished.
 
 ## Shop visibility
 

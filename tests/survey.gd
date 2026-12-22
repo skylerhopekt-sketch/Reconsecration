@@ -6,7 +6,6 @@ const Restoration := preload("res://tests/finish_restoration.gd")
 const NEAR := Vector2i(90, 7)
 const OTHER := Vector2i(90, 8)
 const CISTERN := Vector2i(Levels.CRYPT_PILE + 12, 0)
-const WARDEN := Vector3(.25, .02, -3.75)
 const GALLERY := Vector3(-11.4, .03, -17.5)
 var game
 var save_path := "user://survey-%d.json" % Time.get_ticks_usec()
@@ -73,7 +72,7 @@ func aim_at(point: Vector3) -> void:
 
 
 func approach_warden() -> void:
-	game.player.position = WARDEN
+	game.player.position = game.warden.global_position + Vector3(-1.15, -1.4, .45)
 	aim_at(game.warden.global_position)
 	await ticks(5)
 	check(game.focus_kind == "warden", "Aim at the Warden before trading")

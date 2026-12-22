@@ -149,7 +149,7 @@ func run() -> void:
 	game.buy_kit()
 	check(not book.restore.kit, "No remote purchase")
 	var price_check: int = book.gold
-	await stand(Vector3(.25,.03,-3.75),game.warden.global_position)
+	await stand(game.warden.global_position + Vector3(-1.15, -1.4, .45),game.warden.global_position)
 	game.buy_kit()
 	check(book.restore.kit and book.gold == price_check - 60 and not book.restore.unlocked, "60 gold buys only the kit")
 	game.equip(book.HAND)
@@ -170,7 +170,7 @@ func run() -> void:
 		check(book.restore.stock[i] == 1,"Stock material %d" % i)
 	check(book.gold == before and book.cargo.is_empty(), "Materials kept instead of sold")
 	await key()
-	await stand(Vector3(.25,.03,-3.75),game.warden.global_position)
+	await stand(game.warden.global_position + Vector3(-1.15, -1.4, .45),game.warden.global_position)
 	for shipment: Array in [[3,3,3,3],[3,3,3,3],[1,1,1,5]]:
 		await key()
 		check(game.mode == "tools","Trade at the Warden")
