@@ -5,9 +5,8 @@ extends RefCounted
 const COTTON_PRICE := 2
 enum Stage { EMPTY, WATER, MIXED, PURE, DRAINED, HAULING, BIER, RELEASED }
 const PAGES := {
-	"cotton": "nile_cotton", "water": "nile_water", "bowl": "nile_bowl",
-	"pour": "nile_pour", "drain": "nile_drain", "haul": "nile_haul",
-	"funeral": "nile_funeral"
+	"cotton": "nile_cotton", "oil": "nile_oil",
+	"water": "nile_water", "funeral": "nile_funeral"
 }
 
 var covenant := false
@@ -40,14 +39,14 @@ var released: bool:
 
 func entry(action: String) -> String:
 	match action:
-		"buy", "anoint", "equip": return PAGES.cotton
-		"fill": return PAGES.water
-		"mix", "seal": return PAGES.bowl
+		"buy", "equip", "pour", "drain", "haul": return PAGES.cotton
+		"anoint": return PAGES.oil
+		"fill", "mix", "seal", "bowl": return PAGES.water
 		_: return PAGES.get(action, "")
 
 
 func snapshot() -> Dictionary:
-	return {"covenant":covenant, "cotton":cotton, "anointed":anointed, "ears":ears, "stage":stage}
+	return {"recipes":true, "covenant":covenant, "cotton":cotton, "anointed":anointed, "ears":ears, "stage":stage}
 
 
 # Called on a fresh instance. Validate before the ledger commits either the
@@ -79,18 +78,10 @@ func valid_history(journal: Variant) -> bool:
 	for page: String in PAGES.values():
 		if pages.has(page) and (not covenant or not pages.has(PAGES.cotton)):
 			return false
-	if pages.has(PAGES.haul) and not drained or pages.has(PAGES.funeral) and not hauled:
-		return false
 	if cotton and not pages.has(PAGES.cotton):
 		return false
+	if anointed and not pages.has(PAGES.oil):
+		return false
 	if stage >= Stage.WATER and not pages.has(PAGES.water):
-		return false
-	if stage >= Stage.MIXED and not pages.has(PAGES.bowl):
-		return false
-	if purified and not pages.has(PAGES.pour):
-		return false
-	if drained and not pages.has(PAGES.drain):
-		return false
-	if (hauling or hauled) and not pages.has(PAGES.haul):
 		return false
 	return not released or pages.has(PAGES.funeral)

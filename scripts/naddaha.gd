@@ -240,7 +240,7 @@ func label(action: String) -> String:
 		"drain": return "E   ·   Open the cistern drain"
 		"haul": return "E   ·   Winch up the heavy body bag"
 		"lay": return "E   ·   Lay the body on the chapel bier"
-		"funeral": return "Hold E   ·   Perform the funeral rites"
+		"funeral": return "Hold E   ·   Perform Ruqyah at the bier"
 	return ""
 
 
@@ -262,7 +262,7 @@ func interact(action: String) -> void:
 			if book.drain_cistern():
 				_game.gear.action("turn")
 				_game.play("creak",-2,.71)
-				_game.notify("The sluice opens. A sealed page lies on the paving by the cup.",5.)
+				_game.notify("The water falls. A heavy bag hangs from the winch.",5.)
 		"haul":
 			if book.haul_bag():
 				_game.gear.action("lift")
@@ -272,7 +272,7 @@ func interact(action: String) -> void:
 			if book.place_bag():
 				_game.gear.action("set")
 				_game.play("stone1",-3,.68)
-				_game.notify("A sealed page slips to the floor east of the bier.",5.)
+				_game.notify("Hold E at the bier to perform Ruqyah." if book.informed("funeral") else "Find the Ruqyah prayers in the Bell Chamber.",5.)
 		"funeral":
 			# A tap alone never performs the rites. Looking away or
 			# releasing E cancels the gesture without consuming anything.
@@ -292,7 +292,7 @@ func _funeral(delta: float) -> void:
 		if _game.book.funeral_rites():
 			_release = 4.
 			_game.play("tin2",-7,.65)
-			_game.notify("The binding parts. El Naddaha returns to the Nile.",5.)
+			_game.notify("El Naddaha returns to the Nile. The temple stands reconsecrated." if _game.book.knots_untied() else "The binding parts. El Naddaha returns to the Nile.",5.)
 
 
 func _figure(player: Vector3) -> void:
@@ -411,7 +411,7 @@ func _draw() -> void:
 			_overlay.draw_arc(center,35.+crest*116.,0,TAU,80,color,2.,true)
 		_overlay.draw_rect(Rect2(Vector2.ZERO,_overlay.size),Color(.016,.083,.107,.22*fraction))
 	elif _rite > 0.:
-		title = "Funeral rites   ·   Hold E"
+		title = "Ruqyah   ·   Hold E"
 		fraction = _rite/RITES_TIME
 		tint = Color("f2cd91")
 	elif hauling():

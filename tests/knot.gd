@@ -10,8 +10,8 @@ const Plan := preload("res://scripts/storage_plan.gd")
 const Binding := preload("res://scripts/binding.gd")
 const GUIDE := "res://Guides/Knot.md"
 const GRAVE_PILE := 66
-# The page left by Coyote opens the next four on the way through the brass locks.
-const PAGES := {15: "nile_cotton", 0: "nile_water", 3: "nile_bowl", 10: "nile_pour", 9: "nile_drain"}
+# The page left by Coyote opens the next three on the way through the brass locks.
+const PAGES := {15: "nile_cotton", 0: "nile_oil", 3: "nile_water", 9: "nile_funeral"}
 var slot := "user://knot-%d.json" % Time.get_ticks_usec()
 var failures := 0
 var game
@@ -59,6 +59,7 @@ func discover(id: String, room: int) -> void:
 
 
 func altar_route() -> void:
+	check(Binding.PAGES.size() == 4, "One dossier, two recipes and the Ruqyah prayers")
 	check(reached.has(15) and not book.nile.covenant, "Meet Coyote before the first brass lock")
 	for id: String in Binding.PAGES.values():
 		check(not page_visible(id), "Coyote guards the start of the thread · " + id)
@@ -73,7 +74,7 @@ func altar_route() -> void:
 	discover(PAGES[15], 15)
 	for id: String in Binding.PAGES.values():
 		check(page_visible(id) == (id in PAGES.values() and id != PAGES[15]),
-				"Taking El Naddaha reveals the four ground-floor pages · " + id)
+				"Taking El Naddaha reveals both recipes and the Ruqyah page · " + id)
 
 
 func grave_route() -> void:
@@ -98,6 +99,8 @@ func brass_route() -> void:
 	game.doors.open_entrances()
 	reached.append_array([0, 1, 6, 15, 16, 17, 18])
 	altar_route()
+	check(book.buy_cotton(), "The dossier unlocks the Warden’s cotton")
+	check(not book.fill_bowl(), "Water waits for the Archive recipe")
 	discover(PAGES[0], 0)
 	var previous := 0
 	var offset := -1
@@ -133,8 +136,8 @@ func brass_route() -> void:
 
 
 func release_route() -> void:
-	check(book.rites.known == ["lord"], "The starting prayer must suffice")
-	check(book.buy_cotton(), "Buy cotton with courtyard earnings")
+	check(book.rites.known.has("lord") and book.rites.known.has("ruqyah"), "Learn Ruqyah in the Bell Chamber")
+	check(not book.restore.unlocked, "The recipes precede the paid workshop upgrade")
 	for i in 3:
 		check(book.pick_olive(i), "Harvest olive %d" % i)
 	check(book.press_oil() and book.consecrate("supply:olive_oil:1", ["lord"]), "Prepare one flask")
@@ -146,12 +149,8 @@ func release_route() -> void:
 		check(book.consecrate(item, ["lord"]), "Consecrate " + item)
 	check(book.mix_bowl() and book.consecrate("bowl", ["lord"]), "Consecrate the mixture")
 	check(reached.has(21) and book.pour_bowl() and book.drain_cistern(), "Purify and drain")
-	if book.nile.drained:
-		discover("nile_haul", 21)
 	check(book.haul_bag() and reached.has(19) and book.place_bag(), "Carry the bag to the bier")
-	if book.nile.hauled:
-		discover("nile_funeral", 19)
-	check(book.funeral_rites() and book.load_game() and book.nile.released, "Return to the Nile")
+	check(book.funeral_rites() and book.load_game() and book.nile.released, "Perform Ruqyah and return El Naddaha to the Nile")
 	for id: String in Binding.PAGES.values():
 		check(book.archive.has(id), "Route must visit " + id)
 	check(not book.completed, "Temple restoration still required")
@@ -175,5 +174,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if failures == 0:
-		print("PASS | Knot · eight keys, both vault gates, Coyote’s bargain and seven pages through release")
+		print("PASS | Knot · eight keys, both vault gates, Coyote’s bargain and four pages through release")
 	quit(1 if failures else 0)

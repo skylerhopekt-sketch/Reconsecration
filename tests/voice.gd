@@ -8,6 +8,7 @@ func _prepare(book: Ledger) -> void:
 	check(book.claim_find(game.catacombs._key), "Keep the key in the journal")
 	check(book.buy_lantern(), "Light the ordinary lantern")
 	check(book.accept_covenant() and book.archive.discover("nile_cotton") and book.buy_cotton(), "Learn to buy cotton")
+	check(book.archive.discover("nile_oil"), "Learn the oil recipe")
 	for i in 2:
 		check(book.buy_supply("olive_oil"), "Buy flask %d" % (i+1))
 		check(book.consecrate("supply:olive_oil:%d" % (i+1), ["lord"]), "Bless flask %d" % (i+1))

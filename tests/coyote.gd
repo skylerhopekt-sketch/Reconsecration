@@ -59,7 +59,19 @@ func run() -> void:
 	check(game.focus_paper == "nile_cotton" and game.focus_kind == "document","Page reachable on the ivory slab")
 	await press(KEY_E)
 	check(game.mode == "documents" and game.document_id == "nile_cotton" and game.book.informed("cotton"),"Read El Naddaha")
-	check(game.papers._pages.nile_water.visible and not game.papers._pages.nile_haul.visible,"Discovery reveals the first search")
+	await process_frame
+	await process_frame
+	var body: String = game.book.archive.find("nile_cotton").body
+	check(body.begins_with("Water Jinn.") and body.ends_with("Locate object or victim. Perform Ruqyah."),"Author’s complete dossier")
+	var reader = game.hud.reader
+	check(reader._body == body and reader.lines.has("Procedure:"),"The discovery screen displays the original procedure")
+	print("El Naddaha manuscript | %d sheets | %d lines" % [reader.paper_pages(),reader.lines.size()])
+	check(game.papers._pages.nile_water.visible and game.papers._pages.nile_oil.visible and game.papers._pages.nile_funeral.visible,"Discovery reveals the first search")
+	await press(KEY_ESCAPE)
+	await press(KEY_J)
+	await process_frame
+	await process_frame
+	check(game.discovery_id.is_empty() and game.mode == "documents" and reader._body == body,"Return to the full manuscript in the journal")
 	await recreate()
 	await approach()
 	check(game.mode == "walk" and game.book.informed("cotton") and not game.papers._pages.has("nile_cotton"),"No duplicate after pickup")

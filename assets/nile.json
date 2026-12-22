@@ -5,68 +5,37 @@
     "title": "El Naddaha",
     "byline": "",
     "date": "",
-    "body": "",
-    "objective": "Buy cotton balls from the Warden’s supply pouch for 2 gold. Consecrate a flask of olive oil at the trailer shrine. Open the field kit with I, anoint the cotton and equip it in both ears. The lantern can hold a spirit back. Her voice carries through the light.",
+    "body": "Water Jinn.\n\nDoes not have a concept of Christ. Traditional Islamic Ruqyah recommended.\n\nIf found outside of the area around the Nile in Egypt, is likely bound to an object or victim using old magic.\n\nIt is said that once this Jinn has claimed a victim, it becomes impossible to defeat.\n\nPrimary weapon: Hypnotic Voice\n\nSecondary weapon: Drowning\n\nProcedure:\n\nPlug ears with cotton anointed with Consecrated Oil.\n\nIntroduce purity to the haunted body of water with Consecrated Water.\n\nReduce power by draining water, if possible.\nLocate object or victim. Perform Ruqyah.",
     "placement": {"position":[0,1.451,-26.8],"rotation":[0,-8,0]}
+  },
+  {
+    "id": "nile_oil",
+    "kind": "document",
+    "title": "Consecrated Oil",
+    "byline": "",
+    "date": "",
+    "body": "",
+    "objective": "Press three olives or buy a flask of olive oil. Choose the oil recipe at the east courtyard workbench and seal the flask with prayer. Open the field kit with I to anoint cotton from the Warden and equip it in your ears.",
+    "placement": {"position":[0,0.037,-3.4],"rotation":[0,-7,0]}
   },
   {
     "id": "nile_water",
     "kind": "document",
-    "title": "Water from the font",
+    "title": "Consecrated Water",
     "byline": "",
     "date": "",
     "body": "",
-    "objective": "Take a bowl of water from the Baptistry font. Carry it to the shrine of Jesus Christ in the trailer. Consecrate the water on its own.",
-    "placement": {"position":[0,0.037,-3.4],"rotation":[0,-7,0]}
-  },
-  {
-    "id": "nile_bowl",
-    "kind": "document",
-    "title": "Salt and sidr",
-    "byline": "",
-    "date": "",
-    "body": "",
-    "objective": "Consecrate rock salt, sidr (lote) leaves and a bowl of water separately. At the shrine, open the field kit and mix all three. Return to the offerings and consecrate the entire bowl again.",
+    "objective": "Draw water from the Baptistry font. Consecrate the water, rock salt and sidr leaves individually at the trailer shrine. Mix them at the east courtyard workbench. Consecrate the whole bowl before pouring it into the cistern.",
     "placement": {"position":[-14,0.052,-21.55],"rotation":[0,-7,0]}
-  },
-  {
-    "id": "nile_pour",
-    "kind": "document",
-    "title": "The cistern",
-    "byline": "",
-    "date": "",
-    "body": "",
-    "objective": "Wear the anointed cotton. Take the sealed bowl to the north lip of the cistern in the eastern catacombs. Pour it into the water to introduce purity.",
-    "placement": {"position":[14,0.052,-21.55],"rotation":[0,-7,0]}
-  },
-  {
-    "id": "nile_drain",
-    "kind": "document",
-    "title": "The handwheel",
-    "byline": "",
-    "date": "",
-    "body": "",
-    "objective": "Keep your ears covered. Once the bowl has purified the cistern, turn the valve on its north rim and wait for the water to fall.",
-    "placement": {"position":[20.65,0.052,-8.15],"rotation":[0,-90,0]}
-  },
-  {
-    "id": "nile_haul",
-    "kind": "document",
-    "title": "The weight below",
-    "byline": "",
-    "date": "",
-    "body": "",
-    "objective": "Use the winch to lift the heavy body bag. Haul it west into the chapel and lay it on the bier. Press Q to return the load to the winch if you lose your way.",
-    "placement": {"position":[18.6,-12.955,48.74],"rotation":[0,-7,0]}
   },
   {
     "id": "nile_funeral",
     "kind": "document",
-    "title": "The last binding",
+    "title": "Ruqyah Prayers",
     "byline": "",
     "date": "",
     "body": "",
-    "objective": "Face the body at the chapel bier. Hold E through the funeral rites to undo the binding and release El Naddaha to the Nile.",
-    "placement": {"position":[1.38,-12.955,55.95],"rotation":[0,0,0]}
+    "objective": "After purifying and draining the cistern, use the winch to haul the body to the chapel bier. Hold E at the bier to perform Ruqyah and release El Naddaha to the Nile.",
+    "placement": {"position":[20.65,0.052,-8.15],"rotation":[0,-90,0]}
   }
 ]

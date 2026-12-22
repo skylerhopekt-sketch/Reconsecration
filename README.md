@@ -31,6 +31,8 @@ Follow the Nave north to the altar. Approach Coyote between the candles to begin
 
 When the glow fades, step up to the altar. Press **E** to read the page he leaves behind. A gold seal marks each page of this story. Each discovery opens over the room and stays in your journal. Press **Esc** to resume, **J** to return to your documents and **I** to open your field kit. The kit tracks your ear protection, bowl and search for the remaining pages.
 
+Recipes for consecrated oil and water open under **Ritual recipes** at the east courtyard workbench, even before you buy the restoration tools. Seal a flask of oil there for anointing. At the trailer shrine, consecrate water from the font, rock salt and sidr leaves individually. Combine them at the workbench and consecrate the bowl. The Ruqyah prayers appear in both **J** and **P** after discovery.
+
 The [design map](Guides/Knot.md) gives the complete key order, journal gates and solutions. It contains spoilers.
 
 ## The olive tree and the shrine
@@ -131,7 +133,7 @@ The **Grave Robber’s Key** is a journal find. Its brass tag reads **XVIII**. C
 
 West of the chapel, stone chests line the **Ossuary**. East, two banks of pumps flank the dark water of the **Cistern**. Each of the three chambers holds **132 pieces**. All **396** count toward reconsecration. Carry your haul up either stair to sell it. To send a robot below, lift it with **E**, carry it through a mausoleum and set it down on the vault floor. Its position saves as a work post. It can patrol all three chambers, climb the stairs to sell and return under its own power. **Call here** works above ground.
 
-The [writing template](Guides/Document-Template.txt) and [placement guide](Guides/Documents.md) are ready for letters, reports and flyers. **Esc → Finds → Documents** holds collected pages. Seven [journal entries](assets/nile.json) currently show field objectives pending the author’s text.
+The [writing template](Guides/Document-Template.txt) and [placement guide](Guides/Documents.md) are ready for letters, reports and flyers. **Esc → Finds → Documents** holds collected pages. The [journal catalogue](assets/nile.json) contains the original El Naddaha dossier and three supporting entries with provisional field objectives.
 
 [Upgrade tree and playstyles](Guides/Upgrades.md) · [Temple plan](Guides/Temple-Plan.png) · [Finds catalogue](Guides/The-25-Finds.png) · [Find locations with spoilers](Guides/Find-Locations-Spoilers.png)
 

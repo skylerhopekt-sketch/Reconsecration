@@ -42,7 +42,7 @@ func action(hud, command: String, index: int) -> void:
 		if command == "rite_read" and index >= 0 and index < known.size():
 			prayer = index
 		return
-	if hud.page != "shrine":
+	if hud.page not in ["shrine","bless"]:
 		return
 	match command:
 		"rite_item":
@@ -207,7 +207,14 @@ func _objects(hud, p: Vector2) -> void:
 			hud._icon("check",at+Vector2(319,29),24,hud.VERDIGRIS)
 	if items.is_empty():
 		hud._center("Bring an object to the shrine.",p.x+171,p.y+245,328,17,hud.PAPER)
-	if items.size() <= 4:
+	if hud.page == "bless":
+		var mid := p.x+171
+		hud._rule(p.x+24,p.y+198,294)
+		hud._diamond(Vector2(mid,p.y+198),4,hud.GOLD)
+		hud._center("Workbench",mid,p.y+260,330,24,hud.IVORY,hud.serif)
+		hud._center("Choose prayers for this batch.",mid,p.y+308,338,17,hud.PAPER)
+		hud._center("A mixture keeps until you seal it.",mid,p.y+338,338,17,hud.PAPER)
+	elif items.size() <= 4:
 		var mid := p.x+171
 		hud._rule(p.x+24,p.y+315,294)
 		hud._diamond(Vector2(mid,p.y+315),4,hud.GOLD)
@@ -259,7 +266,8 @@ func _prayers(hud, p: Vector2, w: float, journal: bool) -> void:
 			var mid := p.x+w*.5
 			hud.draw_line(Vector2(mid,p.y+250),Vector2(mid,p.y+286),hud.GOLD,2,true)
 			hud._rule(mid-12,p.y+261,24,hud.GOLD)
-			hud._copy(verse.text.get_slice(".",0)+".",p.x+13,p.y+322,w-26,18,true,hud.IVORY)
+			var sample: String = verse.text.get_slice(".",0)+"." if verse.text else "Read the prayers in your journal."
+			hud._copy(sample,p.x+13,p.y+322,w-26,18,true,hud.IVORY)
 			hud._center(verse.source,mid,p.y+408,w,15,hud.GOLD)
 		hud._rule(p.x,p.y+441,w)
 		hud._center("Left / Right to focus   •   Space to select",p.x+w*.5,p.y+467,w,15,hud.PAPER)
@@ -299,7 +307,10 @@ func _cross(hud, at: Vector2) -> void:
 
 
 func _shrine(hud) -> void:
-	var p: Vector2 = hud._window("Shrine of Jesus Christ",1260,748)
+	var title := "Shrine of Jesus Christ"
+	if hud.page == "bless":
+		title = "Consecrated Water" if hud.game.recipe_item == "bowl" else "Consecrated Oil"
+	var p: Vector2 = hud._window(title,1260,748)
 	var mid := p.x+630
 	hud._rule(p.x+43,p.y+111,1174)
 	_objects(hud,p+Vector2(43,117))
@@ -331,9 +342,10 @@ func _shrine(hud) -> void:
 	var hint := "A green check marks a consecrated object. Read your prayers in the Journal."
 	if row.get("icon","") == "olive_oil":
 		hint = "Press G to burn consecrated olive oil in the lantern. Its flame wards off spirits at half brightness."
-	if hud.book.informed("bowl") and not hud.book.nile.purified:
-		hint = "Seal the entire bowl with prayer." if hud.book.nile.mixed else "Consecrate salt, sidr and water separately, then mix them in the field kit."
-	hud._button(Rect2(p.x+795,p.y+676,184,44),"Field kit   I","field_kit")
+	if hud.book.informed("bowl") and not hud.book.nile.purified and row.get("icon","") != "olive_oil":
+		hint = "Seal the whole bowl with prayer." if hud.book.nile.mixed else "Consecrate salt, sidr and water separately. Mix them at the east workbench."
+	if hud.page != "bless":
+		hud._button(Rect2(p.x+795,p.y+676,184,44),"Field kit   I","field_kit")
 	hud._label(hint,p.x+43,p.y+704,738,17,hud.GOLD if row.get("icon","") == "olive_oil" else hud.PAPER)
 	hud._button(Rect2(p.x+995,p.y+676,222,44),"Close   Esc","back")
 
@@ -346,9 +358,10 @@ func _journal(hud) -> void:
 	var rites = hud.book.rites
 	var record: Dictionary = rites.PRAYERS[rites.known[prayer]]
 	hud._rule(p.x+43,p.y+579,509)
-	hud._center("At the shrine in your trailer",p.x+297,p.y+622,500,22,hud.GOLD,hud.serif)
-	hud._center("Choose an offering and mark its prayers.",p.x+297,p.y+656,500,16,hud.PAPER)
-	hud._center("Light the four points of the cross to consecrate it.",p.x+297,p.y+682,500,16,hud.PAPER)
+	if rites.known[prayer] != "ruqyah":
+		hud._center("At the shrine in your trailer",p.x+297,p.y+622,500,22,hud.GOLD,hud.serif)
+		hud._center("Choose an offering and mark its prayers.",p.x+297,p.y+656,500,16,hud.PAPER)
+		hud._center("Light the four points of the cross to consecrate it.",p.x+297,p.y+682,500,16,hud.PAPER)
 	var page := Rect2(p+Vector2(608,120),Vector2(470,598))
 	var mid := page.get_center().x
 	hud._image("res://assets/folio_document.svg",page)
@@ -357,6 +370,11 @@ func _journal(hud) -> void:
 	hud._rule(mid-168,page.position.y+145,336,Color(SEPIA,.48))
 	var px := 20
 	var body: String = record.text
+	if rites.known[prayer] == "ruqyah":
+		body = hud.book.archive.find("nile_funeral").body
+		hud._button(Rect2(p.x+128,p.y+605,341,57),"Read the full entry","ruqyah_text")
+		if hud.serif.get_multiline_string_size(body,HORIZONTAL_ALIGNMENT_CENTER,380,15).y > 288:
+			body = body.left(218)+"…"
 	while px > 12 and hud.serif.get_multiline_string_size(body,HORIZONTAL_ALIGNMENT_CENTER,380,px).y > 288:
 		px -= 1
 	hud._copy(body,mid-190,page.position.y+181,380,px,true,INK)
@@ -368,8 +386,10 @@ func _journal(hud) -> void:
 func draw(hud, entering: bool) -> void:
 	if entering:
 		prayer = 0
-		if hud.page == "shrine":
+		if hud.page in ["shrine","bless"]:
 			items = hud.book.shrine_items()
+			if hud.page == "bless":
+				items = items.filter(func(row: Dictionary) -> bool: return row.id == hud.game.recipe_item)
 			_select(0)
 	if hud.page == "prayers":
 		_journal(hud)

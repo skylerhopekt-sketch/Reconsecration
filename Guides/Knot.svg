@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1410" viewBox="0 0 1360 1410" role="img" aria-labelledby="title desc">
   <title id="title">The knot · Reconsecration</title>
-  <desc id="desc">From the Nave approach the Sanctuary altar. After Coyote’s bargain, take the page he leaves behind. Read the eight brass keys in order on the left. Follow the cotton, water and grave key branches on the right. Each ritual step requires its own journal discovery. Restoring the temple and freeing El Naddaha complete the game.</desc>
+  <desc id="desc">From the Nave approach the Sanctuary altar. After Coyote’s bargain, take the page he leaves behind. Read the eight brass keys in order on the left. Follow the cotton, water and grave key branches on the right. Reading El Naddaha reveals two workbench recipes and the Ruqyah prayers. Restoring the temple and freeing El Naddaha complete the game.</desc>
   <style>
     text { fill:#193934; font-family:Arial,Helvetica,sans-serif; }
     .folio { font-size:16px; font-weight:700; letter-spacing:3px; fill:#efcd8c; }
@@ -42,7 +42,7 @@
     <path d="M773 201h34m-9-9 9 9-9 9" class="river"/>
     <text x="827" y="208" class="gate">Coyote’s bargain</text>
     <path d="M1008 201h34m-9-9 9 9-9 9" class="river"/>
-    <text x="1062" y="208" class="gate">Take the altar page</text>
+    <text x="1062" y="208" class="gate">Read El Naddaha</text>
     <path d="M60 242H1300M620 270V1194" class="rule"/>
   </g>
   <g id="brass-keys">
@@ -66,7 +66,7 @@
       <text x="114" y="23" class="minor">Lower drawer</text>
       <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
       <text x="370" y="-2" class="title">Archive</text>
-      <text x="370" y="23" class="gate">Bowl page</text>
+      <text x="370" y="23" class="gate">Water recipe</text>
       <path d="M114 41H588" class="rule"/>
     </g>
     <g transform="translate(0 534)">
@@ -103,7 +103,7 @@
       <text x="114" y="23" class="minor">Lower drawer</text>
       <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
       <text x="370" y="-2" class="title">Baptistry</text>
-      <text x="370" y="23" class="gate">Font and pour page</text>
+      <text x="370" y="23" class="gate">Draw water here</text>
       <path d="M114 41H588" class="rule"/>
     </g>
     <g transform="translate(0 842)">
@@ -122,7 +122,7 @@
       <text x="114" y="23" class="minor">Upper drawer</text>
       <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
       <text x="370" y="-2" class="title">Bell Chamber</text>
-      <text x="370" y="23" class="gate">Drain page</text>
+      <text x="370" y="23" class="gate">Ruqyah prayers</text>
       <path d="M114 41H588" class="rule"/>
     </g>
   </g>
@@ -135,27 +135,27 @@
   </g>
   <g id="preparations">
     <text x="660" y="298" class="heading">Prepare for the descent</text>
-    <text x="660" y="333" class="body">Use the Lord’s Prayer at the shrine of Jesus Christ.</text>
+    <text x="660" y="333" class="body">Both recipes are free at the east courtyard workbench.</text>
     <rect x="657" y="360" width="298" height="282" rx="8" fill="#f0e8d5"/>
     <rect x="974" y="360" width="326" height="282" rx="8" fill="#e1eee8"/>
     <text x="679" y="401" class="title">Protect both ears</text>
-    <text x="679" y="435" class="gate">Altar page · El Naddaha</text>
+    <text x="679" y="435" class="gate">Nave · oil recipe</text>
     <text x="679" y="476" class="body">
-      <tspan x="679">Buy cotton for 2 gold.</tspan>
+      <tspan x="679">Warden’s cotton · 2 gold</tspan>
       <tspan x="679" dy="28">Press three olives or</tspan>
       <tspan x="679" dy="28">buy oil for 8 gold.</tspan>
-      <tspan x="679" dy="28">Consecrate one flask.</tspan>
+      <tspan x="679" dy="28">Bless oil at the bench.</tspan>
       <tspan x="679" dy="28">Press I to anoint and</tspan>
       <tspan x="679" dy="28">equip the cotton.</tspan>
     </text>
     <text x="994" y="401" class="title">Prepare the bowl</text>
-    <text x="994" y="435" class="gate">Nave and Archive pages</text>
+    <text x="994" y="435" class="gate">Archive · water recipe</text>
     <text x="994" y="476" class="body">
-      <tspan x="994">Draw water at the font</tspan>
-      <tspan x="994" dy="28">after key 6. Consecrate</tspan>
+      <tspan x="994">Draw water at the font.</tspan>
+      <tspan x="994" dy="28">At the shrine, consecrate</tspan>
       <tspan x="994" dy="28">water, rock salt and sidr</tspan>
-      <tspan x="994" dy="28">leaves separately. Mix in</tspan>
-      <tspan x="994" dy="28">the shrine’s field kit, then</tspan>
+      <tspan x="994" dy="28">leaves separately. At the</tspan>
+      <tspan x="994" dy="28">bench, mix all three and</tspan>
       <tspan x="994" dy="28">consecrate the whole bowl.</tspan>
     </text>
     <path d="M806 642v27h331v-27M972 669v20m-8-9 8 9 8-9" class="river"/>
@@ -168,23 +168,23 @@
     <path d="M678 872V1139" class="river"/>
     <g transform="translate(0 872)">
       <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
-      <text x="709" y="2" class="gate">Baptistry page</text>
+      <text x="709" y="2" class="gate">Altar dossier · ears protected</text>
       <text x="709" y="30" class="body">Pour the consecrated bowl into the cistern.</text>
     </g>
     <g transform="translate(0 961)">
       <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
-      <text x="709" y="2" class="gate">Bell Chamber page</text>
+      <text x="709" y="2" class="gate">After purification</text>
       <text x="709" y="30" class="body">Turn the drain valve on the north rim.</text>
     </g>
     <g transform="translate(0 1050)">
       <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
-      <text x="709" y="2" class="gate">Find the page on the exposed ledge</text>
+      <text x="709" y="2" class="gate">After the water drains</text>
       <text x="709" y="30" class="body">Winch up the bag and haul it west to the chapel bier.</text>
     </g>
     <g transform="translate(0 1139)">
       <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
-      <text x="709" y="2" class="gate">Lay down the bag and find the bier page</text>
-      <text x="709" y="30" class="body">Hold E for the funeral rites. El Naddaha returns to the Nile.</text>
+      <text x="709" y="2" class="gate">Body on the bier + Bell Chamber prayers</text>
+      <text x="709" y="30" class="body">Hold E for Ruqyah. El Naddaha returns to the Nile.</text>
     </g>
   </g>
   <g id="ending">

@@ -30,6 +30,10 @@ const PRAYERS := {
 		"text":"Pray for the peace of Jerusalem. They shall prosper that love thee. Peace be within thy walls, and prosperity within thy palaces.",
 		"effect":"Trade from 0.75 metres farther away."
 	},
+	"ruqyah": {
+		"name":"Ruqyah Prayers", "source":"Bell Chamber",
+		"text":"", "effect":"Perform the rite at the chapel bier."
+	},
 	"labor": {
 		"name":"Prayer for Labor", "source":"Psalm 90:17",
 		"text":"And let the beauty of the LORD our God be upon us. And establish thou the work of our hands upon us. Yea, the work of our hands establish thou it.",

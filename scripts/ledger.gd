@@ -364,6 +364,8 @@ func buy_oil() -> bool:
 
 
 func learn_prayer(id: String) -> bool:
+	if id == "ruqyah" and not informed("funeral"):
+		return false
 	if not Consecration.PRAYERS.has(id) or rites.known.has(id):
 		return false
 	rites.known.append(id)
@@ -1809,7 +1811,20 @@ func _restore(state: Dictionary) -> bool:
 	if not _within(state.get("gold"), balance) or int(state["gold"]) != balance:
 		return false
 	var journal: Variant = state.get("archive", {"collected": [], "read": []})
-	if not new_rites.nile.valid_history(journal) or not archive.restore(journal):
+	# Previous preview saves used the dossier to authorize anointing.
+	# Keep an already prepared pair and grant its corresponding recipe.
+	if journal is Dictionary and journal.get("collected") is Array and new_rites.nile.anointed:
+		if not state.rites.nile.has("recipes") and not journal.collected.has("nile_oil"):
+			journal = journal.duplicate(true)
+			journal.collected.append("nile_oil")
+	if not new_rites.nile.valid_history(journal):
+		return false
+	var learned: bool = journal.collected.has("nile_funeral")
+	if new_rites.known.has("ruqyah") and not learned:
+		return false
+	if learned and not new_rites.known.has("ruqyah"):
+		new_rites.known.append("ruqyah")
+	if not archive.restore(journal):
 		return false
 
 	# Commit only after validating the entire snapshot.

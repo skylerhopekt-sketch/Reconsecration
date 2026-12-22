@@ -93,7 +93,7 @@ The pew nest uses a seat-height hull with separate arms and back, so the reticle
 
 [Document authoring](Documents.md) covers the catalogue and discovery screen. The [progression map](Knot.md) tracks locks, page locations and the rules for each puzzle. Keep the diagrams and the route test in sync when adding a spirit.
 
-The one-time conversation lives in `assets/coyote.json`. Its last line triggers a separate save before the altar sheet appears. The seven `nile_*` IDs in `assets/nile.json` gate actions through `ledger.informed`. Fill their blank bodies to replace the temporary objectives. The v8 `rites.nile` section stores the deal, cotton, ear slot and cistern stage. The archive stores discovered IDs. On the first load of an older courtyard build the game keeps a `.pre-cistern` copy. If interrupted while hauling, the load returns to the winch when the player returns to the trailer.
+The one-time conversation lives in `assets/coyote.json`. Its last line triggers a separate save before the altar sheet appears. The four `nile_*` IDs in `assets/nile.json` gate actions through `ledger.informed`. The first page contains the author’s El Naddaha dossier. Complete the two recipes and the Ruqyah prayers to replace the temporary objectives. Recipes use the east workbench with a one-item offering list. Closing that list leaves the mixed bowl in the pouch for later. The v8 `rites.nile` section stores the deal, cotton, ear slot and cistern stage. The archive stores discovered IDs. On the first load of an older courtyard build the game keeps a `.pre-cistern` copy. If interrupted while hauling, the load returns to the winch when the player returns to the trailer.
 
 ## Equipment and interactions
 

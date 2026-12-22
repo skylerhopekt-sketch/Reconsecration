@@ -52,11 +52,7 @@ func refresh() -> void:
 	for id: String in book.nile.PAGES.values():
 		if not _pages.has(id):
 			continue
-		var ready: bool = book.informed("cotton")
-		match id:
-			"nile_cotton": ready = book.nile.covenant
-			"nile_haul": ready = ready and book.nile.drained
-			"nile_funeral": ready = ready and book.nile.hauled
+		var ready: bool = book.nile.covenant if id == "nile_cotton" else book.informed("cotton")
 		_pages[id].visible = ready and not book.archive.has(id)
 
 

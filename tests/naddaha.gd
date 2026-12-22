@@ -1,6 +1,6 @@
 extends "res://tests/catacombs.gd"
 ## The altar scene and key chain have their own tests. Start from the
-## covenant, then use actual paper, shrine and cistern interaction targets.
+## covenant, then use the pages, shrine, east workbench and cistern.
 const Plan := preload("res://scripts/storage_plan.gd")
 var interrupted := "user://winch-%s.json" % Time.get_ticks_usec()
 
@@ -83,10 +83,9 @@ func prepare(book: Ledger) -> void:
 	check(book.nile.cotton and book.gold == 45-15-book.nile.COTTON_PRICE,"Buy cotton, oil, rock salt and sidr")
 	game.open("walk")
 	await settle()
+	await page("nile_oil")
 	await page("nile_water")
-	await page("nile_bowl")
-	await page("nile_pour")
-	await page("nile_drain",Vector3.RIGHT)
+	await page("nile_funeral",Vector3.RIGHT)
 	await aim(Vector3(14,.04,-25.6),game.FONT_RIM,"font")
 	await press(KEY_E)
 	check(book.nile.water and not book.rites.marks.has("water"),"Draw plain water from the font")
@@ -97,27 +96,52 @@ func shrine(book: Ledger) -> void:
 	await press(KEY_E)
 	await settle()
 	check(game.mode == "shrine","Open the shrine")
-	for id in ["supply:olive_oil:1","supply:rock_salt:1","supply:sidr:1","water"]:
+	for id in ["supply:rock_salt:1","supply:sidr:1","water"]:
 		await seal(id)
-	await press(KEY_I)
-	await settle()
-	check(game.mode == "field_kit","Prepare offerings at the shrine")
-	await action("anoint")
-	await action("ears")
-	check(book.nile.ears and book.rites.ward_flasks() == 0,"Use one sealed flask to protect both ears")
-	await action("mix")
-	check(book.nile.mixed and not book.rites.marks.has("bowl"),"Mixture needs a final blessing")
-	await press(KEY_ESCAPE)
-	await settle()
-	await seal("bowl")
+	check(book.nile.water and book.rites.ward_flasks() == 0,"Only the three ingredients have been blessed")
 	await press(KEY_ESCAPE)
 	await settle()
 	check(game.mode == "walk","Leave the shrine")
 
 
+func workbench(book: Ledger) -> void:
+	await aim(game.workbench.approach(),game.workbench.point(),"bench")
+	await press(KEY_E)
+	await settle()
+	check(game.mode == "bench" and not book.restore.unlocked,"Visit a fresh workbench")
+	var before := book.gold
+	await action("recipes")
+	check(game.mode == "recipes","Open the recipes without buying restoration tools")
+	for recipe in ["oil","water"]:
+		await action("recipe_" + recipe)
+		var target := "bowl" if recipe == "water" else "supply:olive_oil:1"
+		check(game.mode == "bless" and game.hud.shrine_menu.items.size() == 1,
+				"Offer the recipe result alone for " + recipe)
+		if recipe == "water":
+			check(book.nile.mixed and not book.rites.marks.has("bowl"),"Mixture needs a final blessing")
+		await seal(target)
+		await press(KEY_ESCAPE)
+		await settle()
+		check(game.mode == "recipes","Leave the blessing and return to recipes")
+	check(not book.restore.unlocked and book.gold == before,"Both recipes are free of the restoration fee")
+	await press(KEY_ESCAPE)
+	await settle()
+	check(game.mode == "bench","Return to the workbench")
+	await press(KEY_ESCAPE)
+	await settle()
+	check(game.mode == "walk","Leave the workbench")
+	await press(KEY_I)
+	await settle()
+	check(game.mode == "field_kit","Open the field kit")
+	await action("anoint")
+	await action("ears")
+	check(book.nile.ears and book.rites.ward_flasks() == 0,"Use one sealed flask to protect both ears")
+	await press(KEY_ESCAPE)
+	await settle()
+
+
 func cistern(book: Ledger) -> void:
 	var encounter = game.naddaha
-	var pages: Dictionary = game.papers._pages
 	game.player.position = Vector3(8.5,.03,35.45)
 	game.player.rotation.y = PI
 	game.eyes.rotation.x = 0.
@@ -126,7 +150,6 @@ func cistern(book: Ledger) -> void:
 	check(game.catacombs.inside(),"Take the eastern stair")
 	if not game.catacombs.inside():
 		return
-	check(not pages.nile_haul.visible and not pages.nile_funeral.visible,"Final pages remain hidden")
 	await aim(Vector3(21.45,-12.96,48),encounter.DRAIN,"drain")
 	await press(KEY_E)
 	check(not book.nile.drained,"The drain resists before purification")
@@ -135,12 +158,8 @@ func cistern(book: Ledger) -> void:
 	check(book.nile.purified and not book.rites.marks.has("bowl"),"Pour the sealed bowl")
 	await aim(Vector3(21.45,-12.96,48),encounter.DRAIN,"drain")
 	await press(KEY_E)
-	check(book.nile.drained and pages.nile_haul.visible,"Drain and reveal the winch page")
+	check(book.nile.drained,"Open the drain")
 	await ticks(165)
-	await aim(Vector3(20.24,-12.96,48),encounter.HAUL,"haul")
-	await press(KEY_E)
-	check(not book.nile.hauling,"The winch needs its page")
-	await page("nile_haul",Vector3.FORWARD)
 	await aim(Vector3(20.24,-12.96,48),encounter.HAUL,"haul")
 	await press(KEY_E)
 	check(book.nile.hauling,"Haul the body up")
@@ -159,20 +178,15 @@ func cistern(book: Ledger) -> void:
 	await walk(0.,56.8)
 	await aim(game.player.position,encounter.FUNERAL,"lay")
 	await press(KEY_E)
-	check(book.nile.hauled and pages.nile_funeral.visible,"Lay the body on the bier and reveal the last page")
+	check(book.nile.hauled,"Lay the body on the bier")
 
 
 func funeral(book: Ledger) -> void:
 	var encounter = game.naddaha
-	key(KEY_E,true)
-	await ticks(165)
-	key(KEY_E,false)
-	check(not book.nile.released,"Require the final page even while holding E")
-	await page("nile_funeral")
 	await aim(Vector3(0,-12.96,56.8),encounter.FUNERAL,"funeral")
 	key(KEY_E,true)
 	await ticks(50)
-	check(encounter._rite > 0 and not book.nile.released,"Begin rites")
+	check(encounter._rite > 0 and not book.nile.released,"Begin Ruqyah")
 	key(KEY_E,false)
 	await ticks(3)
 	check(encounter._rite == 0 and not book.nile.released,"Losing the hold cancels the rites")
@@ -184,8 +198,8 @@ func funeral(book: Ledger) -> void:
 	check(not encounter._bag.visible and not encounter._spirit.visible and encounter.focus().is_empty(),
 			"The apparition and shroud leave the chapel")
 	var saved := Ledger.new(slot)
-	check(saved.load_game() and saved.nile.released and saved.nile.ears and saved.archive.collected().size() == 7,
-			"Save the release, equipment and seven pages")
+	check(saved.load_game() and saved.nile.released and saved.nile.ears and saved.archive.collected().size() == 4,
+			"Save the release, equipment and four pages")
 
 
 func run() -> void:
@@ -197,6 +211,8 @@ func run() -> void:
 	await prepare(game.book)
 	if not failures:
 		await shrine(game.book)
+	if not failures:
+		await workbench(game.book)
 	if not failures:
 		await cistern(game.book)
 	if not failures:
@@ -219,5 +235,5 @@ func run() -> void:
 		await process_frame
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(interrupted))
 	if not failures:
-		print("PASS | Pages, cotton, font, shrine, cistern, loaded walk, rites and release")
+		print("PASS | Four pages, shrine, both workbench recipes, cotton, cistern, loaded walk and Ruqyah")
 	quit(1 if failures else 0)

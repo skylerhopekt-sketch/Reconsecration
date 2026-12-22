@@ -74,6 +74,7 @@ var broom_equipped: bool:
 var papers := preload("res://scripts/papers.gd").new()
 var document_id := ""
 var discovery_id := ""
+var recipe_item := ""
 var _returned_load := false
 var focus_paper := ""
 var robots := preload("res://scripts/robots.gd").new()
@@ -446,9 +447,6 @@ func prepare(action: String) -> void:
 	match action:
 		"anoint": changed = book.anoint_cotton()
 		"ears": changed = book.toggle_ears()
-		"mix":
-			if not history.is_empty() and history.back() == "shrine" and courtyard.focus() == "shrine":
-				changed = book.mix_bowl()
 	if changed:
 		play("paper1",-5,.8)
 		hud.queue_redraw()
@@ -910,6 +908,10 @@ func open(page: String) -> void:
 		return
 	if page == "shrine" and (mode != "walk" or courtyard.focus() != "shrine"):
 		return
+	if page == "recipes" and (mode != "bench" or not workbench.under_reticle()):
+		return
+	if page == "bless" and (mode != "recipes" or recipe_item.is_empty() or not workbench.under_reticle()):
+		return
 	if page == "bench" and not workbench.under_reticle():
 		return
 	if mode == "ride" or (page == "lift" and not lift.under_reticle()):
@@ -941,6 +943,8 @@ func open(page: String) -> void:
 
 
 func _show(page: String) -> void:
+	if page != "bless":
+		recipe_item = ""
 	if page != "documents":
 		discovery_id = ""
 	if page == "documents" and not book.archive.has(document_id):
@@ -1138,7 +1142,12 @@ func _sleep() -> void:
 
 
 func consecrate(id: String, prayers: Array) -> bool:
-	if mode != "shrine" or not book.consecrate(id,prayers):
+	if mode == "bless":
+		if id != recipe_item or id.is_empty() or not workbench.under_reticle():
+			return false
+	elif mode != "shrine":
+		return false
+	if not book.consecrate(id,prayers):
 		return false
 	play("bell",-7,1.3)
 	return true
@@ -1290,6 +1299,29 @@ func _restored(message: String) -> void:
 		play("bell")
 	else:
 		notify(message + "   ·   " + book.progress_text(), 2.2)
+
+
+func begin_recipe(kind: String) -> void:
+	if mode != "recipes" or not workbench.under_reticle() or not book.informed(kind):
+		return
+	recipe_item = ""
+	match kind:
+		"oil":
+			for slot in range(1,book.rites.count("olive_oil")+1):
+				var id := "supply:olive_oil:%d" % slot
+				if not book.rites.marks.has(id):
+					recipe_item = id
+					break
+		"water":
+			# Mixing is saved independently. Returning here after cancellation
+			# reuses the same bowl without spending a second set of ingredients.
+			if not book.nile.mixed and not book.mix_bowl():
+				return
+			if not book.rites.marks.has("bowl"):
+				recipe_item = "bowl"
+	if recipe_item:
+		play("tin1",-7,.82)
+		open("bless")
 
 
 func bench_action(action: String, i: int = -1) -> void:
@@ -1605,6 +1637,8 @@ func read_document(id: String) -> void:
 	if not book.archive.has(id):
 		return
 	document_id = id
+	if id == book.nile.PAGES.funeral and not book.rites.known.has("ruqyah"):
+		book.learn_prayer("ruqyah")
 	if book.archive.mark_read(id):
 		book.save_game()
 	hud.queue_redraw()
@@ -1688,7 +1722,7 @@ func prompt() -> String:
 	match focus_kind:
 		"font":
 			if not book.informed("water"):
-				return "Baptismal font   ·   Find the page in the Nave"
+				return "Baptismal font   ·   Find the water recipe in the Archive"
 			return "E   ·   Fill a bowl with water" if book.nile.stage == 0 else "Baptismal font"
 		"pour","drain","haul","lay","funeral":
 			return naddaha.label(focus_kind)
@@ -1713,6 +1747,8 @@ func prompt() -> String:
 				return "Ripening   ·   %dm %02ds" % [floori(remaining / 60.0), remaining % 60]
 			return "Lemon   ·   %d gold" % book.LEMON_PRICE if book.equipped == Ledger.HAND else "Lemon   ·   Pick by hand"
 		"bench":
+			if book.informed("cotton"):
+				return "E   ·   Workbench   ·   Recipes and restoration"
 			return "Workbench   ·   Reclaim and craft" if book.restore.unlocked else "Unlock workbench   ·   %d gold" % book.BENCH_PRICE
 		"wash":
 			if book.equipped != Ledger.WASH:
@@ -2213,7 +2249,7 @@ func _input(event: InputEvent) -> void:
 			if event.keycode in [KEY_E,KEY_J]:
 				back()
 			return
-		if mode in ["storage", "bench", "shrine", "field_kit"]:
+		if mode in ["storage", "bench", "shrine", "field_kit", "recipes", "bless"]:
 			if event.keycode == KEY_E:
 				back()
 			return

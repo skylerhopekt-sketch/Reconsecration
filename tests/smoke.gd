@@ -350,6 +350,30 @@ func recover_find(index: int) -> bool:
 	return check(false, "No interaction angle for find %d at %s" % [index, point])
 
 
+func visit_altar() -> void:
+	# The walkthrough teleports between objects. Finish the automatic scene
+	# before doing so, just as a player would on the first visit.
+	stand(Vector2(0,25.3))
+	game.player.velocity = Vector3.ZERO
+	aim(game.coyote.ALTAR+Vector3.UP)
+	for i in 8:
+		await physics_frame
+	if not check(game.mode == "coyote","The first altar visit begins the bargain"):
+		return
+	var next := InputEventKey.new()
+	next.keycode = KEY_E
+	for row in game.coyote.lines:
+		for down in [true,false]:
+			next.pressed = down
+			game._input(next)
+	for i in 240:
+		await physics_frame
+		if game.mode == "walk":
+			break
+	check(game.mode == "walk" and game.book.nile.covenant and game.papers._pages.nile_cotton.visible,
+			"Leave the altar free to work, with the page still available")
+
+
 func open_doors() -> void:
 	# Doors and storage exercise the key route separately.
 	for bin: int in Temple.Plan.KEYS:
@@ -358,6 +382,7 @@ func open_doors() -> void:
 	game.book.entrances.fill(true)
 	game.doors.reset()
 	await physics_frame
+	await visit_altar()
 
 
 func recover_before_cleanup() -> void:
@@ -479,6 +504,8 @@ func run() -> void:
 		check(not book.completed and game.mode == "walk", "Remote handover cannot settle the final load")
 		await handover()
 		check(book.completed and game.mode == "walk", "Free exploration continues after the final sale")
+		check(not book.knots_untied() and game.papers._pages.nile_cotton.visible,
+				"Physical restoration leaves the binding and the unclaimed page intact")
 		check(book.voyage.capacity() == 360 and voyages > 0 and partial_sales > 0, "Full hold progression and split deliveries")
 		check(sold_ids.size() == total and book.total_earned() == receipts, "Every item paid out once")
 		check(book.sale_total() == 0 and book.finds_value() == 2500, "Ordinary sale included finds")

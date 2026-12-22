@@ -22,6 +22,8 @@ var lines := PackedStringArray()
 var _body := ""
 var _leading := 25
 var _per_page := 18
+var _spacing := 25
+var _compact := false
 
 
 func index_pages() -> int:
@@ -40,7 +42,7 @@ func turn_paper(delta: int) -> void:
 	paper_page = clampi(paper_page+delta,0,paper_pages()-1)
 
 
-func _layout(id: String, body: String, face: Font) -> void:
+func _layout(id: String, body: String, face: Font, credited := false) -> void:
 	if id == record_id and body == _body:
 		return
 	record_id = id
@@ -54,6 +56,8 @@ func _layout(id: String, body: String, face: Font) -> void:
 	var scale := PAGE_SIZE.x/660.0
 	_leading = maxi(25,ceili(face.get_height(FONT_SIZE))+3)
 	_per_page = maxi(1,floori((673*scale-121)/_leading))
+	_compact = false
+	_spacing = _leading
 	for line in body.replace("\r\n","\n").replace("\r","\n").replace("\t","    ").split("\n",true):
 		if line.is_empty():
 			lines.append("")
@@ -65,6 +69,18 @@ func _layout(id: String, body: String, face: Font) -> void:
 		for i in paragraph.get_line_count():
 			var span := paragraph.get_line_range(i)
 			lines.append(line.substr(span.x,span.y-span.x))
+	# Let short reports fit on one sheet, keeping a visible paragraph gap
+	# and the same type size. Longer manuscripts keep their full leading.
+	if lines.size() > _per_page:
+		var blanks := lines.count("")
+		var rows := lines.size()-blanks
+		var leading := maxi(21,ceili(face.get_ascent(FONT_SIZE)+face.get_descent(FONT_SIZE)))
+		var space := floori((673*scale-(122 if credited else 94)-rows*leading)/maxi(1,blanks))
+		if space >= 6:
+			_compact = true
+			_spacing = mini(space,13)
+			_leading = leading
+			_per_page = lines.size()
 
 
 func _index(hud, p: Vector2) -> void:
@@ -134,11 +150,18 @@ func _sheet(hud, record: Dictionary) -> void:
 	var source: String = record.byline
 	if record.date:
 		source += ("   ·   " if source else "") + record.date
-	hud._center(source,mid,pos.y+82,w,15,SEPIA)
-	hud._rule(pos.x,pos.y+99,w,EDGE)
+	var rule := 99.
+	if _compact and source.is_empty():
+		rule = 71.
+	else:
+		hud._center(source,mid,pos.y+82,w,15,SEPIA)
+	hud._rule(pos.x,pos.y+rule,w,EDGE)
 	var first := paper_page*_per_page
+	var y: float = pos.y+rule+10+hud.serif.get_ascent(FONT_SIZE)
 	for i in mini(_per_page,lines.size()-first):
-		hud.draw_string(hud.serif,Vector2(pos.x,pos.y+109+hud.serif.get_ascent(FONT_SIZE)+i*_leading),lines[first+i],HORIZONTAL_ALIGNMENT_LEFT,w,FONT_SIZE,TEXT)
+		var line := lines[first+i]
+		hud.draw_string(hud.serif,Vector2(pos.x,y),line,HORIZONTAL_ALIGNMENT_LEFT,w,FONT_SIZE,TEXT)
+		y += _spacing if line.is_empty() else _leading
 
 
 # The first reading leaves the room visible. Returning through the journal
@@ -209,7 +232,7 @@ func draw(hud, entering: bool, discovery := false) -> void:
 			if entering:
 				index_page = floori(float(i)/ROWS)
 			break
-	_layout(selected.get("id",""),selected.get("body",""),hud.serif)
+	_layout(selected.get("id",""),selected.get("body",""),hud.serif,selected.get("byline","") != "" or selected.get("date","") != "")
 	turn_index(0)
 	if discovery:
 		_discovery(hud,selected)

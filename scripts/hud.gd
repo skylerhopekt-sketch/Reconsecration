@@ -424,7 +424,8 @@ func _draw() -> void:
 		"notes": _notes()
 		"help": _help()
 		"bench": bench_menu.draw(self)
-		"shrine","prayers": shrine_menu.draw(self,entering)
+		"recipes": bench_menu.recipes(self)
+		"shrine","prayers","bless": shrine_menu.draw(self,entering)
 		"pouch": _pouch()
 		"field_kit": _field_kit()
 		"orders": orders_menu.draw(self)
@@ -1003,10 +1004,12 @@ func _field_kit() -> void:
 	var detail := "Look between the candles." if state.covenant else "Follow the Nave to its north end."
 	if heard:
 		status = "Cotton balls   ·   Warden’s supplies   ·   2 gold"
-		detail = "Consecrate one flask of olive oil at the shrine."
+		detail = "Seal a flask at the workbench or trailer shrine."
 		if state.cotton:
 			status = "Cotton balls   ·   1 pair in pouch"
 			detail = "Consecrated olive oil   ·   %d sealed" % rites.ward_flasks()
+		if not book.informed("oil"):
+			detail = "Find the oil recipe in the Nave."
 		if state.anointed:
 			status = "Anointed cotton   ·   " + ("Equipped" if state.ears else "In pouch")
 			detail = "The voice cannot reach you." if state.ears else "Your ears are uncovered."
@@ -1015,7 +1018,7 @@ func _field_kit() -> void:
 	if state.anointed:
 		_button(Rect2(left-148,p.y+359,296,50),"Remove cotton" if state.ears else "Equip in ears","ears",-1,true,not state.ears)
 	else:
-		var ready: bool = state.cotton and rites.ward_flasks() > 0
+		var ready: bool = book.informed("oil") and state.cotton and rites.ward_flasks() > 0
 		_button(Rect2(left-148,p.y+359,296,50),"Anoint with oil" if heard else "Awaiting page","anoint",-1,ready,ready)
 	if done:
 		status = "Cistern purified" if state.purified else "Bowl consecrated" if sealed else "Mixture ready"
@@ -1031,14 +1034,16 @@ func _field_kit() -> void:
 			var x := right+(i-1)*122
 			_icon("check" if marks[i] else "minus",Vector2(x-39,p.y+320),19,VERDIGRIS if marks[i] else MUTED)
 			_center(["Water","Rock salt","Sidr"][i],x+14,p.y+326,88,16,IVORY)
-		var ready: bool = at_shrine and not marks.has(false)
-		_button(Rect2(right-148,p.y+359,296,50),"Mix the bowl" if at_shrine else "Mix at the shrine","mix",-1,ready,ready)
+		var advice := "Take these to the east workbench."
+		if not state.water:
+			advice = "Draw water from the Baptistry font."
+		elif marks.has(false):
+			advice = "Use the shrine in the trailer."
+		_center(advice,right,p.y+388,372,17,GOLD)
 	else:
-		status = "Read the page on the altar first." if not heard else "Look in the Nave." if not book.informed("water") else "Draw water at the Baptistry font."
-		if state.water:
-			status = "Water consecrated" if filled else "Consecrate the water at the shrine."
+		status = "Read the page on the altar first." if not heard else "Find the water recipe in the Archive."
 		_center(status,right,p.y+294,368,21,BRIGHT,serif)
-		_center("Find the recipe in the Archive." if heard else "",right,p.y+326,368,16,PAPER)
+		_center("Check the east workbench for recipes." if heard else "",right,p.y+326,368,16,PAPER)
 	_rule(p.x+43,p.y+464,835)
 	var count := 0
 	for id: String in state.PAGES.values():
@@ -1048,19 +1053,19 @@ func _field_kit() -> void:
 		place = "Coyote has left a journal page on the altar."
 	if heard:
 		place = "Take the consecrated bowl to the eastern cistern. Keep your ears protected."
-		for chapter: String in ["water","bowl","pour","drain"]:
+		for chapter: String in ["oil","water","funeral"]:
 			if not book.informed(chapter):
-				place = "Look for a gold seal in the " + {"water":"Nave","bowl":"Archive","pour":"Baptistry","drain":"Bell Chamber"}[chapter] + "."
+				place = "Look for a gold seal in the " + {"oil":"Nave","water":"Archive","funeral":"Bell Chamber"}[chapter] + "."
 				break
 	if state.released:
 		place = "The binding has been undone. El Naddaha is home."
 	elif state.hauled:
-		place = "Read the page by the chapel bier." if not book.informed("funeral") else "Return to the bier for the funeral rites."
+		place = "Find the Ruqyah prayers in the Bell Chamber." if not book.informed("funeral") else "Return to the bier and perform Ruqyah."
 	elif state.drained:
-		place = "Read the page beside the winch." if not book.informed("haul") else "The winch stands at the north lip of the cistern."
+		place = "The winch stands at the north lip of the cistern. Haul the bag to the chapel bier."
 	elif state.purified and book.informed("drain"):
 		place = "Turn the handwheel on the north rim of the cistern."
-	_center("El Naddaha    ·    %d / 7 pages" % count,p.x+461,p.y+510,735,25,IVORY,serif)
+	_center("El Naddaha    ·    %d / %d pages" % [count,state.PAGES.size()],p.x+461,p.y+510,735,25,IVORY,serif)
 	_center(place,p.x+461,p.y+544,798,18,GOLD)
 	_button(Rect2(p.x+176,p.y+592,274,50),"Journal pages","documents")
 	_button(Rect2(p.x+472,p.y+592,274,50),"Back   Esc","back")
@@ -2170,7 +2175,7 @@ func _map() -> void:
 
 
 func _action(action: String, index: int = -1) -> void:
-	if action.begins_with("rite_") and page in ["shrine","prayers"]:
+	if action.begins_with("rite_") and page in ["shrine","prayers","bless"]:
 		shrine_menu.action(self,action,index)
 		queue_redraw()
 		return
@@ -2199,7 +2204,13 @@ func _action(action: String, index: int = -1) -> void:
 		"call_robot": game.call_robot()
 		"buy_oil": game.buy_oil()
 		"buy_cotton": game.buy_cotton()
-		"anoint","ears","mix": game.prepare(action)
+		"anoint","ears": game.prepare(action)
+		"ruqyah_text":
+			if book.informed("funeral"):
+				game.read_document("nile_funeral")
+				game.open("documents")
+		"recipe_oil": game.begin_recipe("oil")
+		"recipe_water": game.begin_recipe("water")
 		"buy_supply":
 			if index >= 0 and index < book.rites.SUPPLIES.size():
 				game.buy_supply(book.rites.SUPPLIES.keys()[index])
@@ -2276,7 +2287,7 @@ func _input(event: InputEvent) -> void:
 	if game == null or game.mode in ["walk","coyote"] or game.mode != page:
 		return
 	if event is InputEventKey and event.pressed:
-		if page in ["shrine","prayers"] and shrine_menu.key(self,event):
+		if page in ["shrine","prayers","bless"] and shrine_menu.key(self,event):
 			get_viewport().set_input_as_handled()
 			queue_redraw()
 			return

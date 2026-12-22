@@ -35,8 +35,11 @@ func _locked(hud) -> void:
 	if not affordable:
 		hint = "You need %d more gold. Try the lemon tree in the graveyard." % (price-gold)
 	hud._center(hint,mid,at.y+426,632,17,hud.PAPER)
-	hud._button(Rect2(at+Vector2(53,461),Vector2(246,52)),"Close   Esc","back")
-	hud._button(Rect2(at+Vector2(319,461),Vector2(368,52)),"Unlock workbench   ·   %d gold" % price,"unlock_bench",-1,affordable,true)
+	if hud.book.informed("cotton"):
+		hud._button(Rect2(at+Vector2(53,461),Vector2(246,52)),"Ritual recipes","recipes",-1,true,true)
+	else:
+		hud._button(Rect2(at+Vector2(53,461),Vector2(246,52)),"Close   Esc","back")
+	hud._button(Rect2(at+Vector2(319,461),Vector2(368,52)),"Restoration tools   ·   %d gold" % price,"unlock_bench",-1,affordable,true)
 
 
 func _wash_kit(hud, at: Vector2) -> void:
@@ -128,6 +131,58 @@ func _parts(hud, at: Vector2) -> void:
 			hud._rule(row.x,row.y+61,524)
 
 
+func recipes(hud) -> void:
+	var book = hud.book
+	var p: Vector2 = hud._window("Ritual recipes",1072,640)
+	hud._rule(p.x+48,p.y+111,976)
+	for i in 2:
+		var at := p+Vector2(48+498*i,135)
+		var mid := at.x+239.
+		var box := Rect2(at,Vector2(478,368))
+		hud.draw_rect(box,Color("192327"))
+		hud.draw_rect(box,hud.RULE,false)
+		hud._corners(box,hud.GOLD)
+		var learned: bool = book.informed("water" if i else "oil")
+		hud.shrine_menu.supply_icon(hud,"bowl" if i else "olive_oil",at+Vector2(239,65),83)
+		hud._center("Consecrated Water" if i else "Consecrated Oil",mid,at.y+149,421,26,hud.IVORY,hud.serif)
+		hud._rule(at.x+46,at.y+167,386)
+		var label := "Find the recipe in the Archive." if i else "Find the recipe in the Nave."
+		var detail := "Look for a gold seal."
+		var action := "Recipe locked"
+		var ready := false
+		if learned and i == 0:
+			var sealed: int = book.rites.ward_flasks()
+			var plain: int = book.rites.count("olive_oil")-sealed
+			label = "Olive oil   ·   %d plain   ·   %d consecrated" % [plain,sealed]
+			detail = "Press three olives or buy oil from the Warden."
+			ready = plain > 0
+			action = "Consecrate one flask" if ready else "Bring a plain flask"
+		elif learned:
+			if book.nile.purified:
+				label = "Cistern purified"
+				detail = "The bowl is empty."
+				action = "Complete"
+			elif book.nile.mixed:
+				var sealed: bool = book.rites.marks.has("bowl")
+				label = "Water, salt and sidr combined"
+				detail = "Bowl consecrated" if sealed else "The entire bowl still needs a prayer."
+				action = "Complete" if sealed else "Consecrate the bowl"
+				ready = not sealed
+			else:
+				var water: bool = book.rites.marks.has("water")
+				var salt: bool = book.rites.marked("rock_salt") > 0
+				var leaves: bool = book.rites.marked("sidr") > 0
+				label = "Water %d/1     ·     Rock salt %d/1     ·     Sidr %d/1" % [int(water),int(salt),int(leaves)]
+				detail = "Draw water from the Baptistry font." if not book.nile.water else "Consecrate each ingredient at the trailer shrine."
+				ready = water and salt and leaves
+				action = "Mix the bowl"
+		hud._center(label,mid,at.y+211,433,19,hud.BRIGHT,hud.serif)
+		hud._center(detail,mid,at.y+243,433,16,hud.PAPER)
+		hud._button(Rect2(at+Vector2(78,283),Vector2(322,52)),action,"recipe_water" if i else "recipe_oil",-1,ready,ready)
+	hud._label("Choose prayers and light the four points of the cross to seal your offering.",p.x+51,p.y+577,683,17,hud.PAPER)
+	hud._button(Rect2(p.x+793,p.y+544,231,49),"Back   Esc","back")
+
+
 func draw(hud) -> void:
 	if not hud.book.restore.unlocked:
 		_locked(hud)
@@ -149,5 +204,7 @@ func draw(hud) -> void:
 			message = "Short on gold? Pick fruit from the lemon tree in the graveyard."
 		else:
 			message = "Reclaimed materials stay at the bench. Crafted parts travel with you."
-	hud._label(message,at.x+48,at.y+703,879,18,hud.BRIGHT if hud.game.sales else hud.PAPER,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	if hud.book.informed("cotton"):
+		hud._button(Rect2(at+Vector2(705,673),Vector2(233,47)),"Ritual recipes","recipes",-1,true,true)
+	hud._label(message,at.x+48,at.y+703,638 if hud.book.informed("cotton") else 879,18,hud.BRIGHT if hud.game.sales else hud.PAPER,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	hud._button(Rect2(at+Vector2(954,673),Vector2(238,47)),"Close   Esc","back")

@@ -29,7 +29,10 @@ Press Esc to resume and J to read collected documents again.
 
 The I key opens your field kit. It tracks your search for gold seals,
 your ear protection and your bowl. You can also reach the kit from
-the shrine. Q returns a heavy burden to the winch.
+the shrine. At the east workbench choose Ritual recipes for consecrated
+oil and water. These work even before you purchase the restoration tools.
+The Ruqyah prayers join your prayer book when you find them. Q returns
+a heavy burden to the winch.
 
 Press E to pick olives east of the workbench. Each grows back in a day.
 Press E at the trailer press to turn three olives into one flask of oil.

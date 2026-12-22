@@ -1,6 +1,6 @@
 # The knot
 
-**Design map · full spoilers** &nbsp; [Open the one-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Required pages](#seven-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
+**Design map · full spoilers** &nbsp; [Open the one-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Required pages](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
 
 Two threads meet at the ending. Restore the fabric of the temple and break the binding that holds El Naddaha far from the Nile. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
 
@@ -46,7 +46,7 @@ Each row names **where to look** and **which door the key opens**. The game enfo
 | 7 | 10 The Baptistry (font) | Baptistry dresser · middle drawer | 27 | 5 | 8 The Music Room (music) |
 | 8 | 8 The Music Room (music) | Sheet music files · upper drawer | 22 | 7 | 9 The Bell Chamber (bell) |
 
-Press **E** to search, take the key, then operate its door. The keyring works with a full hand. Closing a door leaves its key on the ring. The Bell keeper’s trunk (bin 25) lies beyond the final lock. The drain instructions are a separate page in that room.
+Press **E** to search, take the key, then operate its door. The keyring works with a full hand. Closing a door leaves its key on the ring. The Bell keeper’s trunk (bin 25) lies beyond the final lock. The Ruqyah prayers lie on a separate page in that room.
 
 ### Other ways through the building
 
@@ -60,52 +60,55 @@ Press **E** to search, take the key, then operate its door. The keyring works wi
 
 **The grave key can come first.** Clearing pile 66 reveals a marker. The discovery itself opens both gates, even after a sale for 75 gold. The chapel handwheel runs the gas lamps. The cistern has its own drain valve.
 
-## Seven pages for El Naddaha
+## Four pages for El Naddaha
 
 ### The bargain at the altar
 
 Follow the central aisle through the Nave to the Sanctuary (15). Approaching the glowing Coyote on the altar starts a one-time conversation. Elder Denis Fague accepts the land’s help in exchange for a promise to give the land to a worthy Althuaghi ruler. Coyote disappears. His place on the altar holds the first journal page, **El Naddaha**.
 
-The player must **find** each page before its action becomes available. Pick up the altar page, then look for the next four in any order as their rooms open. The last two appear as the work proceeds. The brass keys and the Grave Robber’s Key can be found before or after the bargain.
+Take the altar page with **E** to reveal the two recipes and the Ruqyah prayers. Find these three in any order as their rooms open. The brass keys and the Grave Robber’s Key can be found before or after the bargain. **J** reopens the journal.
 
-These seven briefs mark the passages still needed from the author in [the journal catalogue](../assets/nile.json). Each empty `body` field displays its temporary objective until the prose arrives.
+The author’s **El Naddaha** dossier is in [the journal catalogue](../assets/nile.json). The oil recipe, water recipe and Ruqyah prayers still need the author’s text. Their empty `body` fields display temporary objectives.
 
-| Page ID | Where it becomes available | What the entry must teach |
+| Page ID | Where it becomes available | What it unlocks |
 | --- | --- | --- |
-| `nile_cotton` | Sanctuary altar · after Coyote disappears | **El Naddaha.** Her voice draws the listener into the water. Buy cotton balls for 2 gold, anoint them with consecrated olive oil and equip them in both ears. |
-| `nile_water` | Nave · south doors | Draw water at the Baptistry font and consecrate it at the trailer shrine. The font becomes accessible after key 6. |
-| `nile_bowl` | Archive · key 2 | Consecrate the rock salt, sidr leaves and water separately. Mix all three in the trailer, then consecrate the full bowl. |
-| `nile_pour` | Baptistry · key 6 | With protected ears, pour the consecrated bowl into the cistern to purify it. |
-| `nile_drain` | Bell Chamber · key 8 | After purification, use the drain valve at the cistern. Keep the cotton equipped. |
-| `nile_haul` | Cistern ledge · after draining | With ears protected, haul the heavy body bag to the bier in the Burial Chapel and lay it down. |
-| `nile_funeral` | Burial Chapel bier · after placement | Perform the funeral rites to undo the binding and let El Naddaha return to the Nile. |
+| `nile_cotton` | Sanctuary altar · after Coyote disappears | **El Naddaha.** Buy cotton from the Warden, pour the consecrated bowl, drain the cistern, haul out the body and lay it on the bier. Each step still requires the preceding preparation. |
+| `nile_oil` | Nave · south doors | **Consecrated oil recipe.** Prepare one flask with a chosen prayer. Anoint the cotton, then equip it in both ears. |
+| `nile_water` | Archive · key 2 | **Consecrated water recipe.** Draw water from the Baptistry font after key 6. Combine the three consecrated ingredients and consecrate the whole bowl. |
+| `nile_funeral` | Bell Chamber · key 8 | **Ruqyah prayers.** Perform Ruqyah over the body on the chapel bier to free El Naddaha. |
 
 ### Preparation
 
 ```mermaid
 flowchart TD
-    altar["Coyote’s bargain"] --> cotton["Find El Naddaha on the altar"]
-    cotton --> shop["Buy cotton · 2 gold"]
-    press["Press three olives"] -->|or| oil["Consecrate olive oil"]
-    flask["Buy flask · 8 gold"] -->|or| oil
-    shop --> ears["Anoint cotton and equip ears"]
+    altar["Coyote’s bargain"] --> dossier["Read El Naddaha on the altar"]
+    dossier --> shop["Buy cotton · 2 gold"]
+    dossier --> nave["Nave · oil recipe"]
+    dossier --> archive["Archive · water recipe"]
+    press["Press three olives"] -->|or| flask["One flask of olive oil"]
+    buy["Warden · 8 gold"] -->|or| flask
+    flask --> oil["Workbench · consecrate the oil"]
+    nave --> oil
+    shop --> ears["Field kit · anoint and equip cotton"]
     oil --> ears
-    oil -.-> ward["Lantern ward · separate flask"]
-    nave["Nave page + key 6"] --> font["Draw and consecrate font water"]
-    cotton --> nave
-    salt["Consecrate rock salt"] --> mix["Mix the three ingredients"]
-    sidr["Consecrate sidr leaves"] --> mix
-    font --> mix
-    archive["Archive page"] --> mix
-    cotton --> archive
-    mix --> bowl["Consecrate the full bowl"]
+    key["Key 6 · Baptistry"] --> font["Draw font water"]
+    archive --> font
+    font --> shrine["Shrine · consecrate water"]
+    shrine --> mix["Workbench · mix the bowl"]
+    salt["Shrine · consecrate rock salt"] --> mix
+    sidr["Shrine · consecrate sidr leaves"] --> mix
+    mix --> bowl["Workbench · consecrate the whole bowl"]
     bowl --> ready["Ready for the cistern"]
     ears --> ready
+    spare["Spare flask"] -.-> ward["Shrine · lantern ward"]
 ```
 
-The trailer shrine to Jesus Christ accepts the Lord’s Prayer from the first morning. Additional prayers appear in the journal and at the shrine when found. Look for Light in the Nave, Labor in the Choir Gallery and Peace on the Central Walk.
+At the **east courtyard workbench**, open the recipes. Each becomes available as soon as you find its page. Both are free to use. The 120-gold workshop upgrade covers restoration work.
 
-Buy cotton through **Supplies** at the Warden. Open the field kit with **I** or through the **Tab** inventory’s pouch to anoint and equip the cotton. To mix the bowl, open the field kit from the shrine. Then return to the offerings to consecrate the mixture.
+- **Oil.** Buy cotton through **Supplies** at the Warden. Buy a flask or press three olives in the trailer. At the workbench, choose the oil recipe, select a prayer and light the four points of the cross to consecrate the flask. Press **I** anywhere to anoint and equip the cotton in the field kit.
+- **Water.** Draw a bowl from the Baptistry font. At the trailer shrine to Jesus Christ, consecrate the water, rock salt and sidr leaves separately. At the workbench, use the water recipe to mix all three. Select prayers and complete the cross again to seal the whole bowl.
+
+The Lord’s Prayer suffices for both recipes. Additional prayers appear in the journal and at the shrine when found. Look for Light in the Nave, Labor in the Choir Gallery and Peace on the Central Walk. The trailer shrine can also consecrate olive oil directly for the lantern.
 
 Each of the olive tree’s six branches bears fruit again one game day after picking. Gather salt by the graveyard gate and sidr by the olive tree or in the graveyard. The Warden also sells salt for 3 gold and sidr for 4. A second salt deposit lies inside the Cistern. Every ingredient needed before the descent is available above ground.
 
@@ -116,20 +119,20 @@ flowchart TD
     key["Find XVIII"] --> vault["Cistern"]
     prep["Ears equipped + consecrated bowl"] --> offer["Pour and purify"]
     vault --> offer
-    baptistry["Baptistry page"] --> offer
+    dossier["Altar dossier"] --> offer
     offer --> drain["Open drain valve"]
-    bell["Bell Chamber page"] --> drain
-    drain --> ledge["Find ledge page"]
-    ledge --> haul["Haul bag to chapel bier"]
-    haul --> place["Lay bag on bier"]
-    place --> page["Find funeral page"]
-    page --> service["Perform funeral rites"]
+    drain --> haul["Winch up the body bag"]
+    haul --> place["Carry west and lay on chapel bier"]
+    dossier --> page["Bell Chamber · Ruqyah prayers"]
+    key8["Key 8"] --> page
+    place --> service["Hold E to perform Ruqyah"]
+    page --> service
     service --> nile["El Naddaha returns to the Nile"]
 ```
 
 Keep the cotton equipped through the pour, drain and haul. The voice can lure an unprotected player into the water. **G** burns a separate flask of consecrated olive oil at half brightness for four minutes. Spirits stay outside that light. The song still carries across it.
 
-Pour at the north lip of the cistern and use the valve on that rim. Once the water falls, collect the ledge page and use the winch. Carry the bag west. **Q** returns the load to the winch for another attempt. At the bier, lay the bag down, find the last page and hold **E** through the rites.
+Pour at the north lip of the cistern and use the valve on that rim. Once the water falls, use the winch. Carry the bag west. **Q** returns the load to the winch for another attempt. Lay the bag on the bier. With the Bell Chamber prayers in the journal, hold **E** to perform Ruqyah.
 
 ## Restoration and supplies
 
