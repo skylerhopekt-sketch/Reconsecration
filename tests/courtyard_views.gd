@@ -157,7 +157,7 @@ func vessel() -> bool:
 func roots() -> bool:
 	# At night the jars should still be identifiable in the cave lamps.
 	game.cellar._cross(true)
-	await game.create_timer(.6).timeout
+	game._sleep_fade.hide()
 	var camera: Camera3D = game.eyes
 	var hall = game.cellar._hall
 	var ok := true
