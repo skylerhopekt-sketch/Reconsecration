@@ -52,13 +52,41 @@ func seal(id: String) -> void:
 	for i in menu.items.size():
 		if menu.items[i].id == id:
 			await action("rite_item",i)
+			var expected := ["lord"]
+			if game.mode == "bless":
+				var required: String = game.recipe_prayer()
+				expected.append(required)
+				check(menu.chosen == [required], "The matching prayer comes with " + id)
+				check(not game.consecrate(id,["lord"]),"Reject a recipe without its own prayer")
+				await action("rite_prayer",game.book.rites.known.find(required))
+				check(menu.chosen == [required], "The recipe keeps its prayer")
 			await action("rite_prayer",0)
 			for point in 4:
 				await action("rite_point",point)
 			await action("rite_confirm")
-			check(game.book.rites.marks.get(id,[]) == ["lord"],"Consecrate " + id)
+			check(game.book.rites.marks.get(id,[]) == expected,"Consecrate " + id)
 			return
 	check(false,"Missing offering " + id)
+
+
+func read_prayers(book: Ledger) -> void:
+	var reader = game.hud.reader
+	check(book.rites.known == ["lord","oil_blessing","water_blessing","ruqyah"],"Each page teaches its own prayer")
+	check(reader.paper_pages() == 4 and reader.section_pages.size() == 4,"One sheet per section")
+	for section: Dictionary in reader.section_pages:
+		check(section.height <= reader.VERSE_HEIGHT,"All verses fit on " + section.heading)
+	check("\n\n".join(reader.lines) == book.archive.find("nile_funeral").body,"Preserve all verses in order")
+	await press(KEY_P)
+	await settle()
+	for id in ["oil_blessing","water_blessing","ruqyah"]:
+		await action("rite_read",book.rites.known.find(id))
+	await action("ruqyah_text",3)
+	check(game.mode == "documents" and reader.paper_page == 3, "Open Al-Mu'awwidhat from the prayer book")
+	await press(KEY_LEFT)
+	await settle()
+	check(reader.paper_page == 2,"Turn back to Surah Al-Baqarah")
+	game.open("walk")
+	await settle()
 
 
 func prepare(book: Ledger) -> void:
@@ -83,9 +111,23 @@ func prepare(book: Ledger) -> void:
 	check(book.nile.cotton and book.gold == 45-15-book.nile.COTTON_PRICE,"Buy cotton, oil, rock salt and sidr")
 	game.open("walk")
 	await settle()
+	await aim(game.workbench.approach(),game.workbench.point(),"bench")
+	await press(KEY_E)
+	await settle()
+	await action("recipes")
+	check(game.mode == "recipes" and game.hud.bench_menu._found(book).is_empty(),"Visit the empty Recipes tab")
+	for hit in game.hud.hits:
+		check(hit.action not in ["recipe_oil","recipe_water"],"Only found recipes can be used")
+	game.open("walk")
+	await settle()
 	await page("nile_oil")
+	check(game.hud.reader.paper_pages() == 1 and book.rites.known.has("oil_blessing") and not book.rites.known.has("water_blessing"), "File the oil prayer alone")
+	check(game.hud.bench_menu._found(book) == ["oil"],"The tab shows only the recovered oil recipe")
 	await page("nile_water")
+	check(game.hud.bench_menu._found(book) == ["oil","water"],"Both recipes have now been found")
+	check(game.hud.reader.paper_pages() == 1,"Keep water instructions on the prayer sheet")
 	await page("nile_funeral",Vector3.RIGHT)
+	await read_prayers(book)
 	await aim(Vector3(14,.04,-25.6),game.FONT_RIM,"font")
 	await press(KEY_E)
 	check(book.nile.water and not book.rites.marks.has("water"),"Draw plain water from the font")
@@ -119,6 +161,10 @@ func workbench(book: Ledger) -> void:
 				"Offer the recipe result alone for " + recipe)
 		if recipe == "water":
 			check(book.nile.mixed and not book.rites.marks.has("bowl"),"Mixture needs a final blessing")
+			await press(KEY_ESCAPE)
+			await settle()
+			await action("recipe_water")
+			check(book.rites.count("rock_salt") == 0 and game.mode == "bless","Resume the same bowl without spending more salt")
 		await seal(target)
 		await press(KEY_ESCAPE)
 		await settle()

@@ -17,6 +17,9 @@ var records: Array[Dictionary] = []
 var record_id := ""
 var index_page := 0
 var paper_page := 0
+var requested_page := -1
+var section_pages: Array[Dictionary] = []
+const VERSE_HEIGHT := 465.
 var paper_rect := Rect2()
 var lines := PackedStringArray()
 var _body := ""
@@ -31,6 +34,8 @@ func index_pages() -> int:
 
 
 func paper_pages() -> int:
+	if not section_pages.is_empty():
+		return section_pages.size()
 	return maxi(1,ceili(float(lines.size())/_per_page))
 
 
@@ -42,14 +47,50 @@ func turn_paper(delta: int) -> void:
 	paper_page = clampi(paper_page+delta,0,paper_pages()-1)
 
 
-func _layout(id: String, body: String, face: Font, credited := false) -> void:
+# Keep numbered prayers intact. Shape their verses once and retain each
+# subheading's place in the text instead of treating it as a new prayer.
+func _verses(verses: PackedStringArray, face: Font, subheads: Array) -> Dictionary:
+	var page := {"heading":verses[0], "rows":[], "gap":0., "height":0.}
+	var gaps := maxi(0,verses.size()-2)
+	for px in range(19,12,-1):
+		page.rows.clear()
+		var height := 0.
+		for i in range(1,verses.size()):
+			var heading := subheads.has(verses[i])
+			var row := TextParagraph.new()
+			row.width = floorf(PAGE_SIZE.x*540./660.)
+			row.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			row.break_flags = TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+			row.add_string(verses[i],face,px+2 if heading else px)
+			height += row.get_size().y
+			page.rows.append({"text":row,"heading":heading})
+		page.gap = clampf(floorf((VERSE_HEIGHT-height)/maxi(1,gaps)),0.,16.)
+		page.height = height+gaps*page.gap
+		if height+gaps*4. <= VERSE_HEIGHT:
+			break
+	return page
+
+
+func _layout(id: String, body: String, face: Font, credited := false, sections: Array = [], subheads: Array = []) -> void:
 	if id == record_id and body == _body:
 		return
 	record_id = id
 	_body = body
 	paper_page = 0
 	lines.clear()
+	section_pages.clear()
 	if id.is_empty():
+		return
+	if not sections.is_empty():
+		lines = body.split("\n\n",false)
+		var verses := PackedStringArray()
+		for paragraph in lines:
+			if sections.has(paragraph) and not verses.is_empty():
+				section_pages.append(_verses(verses,face,subheads))
+				verses.clear()
+			verses.append(paragraph)
+		if not verses.is_empty():
+			section_pages.append(_verses(verses,face,subheads))
 		return
 	# Shape once per selected document. Preserve paragraph breaks, including
 	# blank lines, and allow a single unbroken word to wrap at the paper edge.
@@ -107,7 +148,7 @@ func _index(hud, p: Vector2) -> void:
 		if current:
 			hud.draw_rect(Rect2(pos,Vector2(2,box.size.y)),hud.GOLD)
 		hud._icon(FILE_ICONS[entry.kind],pos+Vector2(29,33),30,hud.GOLD)
-		hud._label(entry.title,pos.x+58,pos.y+27,360,19,ink,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+		hud._label(entry.get("short_title",entry.title),pos.x+58,pos.y+27,360,19,ink,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 		var caption: String = entry.kind.capitalize()
 		if entry.date:
 			caption += "   ·   " + entry.date
@@ -147,6 +188,16 @@ func _sheet(hud, record: Dictionary) -> void:
 	hud._label(record.kind.to_upper(),pos.x,pos.y+15,w*.45,14,SEPIA)
 	hud._label("%d   /   %d" % [paper_page+1,paper_pages()],mid,pos.y+15,w*.5,14,SEPIA,HORIZONTAL_ALIGNMENT_RIGHT)
 	hud._center(record.title,mid,pos.y+54,w,28,TEXT,hud.serif)
+	if not section_pages.is_empty():
+		hud._rule(pos.x,pos.y+70,w,EDGE)
+		hud._diamond(Vector2(mid,pos.y+70),4,SEPIA)
+		var section: Dictionary = section_pages[paper_page]
+		hud._center(section.heading,mid,pos.y+103,w,23,SEPIA,hud.serif)
+		var top := pos.y+123.
+		for verse: Dictionary in section.rows:
+			verse.text.draw(hud.get_canvas_item(),Vector2(pos.x,top),SEPIA if verse.heading else TEXT)
+			top += verse.text.get_size().y+section.gap
+		return
 	var source: String = record.byline
 	if record.date:
 		source += ("   ·   " if source else "") + record.date
@@ -162,6 +213,12 @@ func _sheet(hud, record: Dictionary) -> void:
 		var line := lines[first+i]
 		hud.draw_string(hud.serif,Vector2(pos.x,y),line,HORIZONTAL_ALIGNMENT_LEFT,w,FONT_SIZE,TEXT)
 		y += _spacing if line.is_empty() else _leading
+	var objective: String = record.get("objective","")
+	if objective and objective != record.body and paper_page == paper_pages()-1:
+		hud._rule(pos.x,y+4,w,EDGE)
+		hud._diamond(Vector2(mid,y+4),4,SEPIA)
+		hud._center("Preparation",mid,y+35,w,21,SEPIA,hud.serif)
+		hud._copy(objective,pos.x,y+63,w,16,false,TEXT)
 
 
 # The first reading leaves the room visible. Returning through the journal
@@ -199,7 +256,7 @@ func _discovery(hud, selected: Dictionary) -> void:
 		if entry.id == hud.game.discovery_id:
 			hud._diamond(rect.position+Vector2(17,30),5,tint)
 		var pos := rect.position+Vector2(34,0)
-		hud._label(entry.title,pos.x,pos.y+26,width-48,20,ink,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+		hud._label(entry.get("short_title",entry.title),pos.x,pos.y+26,width-48,20,ink,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 		var caption: String = entry.kind.capitalize()
 		if entry.id == hud.game.discovery_id:
 			caption += "   ·   Just found"
@@ -232,7 +289,11 @@ func draw(hud, entering: bool, discovery := false) -> void:
 			if entering:
 				index_page = floori(float(i)/ROWS)
 			break
-	_layout(selected.get("id",""),selected.get("body",""),hud.serif,selected.get("byline","") != "" or selected.get("date","") != "")
+	_layout(selected.get("id",""),selected.get("body",""),hud.serif,selected.get("byline","") != "" or selected.get("date","") != "",
+			selected.get("sections",[]),selected.get("subheads",[]))
+	if requested_page >= 0:
+		paper_page = clampi(requested_page,0,paper_pages()-1)
+		requested_page = -1
 	turn_index(0)
 	if discovery:
 		_discovery(hud,selected)

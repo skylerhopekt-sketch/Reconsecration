@@ -93,7 +93,13 @@ The pew nest uses a seat-height hull with separate arms and back, so the reticle
 
 [Document authoring](Documents.md) covers the catalogue and discovery screen. The [progression map](Knot.md) tracks locks, page locations and the rules for each puzzle. Keep the diagrams and the route test in sync when adding a spirit.
 
-The one-time conversation lives in `assets/coyote.json`. Its last line triggers a separate save before the altar sheet appears. The four `nile_*` IDs in `assets/nile.json` gate actions through `ledger.informed`. The first page contains the author’s El Naddaha dossier. Complete the two recipes and the Ruqyah prayers to replace the temporary objectives. Recipes use the east workbench with a one-item offering list. Closing that list leaves the mixed bowl in the pouch for later. The v8 `rites.nile` section stores the deal, cotton, ear slot and cistern stage. The archive stores discovered IDs. On the first load of an older courtyard build the game keeps a `.pre-cistern` copy. If interrupted while hauling, the load returns to the winch when the player returns to the trailer.
+The one-time conversation lives in `assets/coyote.json`. Its last line triggers a separate save before the altar sheet appears. The four `nile_*` IDs in `assets/nile.json` gate actions through `ledger.informed`. The altar dossier and Bell Chamber manuscript contain the author’s text. Finding `nile_funeral` teaches `ruqyah` and unlocks the rite at the bier.
+
+The two consecration prayers are New Christian Order adaptations for the game. The water rite is fictional. Collecting `nile_oil` or `nile_water` adds the corresponding prayer to the prayer book and shrine. Older saves recover these prayers from the IDs of previously collected sheets. Keep the author’s recipe prose separate from the prayers.
+
+The east workbench always shows the **Recipes** tab. List only discovered recipes, each with its full prayer. The blessing automatically includes the recipe prayer and any additional prayers the player selects. The water recipe takes one portion each of consecrated rock salt, consecrated sidr leaves and consecrated water. The whole bowl then needs its own blessing. Closing the offering list leaves the mixed bowl in the pouch for later.
+
+The v8 `rites.nile` section stores the deal, cotton, ear slot and cistern stage. The archive stores discovered IDs. On the first load of an older courtyard build the game keeps a `.pre-cistern` copy. If interrupted while hauling, the load returns to the winch when the player returns to the trailer.
 
 ## Equipment and interactions
 

@@ -14,7 +14,7 @@
     "title": "Consecrated Oil",
     "byline": "",
     "date": "",
-    "body": "",
+    "body": "Our Father in Heaven, by the authority of the Melchizedek Priesthood, I consecrate this pure olive oil and set it apart for the anointing and blessing of the sick and afflicted.\n\nMay all who are anointed with it know the voice of the Good Shepherd, and may his voice be clear to them in the hour of their distress.\n\nIn the name of Jesus Christ, amen.",
     "objective": "Press three olives or buy a flask of olive oil. Choose the oil recipe at the east courtyard workbench and seal the flask with prayer. Open the field kit with I to anoint cotton from the Warden and equip it in your ears.",
     "placement": {"position":[0,0.037,-3.4],"rotation":[0,-7,0]}
   },
@@ -24,18 +24,20 @@
     "title": "Consecrated Water",
     "byline": "",
     "date": "",
-    "body": "",
+    "body": "O God, our Eternal Father, we ask thee to bless and sanctify this water.\n\nWherever it is poured, let thy peace descend to the very stones beneath the water. Cleanse that which has been defiled. Loose every unrighteous bond, and open the way home to those held captive here.\n\nIn the name of Jesus Christ, amen.",
     "objective": "Draw water from the Baptistry font. Consecrate the water, rock salt and sidr leaves individually at the trailer shrine. Mix them at the east courtyard workbench. Consecrate the whole bowl before pouring it into the cistern.",
     "placement": {"position":[-14,0.052,-21.55],"rotation":[0,-7,0]}
   },
   {
     "id": "nile_funeral",
     "kind": "document",
-    "title": "Ruqyah Prayers",
+    "title": "Simple Traditional Islamic Ruqyah for the NCO Exorcist",
+    "short_title": "Ruqyah Prayers",
     "byline": "",
     "date": "",
-    "body": "",
-    "objective": "After purifying and draining the cistern, use the winch to haul the body to the chapel bier. Hold E at the bier to perform Ruqyah and release El Naddaha to the Nile.",
+    "sections": ["1. The Adhan","2. Ayat al-Kursi","3. Surah Al-Baqarah","4. Al-Mu'awwidhat"],
+    "subheads": ["Surah Al-Falaq","Surah An-Nas"],
+    "body": "1. The Adhan\n\nGod is the Greatest.\n\nI bear witness that there is no deity worthy of worship except God.\n\nI bear witness that Muhammad is the Messenger of God.\n\nCome to prayer; come to success.\n\nGod is the Greatest; there is no deity worthy of worship except God.\n\n2. Ayat al-Kursi\n\nAllah! There is no Allah save Him, the Alive, the Eternal.\n\nNeither slumber nor sleep overtaketh Him.\n\nUnto Him belongeth whatsoever is in the heavens and whatsoever is in the earth.\n\nWho is he that intercedeth with Him save by His leave?\n\nHe knoweth that which is in front of them and that which is behind them, while they encompass nothing of His knowledge save what He will.\n\nHis throne includeth the heavens and the earth, and He is never weary of preserving them.\n\nHe is the Sublime, the Tremendous.\n\n3. Surah Al-Baqarah\n\nAlif. Lam. Mim.\n\nThis is the Scripture whereof there is no doubt, a guidance unto those who ward off evil.\n\nWho believe in the Unseen, and establish worship, and spend of that We have bestowed upon them;\n\nAnd who believe in that which is revealed unto thee (Muhammad) and that which was revealed before thee, and are certain of the Hereafter.\n\nThese depend on guidance from their Lord. These are the successful.\n\n4. Al-Mu'awwidhat\n\nHe is Allah, the One!\n\nAllah, the eternally Besought of all!\n\nHe begetteth not nor was begotten.\n\nAnd there is none comparable unto Him.\n\nSurah Al-Falaq\n\nI seek refuge in the Lord of the Daybreak.\n\nFrom the evil of that which He created;\n\nFrom the evil of the darkness when it is intense,\n\nAnd from the evil of malignant witchcraft,\n\nAnd from the evil of the envier when he envieth.\n\nSurah An-Nas\n\nI seek refuge in the Lord of mankind,\n\nThe King of mankind,\n\nThe Allah of mankind,\n\nFrom the evil of the sneaking whisperer,\n\nWho whispereth in the hearts of mankind,\n\nOf the jinn and of mankind.",
     "placement": {"position":[20.65,0.052,-8.15],"rotation":[0,-90,0]}
   }
 ]

@@ -96,7 +96,7 @@ const GLYPHS := {
 	"finds":"journal","map":"map","tools":"armory","notes":"notes","back":"back",
 	"mute":"mute","confirm":"check","single":"trade","review":"trade",
 	"cancel":"back","smaller":"minus","larger":"plus","fit":"fit","width":"reach",
-	"orders":"journey","order_more":"plus","order_less":"minus","actual":"eye","bench":"storage","pause":"pause","front":"nave","lift":"gate","lift_pin":"gate",
+	"orders":"journey","order_more":"plus","order_less":"minus","actual":"eye","bench":"storage","recipes":"storage","pause":"pause","front":"nave","lift":"gate","lift_pin":"gate",
 	"kit":"kit","guide":"compass","station":"station","spill":"spill","call_robot":"robot","documents":"clue","document":"clue"
 }
 const VERDIGRIS := Color("9bd2c6")
@@ -2207,6 +2207,7 @@ func _action(action: String, index: int = -1) -> void:
 		"anoint","ears": game.prepare(action)
 		"ruqyah_text":
 			if book.informed("funeral"):
+				reader.requested_page = maxi(0,index)
 				game.read_document("nile_funeral")
 				game.open("documents")
 		"recipe_oil": game.begin_recipe("oil")

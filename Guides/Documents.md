@@ -8,9 +8,11 @@ The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the doc
 
 Aim at a paper and press **E**. The sheet opens over the dimmed room. Select earlier titles on the left and turn long pages with the arrow keys or wheel. Press **Esc** to resume. Return through **J** or **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
 
-## El Naddaha · three supporting entries awaiting manuscript
+## El Naddaha · the four journal entries
 
-The [puzzle map](Knot.md#four-pages-for-el-naddaha) gives the location and the information needed on each page. In [nile.json](../assets/nile.json) the first `body` contains the author’s text for the sanctuary altar. The recipes for consecrated oil and water and the Ruqyah prayers each have an empty `body` field for the author. A blank field displays a short objective in the reader. Filling it replaces the objective everywhere, including in existing saves. Leave the ID and placement intact when editing prose.
+The [puzzle map](Knot.md#four-pages-for-el-naddaha) gives the location and purpose of each entry in [nile.json](../assets/nile.json). The sanctuary dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist** are complete. The Bell Chamber manuscript uses the stable ID `nile_funeral`. After discovery, players can read it through the journal (**J**) or the prayer book (**P**).
+
+The oil sheet (`nile_oil`) teaches **Consecration of Olive Oil**. The water sheet (`nile_water`) teaches **Consecration of Water**. Each sheet pairs its workbench instructions with the corresponding prayer. Discovery adds the recipe and the full prayer to the workbench’s **Recipes** tab. The author’s recipe prose and lore remain open for revision. Keep the ID, placement and prayer with each sheet when editing the recipe text.
 
 Coyote’s [dialogue](../assets/coyote.json) is separate. The accepted bargain reveals the first sheet. Taking that sheet reveals the recipes in the Nave and the Archive, and the prayers in the Bell Chamber.
 

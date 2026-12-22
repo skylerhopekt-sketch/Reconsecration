@@ -74,6 +74,7 @@ var broom_equipped: bool:
 var papers := preload("res://scripts/papers.gd").new()
 var document_id := ""
 var discovery_id := ""
+const RECIPE_PRAYERS := {"oil":"oil_blessing", "water":"water_blessing"}
 var recipe_item := ""
 var _returned_load := false
 var focus_paper := ""
@@ -1141,9 +1142,20 @@ func _sleep() -> void:
 	notify("07:00   ·   Morning in the courtyard",4.0)
 
 
+func recipe_prayer() -> String:
+	if recipe_item == "bowl":
+		return RECIPE_PRAYERS.water
+	if recipe_item.begins_with("supply:olive_oil:"):
+		return RECIPE_PRAYERS.oil
+	return ""
+
+
 func consecrate(id: String, prayers: Array) -> bool:
 	if mode == "bless":
 		if id != recipe_item or id.is_empty() or not workbench.under_reticle():
+			return false
+		var required := recipe_prayer()
+		if required.is_empty() or not prayers.has(required):
 			return false
 	elif mode != "shrine":
 		return false
@@ -1305,6 +1317,8 @@ func begin_recipe(kind: String) -> void:
 	if mode != "recipes" or not workbench.under_reticle() or not book.informed(kind):
 		return
 	recipe_item = ""
+	if not book.rites.known.has(RECIPE_PRAYERS.get(kind, "")):
+		return
 	match kind:
 		"oil":
 			for slot in range(1,book.rites.count("olive_oil")+1):
@@ -1637,10 +1651,7 @@ func read_document(id: String) -> void:
 	if not book.archive.has(id):
 		return
 	document_id = id
-	if id == book.nile.PAGES.funeral and not book.rites.known.has("ruqyah"):
-		book.learn_prayer("ruqyah")
-	if book.archive.mark_read(id):
-		book.save_game()
+	book.read_page(id)
 	hud.queue_redraw()
 
 

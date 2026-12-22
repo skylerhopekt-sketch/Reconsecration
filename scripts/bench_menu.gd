@@ -5,8 +5,32 @@ extends RefCounted
 const PART_IMAGES := ["pane", "tile", "rail"]
 
 
-func _locked(hud) -> void:
-	var at: Vector2 = hud._window("Restoration workbench",740,556)
+func _found(book) -> Array[String]:
+	var result: Array[String] = []
+	for kind in ["oil","water"]:
+		if book.informed(kind):
+			result.append(kind)
+	return result
+
+
+# Keep both tabs in the same place, even before the restoration tools are bought.
+func _workbench(hud, found: int) -> Vector2:
+	var at: Vector2 = hud._window("Workbench",1240,752)
+	for i in 2:
+		var tab := Rect2(at+Vector2(48+i*179,42),Vector2(171,45))
+		var current: bool = (hud.page == "recipes") == (i == 1)
+		var hover: bool = not current and hud._hit(tab,"recipes" if i else "back")
+		hud.draw_rect(tab,Color("332b1f") if current else Color("262725") if hover else Color("15181b"))
+		hud.draw_rect(tab,hud.GOLD if current else hud.BRIGHT if hover else hud.RULE,false)
+		hud._icon("journal" if i else "storage",tab.position+Vector2(24,22),24,hud.BRIGHT if current else hud.GOLD)
+		hud._label("Recipes   ·   %d" % found if i else "Restoration",tab.position.x+44,tab.position.y+28,115,16,hud.IVORY)
+	hud._reconsecration(at+Vector2(791,69))
+	hud._icon("gold",at+Vector2(1101,63),32,hud.BRIGHT)
+	hud._label(str(hud.book.gold),at.x+1123,at.y+70,69,23,hud.BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,hud.serif)
+	return at
+
+
+func _locked(hud, at: Vector2) -> void:
 	var mid := at.x+370
 	var price: int = hud.book.BENCH_PRICE
 	var gold: int = hud.book.gold
@@ -35,10 +59,7 @@ func _locked(hud) -> void:
 	if not affordable:
 		hint = "You need %d more gold. Try the lemon tree in the graveyard." % (price-gold)
 	hud._center(hint,mid,at.y+426,632,17,hud.PAPER)
-	if hud.book.informed("cotton"):
-		hud._button(Rect2(at+Vector2(53,461),Vector2(246,52)),"Ritual recipes","recipes",-1,true,true)
-	else:
-		hud._button(Rect2(at+Vector2(53,461),Vector2(246,52)),"Close   Esc","back")
+	hud._button(Rect2(at+Vector2(53,461),Vector2(246,52)),"Close   Esc","back")
 	hud._button(Rect2(at+Vector2(319,461),Vector2(368,52)),"Restoration tools   ·   %d gold" % price,"unlock_bench",-1,affordable,true)
 
 
@@ -131,66 +152,105 @@ func _parts(hud, at: Vector2) -> void:
 			hud._rule(row.x,row.y+61,524)
 
 
-func recipes(hud) -> void:
+func _water(hud, at: Vector2) -> void:
 	var book = hud.book
-	var p: Vector2 = hud._window("Ritual recipes",1072,640)
-	hud._rule(p.x+48,p.y+111,976)
-	for i in 2:
-		var at := p+Vector2(48+498*i,135)
-		var mid := at.x+239.
-		var box := Rect2(at,Vector2(478,368))
-		hud.draw_rect(box,Color("192327"))
-		hud.draw_rect(box,hud.RULE,false)
-		hud._corners(box,hud.GOLD)
-		var learned: bool = book.informed("water" if i else "oil")
-		hud.shrine_menu.supply_icon(hud,"bowl" if i else "olive_oil",at+Vector2(239,65),83)
-		hud._center("Consecrated Water" if i else "Consecrated Oil",mid,at.y+149,421,26,hud.IVORY,hud.serif)
-		hud._rule(at.x+46,at.y+167,386)
-		var label := "Find the recipe in the Archive." if i else "Find the recipe in the Nave."
-		var detail := "Look for a gold seal."
-		var action := "Recipe locked"
-		var ready := false
-		if learned and i == 0:
-			var sealed: int = book.rites.ward_flasks()
-			var plain: int = book.rites.count("olive_oil")-sealed
-			label = "Olive oil   ·   %d plain   ·   %d consecrated" % [plain,sealed]
-			detail = "Press three olives or buy oil from the Warden."
-			ready = plain > 0
-			action = "Consecrate one flask" if ready else "Bring a plain flask"
-		elif learned:
-			if book.nile.purified:
-				label = "Cistern purified"
-				detail = "The bowl is empty."
-				action = "Complete"
-			elif book.nile.mixed:
-				var sealed: bool = book.rites.marks.has("bowl")
-				label = "Water, salt and sidr combined"
-				detail = "Bowl consecrated" if sealed else "The entire bowl still needs a prayer."
-				action = "Complete" if sealed else "Consecrate the bowl"
-				ready = not sealed
-			else:
-				var water: bool = book.rites.marks.has("water")
-				var salt: bool = book.rites.marked("rock_salt") > 0
-				var leaves: bool = book.rites.marked("sidr") > 0
-				label = "Water %d/1     ·     Rock salt %d/1     ·     Sidr %d/1" % [int(water),int(salt),int(leaves)]
-				detail = "Draw water from the Baptistry font." if not book.nile.water else "Consecrate each ingredient at the trailer shrine."
-				ready = water and salt and leaves
-				action = "Mix the bowl"
-		hud._center(label,mid,at.y+211,433,19,hud.BRIGHT,hud.serif)
-		hud._center(detail,mid,at.y+243,433,16,hud.PAPER)
-		hud._button(Rect2(at+Vector2(78,283),Vector2(322,52)),action,"recipe_water" if i else "recipe_oil",-1,ready,ready)
-	hud._label("Choose prayers and light the four points of the cross to seal your offering.",p.x+51,p.y+577,683,17,hud.PAPER)
-	hud._button(Rect2(p.x+793,p.y+544,231,49),"Back   Esc","back")
+	var state = book.nile
+	var combined: bool = state.mixed or state.purified
+	var sealed: bool = book.rites.marks.has("bowl") or state.purified
+	var ready := true
+	for i in 3:
+		var kind: String = ["water","rock_salt","sidr"][i]
+		var name: String = ["Water","Rock salt","Sidr leaves"][i]
+		var carried: bool = state.water if i == 0 else book.rites.count(kind) > 0
+		var blessed: bool = book.rites.marks.has("water") if i == 0 else book.rites.marked(kind) > 0
+		var status := "Combined" if combined else "Consecrated" if blessed else "Needs blessing" if carried else "Missing"
+		var pos := at+Vector2(24+174*i,123)
+		hud.shrine_menu.supply_icon(hud,kind,pos+Vector2(19,0),39)
+		hud._label("1 × "+name,pos.x+46,pos.y-2,121,16,hud.IVORY)
+		hud._label(status,pos.x+46,pos.y+19,121,14,hud.VERDIGRIS if blessed or combined else hud.BRIGHT)
+		ready = ready and blessed
+	var detail := "Consecrate all three ingredients separately at the trailer shrine."
+	var action := "Mix and consecrate the bowl"
+	if sealed:
+		detail = "The cistern has been purified." if state.purified else "Pour the consecrated water into the cistern."
+		action = "Cistern purified" if state.purified else "Bowl consecrated"
+	elif combined:
+		detail = "The ingredients are mixed. Seal the whole bowl with prayer."
+		action = "Consecrate the bowl"
+	elif ready:
+		detail = "Combine the three offerings, then consecrate the whole bowl."
+	elif not state.water:
+		detail = "Draw water from the Baptistry font."
+	elif not book.rites.count("rock_salt") or not book.rites.count("sidr"):
+		detail = "The Warden sells rock salt and sidr leaves."
+	hud._center(detail,at.x+280,at.y+179,518,16,hud.PAPER)
+	hud._button(Rect2(at+Vector2(101,468),Vector2(358,48)),action,"recipe_water",-1,(ready or combined) and not sealed,true)
+
+
+func _oil(hud, at: Vector2) -> void:
+	var rites = hud.book.rites
+	var sealed: int = rites.ward_flasks()
+	var plain: int = rites.count("olive_oil")-sealed
+	hud._center("1 × Plain olive oil",at.x+280,at.y+119,505,21,hud.IVORY,hud.serif)
+	hud._center("%d plain   ·   %d consecrated" % [plain,sealed],at.x+280,at.y+144,505,15,hud.VERDIGRIS if plain else hud.BRIGHT)
+	hud._center("Press %d olives in the trailer or buy a flask from the Warden." % rites.OLIVES_PER_FLASK,at.x+280,at.y+179,518,16,hud.PAPER)
+	hud._button(Rect2(at+Vector2(101,468),Vector2(358,48)),"Consecrate one flask" if plain else "Bring a plain flask","recipe_oil",-1,plain > 0,true)
+
+
+func _card(hud, at: Vector2, kind: String) -> void:
+	var prayer: Dictionary = hud.book.rites.PRAYERS[kind+"_blessing"]
+	var record: Dictionary = hud.book.archive.find(prayer.document)
+	var box := Rect2(at,Vector2(560,536))
+	hud.draw_rect(box,Color("192327"))
+	hud.draw_rect(box,hud.RULE,false)
+	hud._corners(box,hud.GOLD)
+	hud.shrine_menu.supply_icon(hud,"bowl" if kind == "water" else "olive_oil",at+Vector2(58,48),68)
+	hud._label(record.title,at.x+112,at.y+46,417,26,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._label("Found in the "+prayer.source,at.x+112,at.y+71,417,15,hud.GOLD)
+	hud._rule(at.x+22,at.y+90,516)
+	if kind == "water":
+		_water(hud,at)
+	else:
+		_oil(hud,at)
+	hud._rule(at.x+22,at.y+197,516)
+	hud._diamond(at+Vector2(280,197),4,hud.GOLD)
+	hud._center(prayer.name,at.x+280,at.y+229,492,21,hud.BRIGHT,hud.serif)
+	# The same prayer is read here, on the original sheet and in the prayer book.
+	var size := 19
+	var height: float = hud.serif.get_multiline_string_size(record.body,HORIZONTAL_ALIGNMENT_CENTER,496,size).y
+	while size > 12 and height > 207:
+		size -= 1
+		height = hud.serif.get_multiline_string_size(record.body,HORIZONTAL_ALIGNMENT_CENTER,496,size).y
+	var baseline: float = at.y+344-height*.5+hud.serif.get_ascent(size)
+	hud._copy(record.body,at.x+32,baseline,496,size,true,hud.IVORY)
+
+
+func recipes(hud) -> void:
+	var found := _found(hud.book)
+	var p := _workbench(hud,found.size())
+	if found.is_empty():
+		hud._icon("journal",p+Vector2(620,304),87,hud.GOLD)
+		hud._center("No recipes found",p.x+620,p.y+411,590,31,hud.IVORY,hud.serif)
+		hud._rule(p.x+443,p.y+439,354)
+		hud._diamond(p+Vector2(620,439),4,hud.GOLD)
+		hud._center("Collect recipe pages in the temple to learn their ingredients and prayers.",p.x+620,p.y+483,790,17,hud.PAPER)
+	else:
+		for i in found.size():
+			_card(hud,p+Vector2(340+(i-(found.size()-1)*.5)*584,115),found[i])
+	var hint := "Recipes are free to use at the workbench." if found.is_empty() else "Each recipe includes its prayer. Light the four points of the cross to seal the offering."
+	hud._label(hint,p.x+48,p.y+703,879,18,hud.PAPER,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._button(Rect2(p+Vector2(954,673),Vector2(238,47)),"Back   Esc","back")
 
 
 func draw(hud) -> void:
+	var at := _workbench(hud,_found(hud.book).size())
 	if not hud.book.restore.unlocked:
-		_locked(hud)
+		hud._rule(at.x+48,at.y+115,1144)
+		hud._center("Restoration tools",at.x+620,at.y+173,632,28,hud.IVORY,hud.serif)
+		_locked(hud,at+Vector2(250,85))
+		hud._rule(at.x+48,at.y+648,1144)
+		hud._center("You can use found recipes here before buying the tools.",at.x+620,at.y+703,900,18,hud.PAPER,hud.serif)
 		return
-	var at: Vector2 = hud._window("Workbench",1240,752)
-	hud._reconsecration(at+Vector2(48,69))
-	hud._icon("gold",at+Vector2(1125,63),35,hud.BRIGHT)
-	hud._label(str(hud.book.gold),at.x+888,at.y+72,206,27,hud.BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,hud.serif)
 	_wash_kit(hud,at+Vector2(48,115))
 	_materials(hud,at+Vector2(48,263))
 	hud.draw_line(at+Vector2(641,243),at+Vector2(641,647),hud.RULE)
@@ -204,7 +264,5 @@ func draw(hud) -> void:
 			message = "Short on gold? Pick fruit from the lemon tree in the graveyard."
 		else:
 			message = "Reclaimed materials stay at the bench. Crafted parts travel with you."
-	if hud.book.informed("cotton"):
-		hud._button(Rect2(at+Vector2(705,673),Vector2(233,47)),"Ritual recipes","recipes",-1,true,true)
-	hud._label(message,at.x+48,at.y+703,638 if hud.book.informed("cotton") else 879,18,hud.BRIGHT if hud.game.sales else hud.PAPER,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+	hud._label(message,at.x+48,at.y+703,879,18,hud.BRIGHT if hud.game.sales else hud.PAPER,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	hud._button(Rect2(at+Vector2(954,673),Vector2(238,47)),"Close   Esc","back")

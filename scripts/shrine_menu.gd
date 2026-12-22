@@ -55,6 +55,9 @@ func action(hud, command: String, index: int) -> void:
 				return
 			prayer = index
 			var id: String = known[index]
+			if hud.page == "bless" and id == hud.game.recipe_prayer():
+				message = "This prayer is part of the recipe."
+				return
 			if id in chosen:
 				chosen.erase(id)
 			else:
@@ -212,8 +215,11 @@ func _objects(hud, p: Vector2) -> void:
 		hud._rule(p.x+24,p.y+198,294)
 		hud._diamond(Vector2(mid,p.y+198),4,hud.GOLD)
 		hud._center("Workbench",mid,p.y+260,330,24,hud.IVORY,hud.serif)
-		hud._center("Choose prayers for this batch.",mid,p.y+308,338,17,hud.PAPER)
-		hud._center("A mixture keeps until you seal it.",mid,p.y+338,338,17,hud.PAPER)
+		var blessing: Dictionary = hud.book.rites.PRAYERS[hud.game.recipe_prayer()]
+		hud._center(blessing.name,mid,p.y+302,338,20,hud.GOLD,hud.serif)
+		hud._center("Included in this recipe",mid,p.y+329,338,16,hud.PAPER)
+		hud._center("You may add other prayers.",mid,p.y+380,338,16,hud.PAPER)
+		hud._center("A mixture keeps until you seal it.",mid,p.y+405,338,16,hud.PAPER)
 	elif items.size() <= 4:
 		var mid := p.x+171
 		hud._rule(p.x+24,p.y+315,294)
@@ -255,7 +261,10 @@ func _prayers(hud, p: Vector2, w: float, journal: bool) -> void:
 			if active:
 				hud._icon("check",at+Vector2(27,25),23,hud.VERDIGRIS)
 		hud._label(record.name,at.x+51,at.y+32,w-65,20,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-		hud._label(record.source if journal else record.effect,at.x+51,at.y+58,w-64,15,hud.VERDIGRIS if active else hud.PAPER)
+		var caption_text: String = record.source if journal else record.effect
+		if hud.page == "bless" and known[i] == hud.game.recipe_prayer():
+			caption_text = "Included in the recipe"
+		hud._label(caption_text,at.x+51,at.y+58,w-64,15,hud.VERDIGRIS if active else hud.PAPER)
 	if known.size() > PRAYER_ROWS:
 		var command := "rite_read" if journal else "rite_focus"
 		hud._button(Rect2(p.x,p.y+390,102,34),"Previous",command,first-PRAYER_ROWS,first>0)
@@ -368,16 +377,26 @@ func _journal(hud) -> void:
 	hud._center(record.name,mid,page.position.y+97,375,26,INK,hud.serif)
 	hud._center(record.source,mid,page.position.y+127,369,15,SEPIA)
 	hud._rule(mid-168,page.position.y+145,336,Color(SEPIA,.48))
-	var px := 20
-	var body: String = record.text
-	if rites.known[prayer] == "ruqyah":
-		body = hud.book.archive.find("nile_funeral").body
+	var sheet: Dictionary = hud.book.archive.find(record.get("document",""))
+	var sections: Array = sheet.get("sections",[])
+	if sections.is_empty():
+		var body: String = sheet.get("body",record.text)
+		var px := 20
+		while px > 12 and hud.serif.get_multiline_string_size(body,HORIZONTAL_ALIGNMENT_CENTER,380,px).y > 288:
+			px -= 1
+		hud._copy(body,mid-190,page.position.y+181,380,px,true,INK)
+	else:
 		hud._button(Rect2(p.x+128,p.y+605,341,57),"Read the full entry","ruqyah_text")
-		if hud.serif.get_multiline_string_size(body,HORIZONTAL_ALIGNMENT_CENTER,380,15).y > 288:
-			body = body.left(218)+"…"
-	while px > 12 and hud.serif.get_multiline_string_size(body,HORIZONTAL_ALIGNMENT_CENTER,380,px).y > 288:
-		px -= 1
-	hud._copy(body,mid-190,page.position.y+181,380,px,true,INK)
+		hud._center(sheet.title,mid,page.position.y+182,377,17,SEPIA,hud.serif)
+		for i in sections.size():
+			var row := Rect2(mid-177,page.position.y+206+i*59,354,53)
+			var hover: bool = hud._hit(row,"ruqyah_text",i)
+			if hover:
+				hud.draw_rect(row,Color(SEPIA,.12))
+			hud._label(sections[i],row.position.x+16,row.position.y+34,292,21,INK,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
+			hud._icon("arrow",row.end-Vector2(21,26),24,SEPIA)
+			if i+1 < sections.size():
+				hud._rule(mid-161,row.end.y+3,322,Color(SEPIA,.24))
 	hud._rule(mid-168,page.position.y+464,336,Color(SEPIA,.48))
 	hud._diamond(Vector2(mid,page.position.y+464),5,SEPIA)
 	hud._center(record.effect,mid,page.position.y+495,375,16,SEPIA)
@@ -391,6 +410,11 @@ func draw(hud, entering: bool) -> void:
 			if hud.page == "bless":
 				items = items.filter(func(row: Dictionary) -> bool: return row.id == hud.game.recipe_item)
 			_select(0)
+			if hud.page == "bless" and item >= 0:
+				var required: String = hud.game.recipe_prayer()
+				prayer = hud.book.rites.known.find(required)
+				if required not in chosen:
+					chosen.append(required)
 	if hud.page == "prayers":
 		_journal(hud)
 	else:

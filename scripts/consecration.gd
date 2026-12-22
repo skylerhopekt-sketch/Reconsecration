@@ -30,8 +30,16 @@ const PRAYERS := {
 		"text":"Pray for the peace of Jerusalem. They shall prosper that love thee. Peace be within thy walls, and prosperity within thy palaces.",
 		"effect":"Trade from 0.75 metres farther away."
 	},
+	"oil_blessing": {
+		"name":"Consecration of Olive Oil", "source":"Nave",
+		"document":"nile_oil", "text":"", "effect":"Bless oil for the lantern or cotton."
+	},
+	"water_blessing": {
+		"name":"Consecration of Water", "source":"Archive",
+		"document":"nile_water", "text":"", "effect":"Bless the water for the cistern."
+	},
 	"ruqyah": {
-		"name":"Ruqyah Prayers", "source":"Bell Chamber",
+		"name":"Ruqyah Prayers", "source":"Bell Chamber", "document":"nile_funeral",
 		"text":"", "effect":"Perform the rite at the chapel bier."
 	},
 	"labor": {

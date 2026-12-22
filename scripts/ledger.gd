@@ -364,13 +364,25 @@ func buy_oil() -> bool:
 
 
 func learn_prayer(id: String) -> bool:
-	if id == "ruqyah" and not informed("funeral"):
-		return false
 	if not Consecration.PRAYERS.has(id) or rites.known.has(id):
+		return false
+	var page: String = Consecration.PRAYERS[id].get("document", "")
+	if not page.is_empty() and (not informed("cotton") or not archive.has(page)):
 		return false
 	rites.known.append(id)
 	save_game()
 	return true
+
+
+func read_page(id: String) -> void:
+	if not archive.has(id):
+		return
+	var changed := archive.mark_read(id)
+	for prayer: String in Consecration.PRAYERS:
+		if Consecration.PRAYERS[prayer].get("document", "") == id and learn_prayer(prayer):
+			return # The prayer and read status were saved together.
+	if changed:
+		save_game()
 
 
 func shrine_items() -> Array[Dictionary]:
@@ -1819,11 +1831,17 @@ func _restore(state: Dictionary) -> bool:
 			journal.collected.append("nile_oil")
 	if not new_rites.nile.valid_history(journal):
 		return false
-	var learned: bool = journal.collected.has("nile_funeral")
-	if new_rites.known.has("ruqyah") and not learned:
-		return false
-	if learned and not new_rites.known.has("ruqyah"):
-		new_rites.known.append("ruqyah")
+	# Earlier saves may have the recipe or rite without a prayer-book entry.
+	# Preserve learned order and append only prayers whose papers were found.
+	for prayer: String in Consecration.PRAYERS:
+		var page: String = Consecration.PRAYERS[prayer].get("document", "")
+		if page.is_empty():
+			continue
+		if new_rites.known.has(prayer):
+			if not journal.collected.has(page):
+				return false
+		elif journal.collected.has(page):
+			new_rites.known.append(prayer)
 	if not archive.restore(journal):
 		return false
 

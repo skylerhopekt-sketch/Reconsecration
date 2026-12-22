@@ -68,13 +68,13 @@ Follow the central aisle through the Nave to the Sanctuary (15). Approaching the
 
 Take the altar page with **E** to reveal the two recipes and the Ruqyah prayers. Find these three in any order as their rooms open. The brass keys and the Grave Robber’s Key can be found before or after the bargain. **J** reopens the journal.
 
-The author’s **El Naddaha** dossier is in [the journal catalogue](../assets/nile.json). The oil recipe, water recipe and Ruqyah prayers still need the author’s text. Their empty `body` fields display temporary objectives.
+The [journal catalogue](../assets/nile.json) contains the author’s **El Naddaha** dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist**. Once collected in the Bell Chamber, the manuscript appears in the journal (**J**) and prayer book (**P**). Each recipe sheet unlocks a workbench recipe and teaches its prayer in the same discovery.
 
 | Page ID | Where it becomes available | What it unlocks |
 | --- | --- | --- |
 | `nile_cotton` | Sanctuary altar · after Coyote disappears | **El Naddaha.** Buy cotton from the Warden, pour the consecrated bowl, drain the cistern, haul out the body and lay it on the bier. Each step still requires the preceding preparation. |
-| `nile_oil` | Nave · south doors | **Consecrated oil recipe.** Prepare one flask with a chosen prayer. Anoint the cotton, then equip it in both ears. |
-| `nile_water` | Archive · key 2 | **Consecrated water recipe.** Draw water from the Baptistry font after key 6. Combine the three consecrated ingredients and consecrate the whole bowl. |
+| `nile_oil` | Nave · south doors | **Oil recipe and Consecration of Olive Oil.** Bless one flask at the workbench. Anoint the cotton, then equip it in both ears. |
+| `nile_water` | Archive · key 2 | **Water recipe and Consecration of Water.** Draw water from the Baptistry font after key 6. Combine the three consecrated ingredients and consecrate the whole bowl. |
 | `nile_funeral` | Bell Chamber · key 8 | **Ruqyah prayers.** Perform Ruqyah over the body on the chapel bier to free El Naddaha. |
 
 ### Preparation
@@ -103,12 +103,12 @@ flowchart TD
     spare["Spare flask"] -.-> ward["Shrine · lantern ward"]
 ```
 
-At the **east courtyard workbench**, open the recipes. Each becomes available as soon as you find its page. Both are free to use. The 120-gold workshop upgrade covers restoration work.
+At the **east courtyard workbench**, the **Recipes** tab is always visible. Each recipe appears when you find its page. The workbench displays the full prayer and automatically includes it in the blessing. You can select additional prayers. Both recipes are free to use. The 120-gold workshop upgrade covers restoration work.
 
-- **Oil.** Buy cotton through **Supplies** at the Warden. Buy a flask or press three olives in the trailer. At the workbench, choose the oil recipe, select a prayer and light the four points of the cross to consecrate the flask. Press **I** anywhere to anoint and equip the cotton in the field kit.
-- **Water.** Draw a bowl from the Baptistry font. At the trailer shrine to Jesus Christ, consecrate the water, rock salt and sidr leaves separately. At the workbench, use the water recipe to mix all three. Select prayers and complete the cross again to seal the whole bowl.
+- **Oil.** Buy cotton through **Supplies** at the Warden. Buy a flask or press three olives in the trailer. At the workbench, choose the oil recipe and light the four points of the cross to consecrate the flask. Press **I** anywhere to anoint and equip the cotton in the field kit.
+- **Water.** Draw a bowl from the Baptistry font. At the trailer shrine to Jesus Christ, consecrate the water, rock salt and sidr leaves separately. At the workbench, use the water recipe to mix one portion of each consecrated ingredient. Complete the cross again to bless the whole bowl.
 
-The Lord’s Prayer suffices for both recipes. Additional prayers appear in the journal and at the shrine when found. Look for Light in the Nave, Labor in the Choir Gallery and Peace on the Central Walk. The trailer shrine can also consecrate olive oil directly for the lantern.
+Additional prayers appear in the journal and at the shrine when found. Look for Light in the Nave, Labor in the Choir Gallery and Peace on the Central Walk. The trailer shrine can also consecrate olive oil directly for the lantern.
 
 Each of the olive tree’s six branches bears fruit again one game day after picking. Gather salt by the graveyard gate and sidr by the olive tree or in the graveyard. The Warden also sells salt for 3 gold and sidr for 4. A second salt deposit lies inside the Cistern. Every ingredient needed before the descent is available above ground.
 
