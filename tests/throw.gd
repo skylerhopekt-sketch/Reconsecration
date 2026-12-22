@@ -212,6 +212,21 @@ func run() -> void:
 	await aim(game.eyes.global_position + Vector3.UP + Vector3.FORWARD)
 	await click()
 	check(book.cargo.has(id) and not book.poses.has(id), "A click cannot empty a bag")
+	# A bag upgrade leaves the next pickup in hand until a second input.
+	book.poses[other] = Vector3(.1,9.,0.)
+	game.loose.reset()
+	await pick(other)
+	check(is_instance_valid(game.carried) and game.carried.visible and snap.load_game() and snap.hand == other,
+			"The second slot stays in hand across reload")
+	await aim(game.eyes.global_position+Vector3.FORWARD)
+	await click()
+	check(book.cargo == [id] and book.hand.x < 0 and not book.poses.has(id),"Throw only the held piece")
+	if await settle(other):
+		await pick(other)
+		await click(4,MOUSE_BUTTON_RIGHT)
+		check(book.hand.x < 0 and not is_instance_valid(game.carried) and book.cargo == [id,other],
+				"RMB stows without losing either piece")
+		check(snap.load_game() and snap.hand.x < 0 and snap.cargo == book.cargo,"Reload stowed pieces")
 
 	game.restart()
 	check(book.claim_find(game.catacombs._key), "Discover key")

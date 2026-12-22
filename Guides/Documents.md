@@ -8,6 +8,18 @@ The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the doc
 
 Aim at a paper and press **E**. The sheet opens over the dimmed room. Select earlier titles on the left and turn long pages with the arrow keys or wheel. Press **Esc** to resume. Return through **J** or **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
 
+## Three documents for the Sanshi
+
+These pages in [documents.json](../assets/documents.json) form an independent branch of [the puzzle map](Knot.md#the-three-sanshi-shrines). Keep the prayer and the recipe on separate sheets. Players may reach the Scriptorium first by lift.
+
+| ID | Title | Placement and purpose |
+| --- | --- | --- |
+| `sanshi` | Daoist Sanshi | Near the south entrance to the Nave. Reading the lore enables the concealed offering. |
+| `fu_recipe` | Daoist Fu Charm | On the Archive floor beyond the second brass lock. Discovery opens the workbench recipe and both material supplies. |
+| `fu_prayer` | Consecration of a Fu Charm | On the Scriptorium floor beyond the Choir Gallery. Reading it adds the prayer to **P** and enables consecration. |
+
+Keep each sheet within reach before the shrine on its floor has been cleared. The player can carry an olive or lemon for safe passage. The full quest takes three sheets of yellow paper, three portions of red cinnabar ink and three pieces of fruit. One learned prayer serves all three charms.
+
 ## Appalachian Death Token
 
 The Music Room warning lives in [documents.json](../assets/documents.json) under `death_token`. Keep the page on top of the sheet music files, where players can read it before opening the last door. The eighth key lies in the upper drawer. The warning can be found independently of Coyote’s bargain. Reading it is optional.

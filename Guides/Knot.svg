@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1680" viewBox="0 0 1360 1680" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="2040" viewBox="0 0 1360 2040" role="img" aria-labelledby="title desc">
   <title id="title">The knot · Reconsecration</title>
-  <desc id="desc">Read the eight brass keys in order on the left. The Music Room holds the Death Token warning. Keep still when the eye opens and the bell tolls, then advance in the quiet. Coyote’s altar page reveals two recipes and the Ruqyah prayers. Follow the cotton, water and grave key branches on the right. Restore the temple, wash the great bell and release El Naddaha.</desc>
+  <desc id="desc">Read the eight brass keys in order on the left. The Music Room holds the Death Token warning. Keep still when the eye opens and the bell tolls, then advance in the quiet. Coyote’s altar page reveals two recipes and the Ruqyah prayers. Follow the cotton, water and grave key branches on the right. The Archive holds the Fu recipe and yellow paper. The Scriptorium holds the prayer and red cinnabar ink. Read Daoist Sanshi in the Nave. Offer a lemon or olive with a hidden charm at each shrine. Restore the temple, wash the great bell, clear all three shrines and release El Naddaha. White candles are optional.</desc>
   <style>
     text { fill:#193934; font-family:Arial,Helvetica,sans-serif; }
     .folio { font-size:16px; font-weight:700; letter-spacing:3px; fill:#efcd8c; }
@@ -16,13 +16,13 @@
     .rule { stroke:#d8ceb8; stroke-width:1.4; }
     .white { fill:#fffaf0; }
   </style>
-  <rect width="1360" height="1680" fill="#faf7ed"/>
+  <rect width="1360" height="2040" fill="#faf7ed"/>
   <path d="M0 0h1360v155H0Z" fill="#143b37"/>
   <path d="M0 151h1360" stroke="#c69148" stroke-width="7"/>
   <g id="masthead">
     <text x="60" y="46" class="folio">RECONSECRATION  /  DESIGN MAP</text>
     <text x="57" y="120" class="white" style="font: bold 72px Georgia,serif">The knot</text>
-    <text x="446" y="111" class="white" font-size="24">Eight keys · The great bell · El Naddaha</text>
+    <text x="440" y="111" class="white" font-size="24">Eight keys · The great bell · El Naddaha · The Sanshi</text>
     <g transform="translate(1051 77)" stroke="#efcd8c" fill="none" stroke-width="4">
       <path d="M82 -6H254V8H243V29H226V17H214V29H198V8H82Z"/>
       <path d="M101 -11V13M113 -11V13"/>
@@ -66,7 +66,7 @@
       <text x="114" y="23" class="minor">Lower drawer</text>
       <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
       <text x="370" y="-2" class="title">Archive</text>
-      <text x="370" y="23" class="gate">Water recipe</text>
+      <text x="370" y="23" class="gate">Water and Fu recipes</text>
       <path d="M114 41H588" class="rule"/>
     </g>
     <g transform="translate(0 534)">
@@ -211,11 +211,42 @@
       <tspan x="701" dy="31">click to wash away the eye and its curse.</tspan>
     </text>
   </g>
+  <g id="sanshi">
+    <rect x="120" y="1488" width="1120" height="288" rx="8" fill="#e1eee8"/>
+    <g transform="translate(173 1531) rotate(-10)" stroke="#852e22" stroke-width="2.5" fill="none">
+      <rect x="-16" y="-24" width="32" height="48" rx="2" fill="#efcd8c" stroke="#97672a"/>
+      <path d="M-10-16H10M-7-10H7M0-13V4L-9-2M0 4L9-2M-8 4L0 12L8 4M0 12V18"/>
+    </g>
+    <text x="220" y="1543" class="heading">The three Sanshi shrines</text>
+    <text x="1209" y="1538" text-anchor="end" class="label">ANY ORDER</text>
+    <path d="M153 1565H1207M671 1584V1753" class="rule"/>
+    <text x="153" y="1600" class="gate">Read Daoist Sanshi at the Nave entrance</text>
+    <text x="153" y="1633" class="body">
+      <tspan x="153">Key 2 opens the Archive. Find the Fu recipe</tspan>
+      <tspan x="153" dy="31">and take three sheets of yellow paper.</tspan>
+      <tspan x="153" dy="31">Ride the lift to the second floor. Read the</tspan>
+      <tspan x="153" dy="31">prayer in the Scriptorium and take three</tspan>
+      <tspan x="153" dy="31">portions of red cinnabar ink.</tspan>
+    </text>
+    <text x="701" y="1600" class="gate">East workbench · seal three Fu Charms</text>
+    <text x="701" y="1633" class="body">
+      <tspan x="701">Carry a lemon or olive to keep the worms</tspan>
+      <tspan x="701" dy="31">at bay. Plain fruit buys time. Press E to</tspan>
+      <tspan x="701" dy="31">hide a charm in each offering for a lasting</tspan>
+      <tspan x="701" dy="31">release. Visit the Nave west wall, the</tspan>
+      <tspan x="701" dy="31">Scriptorium east wall and the roof’s east rail.</tspan>
+    </text>
+  </g>
   <g id="ending">
-    <path d="M320 1185v12H80v289h1200v-289H1040v-12M680 1454v54m-9-9 9 9 9-9" class="brass"/>
-    <circle cx="680" cy="1486" r="5" fill="#97672a"/>
-    <rect x="60" y="1516" width="1240" height="74" rx="8" fill="#143b37"/>
-    <text x="680" y="1564" text-anchor="middle" class="heading white">Three threads complete · Reconsecration</text>
-    <text x="680" y="1639" class="body" text-anchor="middle">Consecrated oil bars spirits at half brightness. The song and the omen still reach you.</text>
+    <path d="M320 1185v12H80v611h1200v-611H1040v-12M80 1332h40M1240 1632h40M680 1808v22m-9-9 9 9 9-9" class="brass"/>
+    <g fill="#97672a">
+      <circle cx="80" cy="1332" r="5"/>
+      <circle cx="1280" cy="1632" r="5"/>
+      <circle cx="680" cy="1808" r="5"/>
+    </g>
+    <rect x="60" y="1838" width="1240" height="74" rx="8" fill="#143b37"/>
+    <text x="680" y="1886" text-anchor="middle" class="heading white">Four threads complete · Reconsecration</text>
+    <text x="680" y="1960" class="body" text-anchor="middle">Consecrated oil bars spirits at half brightness. The song and the omen still reach you.</text>
+    <text x="680" y="1998" class="minor" text-anchor="middle">Optional · Buy white candles for 1 gold each at the Warden’s Supplies counter. Press E at any of the 41 vacant candle spots.</text>
   </g>
 </svg>

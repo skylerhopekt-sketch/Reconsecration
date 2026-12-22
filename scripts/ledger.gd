@@ -11,6 +11,7 @@ const Catalog := preload("res://scripts/salvage.gd")
 const Hours := preload("res://scripts/hours.gd")
 const Consecration := preload("res://scripts/consecration.gd")
 const Binding := preload("res://scripts/binding.gd")
+const Sanshi := preload("res://scripts/sanshi_state.gd")
 const SUNRISE := 7.0
 const DUSK := 18.0
 const COURTYARD := 11
@@ -22,6 +23,8 @@ const PILES := 6
 const VERSION := 8
 const BELL_PRICE := 240
 const LANTERN_PRICE := 15
+const WHITE_CANDLE_PRICE := 1
+const WHITE_CANDLE_LIMIT := 41
 const KIT_PRICE := Restoration.KIT_PRICE
 const BENCH_PRICE := Restoration.BENCH_PRICE
 const ORDER_LIMIT := Restoration.ORDER_LIMIT
@@ -63,6 +66,9 @@ var rites := Consecration.new()
 var nile: Binding:
 	get:
 		return rites.nile
+var sanshi: Sanshi:
+	get:
+		return rites.sanshi
 var ward_lit: bool:
 	get:
 		return rites.ward_lit
@@ -85,9 +91,10 @@ var cargo: Array[Vector2i] = []
 var fruit_time: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var harvested := 0
 var _fruit_elapsed := 0.0
-var hand: Vector2i:
-	get:
-		return cargo[0] if levels[1] == 0 and not cargo.is_empty() else Vector2i(-1, -1)
+# One owned piece may be in the hand. Its slot stays reserved until the
+# piece is bagged, sold, offered, reclaimed, put down or thrown.
+const EMPTY_HAND := Vector2i(-1,-1)
+var hand := EMPTY_HAND
 var trash: int = 0
 var scrap: int = 0
 var levels: Array[int] = [0, 0, 0, 0]
@@ -95,6 +102,8 @@ var station: int = COURTYARD
 var bell: bool = false
 var lantern: bool = false
 var lantern_lit: bool = false
+var white_candles := 0
+var relit: Array[Vector2i] = []
 var equipped: int = HAND
 var tool_order: Array[int] = []
 var _wheel_skipped := 0
@@ -191,6 +200,7 @@ func _start() -> void:
 	sack_heads.clear()
 	_stored.clear()
 	cargo.clear()
+	hand = EMPTY_HAND
 	for bin in range(Plan.BINS):
 		var pieces := Plan.seed(bin, rooms)
 		bins.append(pieces)
@@ -204,6 +214,8 @@ func _start() -> void:
 	bell = false
 	lantern = false
 	lantern_lit = false
+	white_candles = 0
+	relit.clear()
 	equipped = HAND
 	tool_order.assign(DEFAULT_TOOL_ORDER)
 	_wheel_skipped = 0
@@ -314,7 +326,7 @@ func finished_work() -> bool:
 
 
 func knots_untied() -> bool:
-	return completed and nile.released and restore.bell_clean
+	return completed and nile.released and restore.bell_clean and sanshi.complete()
 
 
 func progress() -> float:
@@ -363,11 +375,45 @@ func buy_oil() -> bool:
 	return true
 
 
+func buy_white_candle() -> bool:
+	if voyage.away() or white_candles + relit.size() >= WHITE_CANDLE_LIMIT or not can_spend(WHITE_CANDLE_PRICE):
+		return false
+	gold -= WHITE_CANDLE_PRICE
+	white_candles += 1
+	save_game()
+	return true
+
+
+# The socket belongs to the original decor, even if the old candle is now
+# in a drawer, in a sack or lying elsewhere on the floor.
+func _candle_removed(id: Vector2i, bits: Array[int], storage: Dictionary, moved: Dictionary) -> bool:
+	if not Catalog.decor.has(id) or Catalog.kind(id) != "Candle":
+		return false
+	return (bits[id.x] & (1 << id.y)) != 0 or storage.has(id) or moved.has(id)
+
+
+func candle_vacant(id: Vector2i) -> bool:
+	return not relit.has(id) and _candle_removed(id, masks, _stored, poses)
+
+
+func place_white_candle(id: Vector2i) -> bool:
+	if white_candles < 1 or not candle_vacant(id):
+		return false
+	white_candles -= 1
+	relit.append(id)
+	save_game()
+	return true
+
+
 func learn_prayer(id: String) -> bool:
 	if not Consecration.PRAYERS.has(id) or rites.known.has(id):
 		return false
 	var page: String = Consecration.PRAYERS[id].get("document", "")
-	if not page.is_empty() and (not informed("cotton") or not archive.has(page)):
+	if not page.is_empty() and not archive.has(page):
+		return false
+	if page.begins_with("nile_") and not informed("cotton"):
+		return false
+	if page == "fu_prayer" and archive.unread(page):
 		return false
 	rites.known.append(id)
 	save_game()
@@ -398,6 +444,57 @@ func consecrate(id: String, prayers: Array) -> bool:
 
 func blessed(prayer: String) -> bool:
 	return rites.active.has(prayer)
+
+
+func gather_fu(kind: String) -> bool:
+	if not archive.has("fu_recipe") or not sanshi.gather(kind):
+		return false
+	save_game()
+	return true
+
+
+func begin_fu() -> bool:
+	if not archive.has("fu_recipe") or not rites.known.has("fu_prayer"):
+		return false
+	if not sanshi.begin():
+		return false
+	save_game()
+	return true
+
+
+func offering() -> String:
+	var olives := rites.count("olive")
+	if olives > rites.marked("olive"):
+		return "olive"
+	for id in cargo:
+		if id.x == FRUIT:
+			return "lemon"
+	return "olive" if olives > 0 else ""
+
+
+func offer_sanshi(index: int, charmed: bool) -> bool:
+	if index < 0 or index >= sanshi.cleared.size() or sanshi.cleared[index]:
+		return false
+	if charmed and (sanshi.charms < 1 or not archive.has("sanshi") or archive.unread("sanshi")):
+		return false
+	match offering():
+		"olive":
+			rites.consume("supply:olive:", rites.count("olive"), 1)
+			sanshi.olives += 1
+		"lemon":
+			for slot in cargo.size():
+				if cargo[slot].x == FRUIT:
+					_release_slot(cargo[slot])
+					cargo.remove_at(slot)
+					sanshi.lemons += 1
+					break
+		_:
+			return false
+	if charmed:
+		sanshi.charms -= 1
+		sanshi.cleared[index] = true
+	save_game()
+	return true
 
 
 func accept_covenant() -> bool:
@@ -970,6 +1067,8 @@ func _is_scrap(index: int) -> bool:
 
 
 func _release_slot(id: Vector2i) -> void:
+	if hand == id:
+		hand = EMPTY_HAND
 	if _is_scrap(id.x):
 		scrap -= 1
 	else:
@@ -1145,7 +1244,7 @@ func spill(bin: int, id: Vector2i, pose: Vector3) -> bool:
 func throw_hand(id: Vector2i, pose: Vector3) -> bool:
 	if id.x < 0 or hand != id or equipped != HAND or not _valid_pose(pose):
 		return false
-	cargo.pop_front()
+	cargo.erase(id)
 	_release_slot(id)
 	if id.x != FRUIT:
 		masks[id.x] &= ~(1 << id.y)
@@ -1156,12 +1255,28 @@ func throw_hand(id: Vector2i, pose: Vector3) -> bool:
 	return true
 
 
-func clean(index: int, slot: int = -1) -> int:
+func stow_hand() -> bool:
+	if hand.x < 0 or equipped != HAND:
+		return false
+	hand = EMPTY_HAND
+	save_game()
+	return true
+
+
+func _receive(id: Vector2i, by_hand: bool) -> void:
+	cargo.append(id)
+	if by_hand or levels[1] == 0:
+		hand = id
+
+
+func clean(index: int, slot: int = -1, by_hand := false) -> int:
+	if by_hand and hand.x >= 0:
+		return 0
 	if index == FRUIT:
 		var lemon := Vector2i(index,slot)
 		if cargo.size() >= capacity() or not poses.erase(lemon):
 			return 0
-		cargo.append(lemon)
+		_receive(lemon,by_hand)
 		trash += 1
 		save_game()
 		return 1
@@ -1183,7 +1298,7 @@ func clean(index: int, slot: int = -1) -> int:
 		return 0
 	if bin >= 0:
 		_remove_stored(bin, id)
-	cargo.append(id)
+	_receive(id,by_hand)
 	masks[index] |= 1 << slot
 	poses.erase(id)
 	left[index] -= 1
@@ -1197,10 +1312,12 @@ func clean(index: int, slot: int = -1) -> int:
 
 
 # Harvest IDs stay with the fruit after a throw. Branches regrow independently.
-func pick_lemon(index: int) -> bool:
+func pick_lemon(index: int, by_hand := false) -> bool:
+	if by_hand and hand.x >= 0:
+		return false
 	if index < 0 or index >= fruit_time.size() or fruit_time[index] > 0.0 or cargo.size() >= capacity():
 		return false
-	cargo.append(Vector2i(FRUIT, harvested))
+	_receive(Vector2i(FRUIT, harvested),by_hand)
 	harvested += 1
 	trash += 1
 	fruit_time[index] = GROW_TIME
@@ -1380,13 +1497,14 @@ func save_game() -> bool:
 		"robots": robots, "robot_levels": robot_levels, "robot_posts": posts,
 		"rolls_bought": rolls_bought, "bags_left": bags_left, "sack_heads": sacks,
 		"poses": moved, "bell": bell,
+		"white_candles": white_candles, "relit": _piece_rows(relit),
 		"lantern": lantern, "lantern_lit": lantern_lit, "equipped": equipped,
 		"tool_order": tool_order, "wheel_skipped": _wheel_skipped,
 		"claimed_find_ids": claimed_ids,
 		"levels": levels, "left": left, "masks": masks, "most_picked": _most_picked,
 		"sold_find_ids": sold_ids, "keys_held": keys_held, "opened": opened,
 		"entrances": entrances,
-		"bins": containers, "cargo": _piece_rows(cargo)
+		"bins": containers, "cargo": _piece_rows(cargo), "held_slot": cargo.find(hand)+1
 	}
 	# Keep the previous save intact if opening or writing the new file fails.
 	var pending: String = _path + ".tmp"
@@ -1467,7 +1585,7 @@ func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int,
 
 
 func total_earned() -> int:
-	return gold + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + rites.spent() + _spent(levels, bell, lantern, robots, robot_levels, rolls_bought)
+	return gold + (white_candles+relit.size()) * WHITE_CANDLE_PRICE + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + rites.spent() + _spent(levels, bell, lantern, robots, robot_levels, rolls_bought)
 
 
 func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
@@ -1504,22 +1622,39 @@ func _restore_robot_posts(rows: Variant) -> void:
 
 
 # A bad position falls back to the authored spawn. Collection masks always win.
-func _restore_poses(rows: Variant) -> void:
-	poses.clear()
+func _read_poses(rows: Variant, bits: Array[int], storage: Dictionary) -> Dictionary[Vector2i, Vector3]:
+	var moved: Dictionary[Vector2i, Vector3] = {}
 	if not rows is Array:
-		return
+		return moved
 	for row: Variant in rows:
-		if not row is Array or row.size() != 5 or not _within(row[0], masks.size() - 1):
+		if not row is Array or row.size() != 5 or not _within(row[0], bits.size() - 1):
 			continue
 		var pile := int(row[0])
-		if not _within(row[1], units(pile) - 1) or masks[pile] & (1 << int(row[1])):
+		if not _within(row[1], units(pile) - 1) or bits[pile] & (1 << int(row[1])):
 			continue
 		if not _number(row[2]) or not _number(row[3]) or not _number(row[4]):
 			continue
 		var pose := Vector3(row[2], row[3], row[4])
 		var id := Vector2i(pile, int(row[1]))
-		if _valid_pose(pose) and stored(id) < 0 and not poses.has(id):
-			poses[id] = pose
+		if _valid_pose(pose) and not storage.has(id) and not moved.has(id):
+			moved[id] = pose
+	return moved
+
+
+func _read_candles(rows: Variant, bits: Array[int], storage: Dictionary, moved: Dictionary,
+		result: Array[Vector2i]) -> bool:
+	if not rows is Array or rows.size() > WHITE_CANDLE_LIMIT:
+		return false
+	for row: Variant in rows:
+		if not row is Array or row.size() != 2 or not _within(row[0], bits.size() - 1):
+			return false
+		if not _within(row[1], units(int(row[0])) - 1):
+			return false
+		var id := Vector2i(int(row[0]), int(row[1]))
+		if result.has(id) or not _candle_removed(id, bits, storage, moved):
+			return false
+		result.append(id)
+	return true
 
 
 # Each ID may occur once across cargo and all bins. The collected mask
@@ -1658,9 +1793,13 @@ func _restore(state: Dictionary) -> bool:
 	var new_cargo: Array[Vector2i] = []
 	if not _read_pieces(state.get("cargo"), limit, true, new_masks, seen, new_cargo, picks):
 		return false
+	# Legacy saves stored a held piece implicitly before the first bag.
+	var held_slot: Variant = state.get("held_slot",new_cargo.size() if new_levels[1] == 0 else 0)
+	if not _within(held_slot,new_cargo.size()):
+		return false
 	var held_scrap := 0
 	# Thrown fruit may be collected out of harvest order. Each harvest
-	# is either carried, resting on a floor or present on a sale receipt.
+	# is carried, resting on a floor, sold or offered at a shrine.
 	var fallen: Variant = state.get("fallen", [])
 	if not fallen is Array:
 		return false
@@ -1824,7 +1963,18 @@ func _restore(state: Dictionary) -> bool:
 	var new_rites := Consecration.new()
 	if state.has("rites") and not new_rites.read(state.rites, new_lantern, new_lantern_lit):
 		return false
+	var new_poses := _read_poses(state.get("poses"), new_masks, new_stored)
+	var new_relit: Array[Vector2i] = []
+	if not _read_candles(state.get("relit", []), new_masks, new_stored, new_poses, new_relit):
+		return false
+	if not _within(state.get("white_candles", 0), WHITE_CANDLE_LIMIT - new_relit.size()):
+		return false
+	var new_candles := int(state.get("white_candles", 0))
+	sold_fruit -= new_rites.sanshi.lemons
+	if sold_fruit < 0:
+		return false
 	var spent := dial.bought * Hours.PRICE + transit.spent() + workshop.spent() + new_rites.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_refits, new_rolls)
+	spent += (new_candles + new_relit.size()) * WHITE_CANDLE_PRICE
 	# Sorting bonuses were earned at the rank held on each sale.
 	var max_bonus := sold_count * int(tools[2]["values"][new_levels[2]])
 	if not _within(state.get("sorting_gold"), max_bonus):
@@ -1839,7 +1989,7 @@ func _restore(state: Dictionary) -> bool:
 		if not state.rites.nile.has("recipes") and not journal.collected.has("nile_oil"):
 			journal = journal.duplicate(true)
 			journal.collected.append("nile_oil")
-	if not new_rites.nile.valid_history(journal):
+	if not new_rites.nile.valid_history(journal) or not new_rites.sanshi.valid_history(journal):
 		return false
 	# Earlier saves may have the recipe or rite without a prayer-book entry.
 	# Preserve learned order and append only prayers whose papers were found.
@@ -1847,10 +1997,11 @@ func _restore(state: Dictionary) -> bool:
 		var page: String = Consecration.PRAYERS[prayer].get("document", "")
 		if page.is_empty():
 			continue
+		var learned: bool = journal.read.has(page) if page == "fu_prayer" else journal.collected.has(page)
 		if new_rites.known.has(prayer):
-			if not journal.collected.has(page):
+			if not learned:
 				return false
-		elif journal.collected.has(page):
+		elif learned:
 			new_rites.known.append(prayer)
 	if not archive.restore(journal):
 		return false
@@ -1873,6 +2024,7 @@ func _restore(state: Dictionary) -> bool:
 	sack_heads = new_heads
 	_stored = new_stored
 	cargo = new_cargo
+	hand = cargo[int(held_slot)-1] if held_slot else EMPTY_HAND
 	_most_picked = peak
 	_sorting_gold = int(state["sorting_gold"])
 	levels = new_levels
@@ -1880,6 +2032,8 @@ func _restore(state: Dictionary) -> bool:
 	bell = new_bell
 	lantern = new_lantern
 	lantern_lit = new_lantern_lit
+	white_candles = new_candles
+	relit = new_relit
 	equipped = new_equipped
 	_read_tool_order(state.get("tool_order"))
 	var skipped: Variant = state.get("wheel_skipped", 0)
@@ -1889,7 +2043,7 @@ func _restore(state: Dictionary) -> bool:
 	sold = new_sold
 	left = new_left
 	masks = new_masks
-	_restore_poses(state.get("poses"))
+	poses = new_poses
 	poses.merge(drops)
 	gold = int(state["gold"])
 	trash = held_trash

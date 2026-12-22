@@ -5,7 +5,7 @@ Esc opens controls and menus. Move with WASD, run with Shift, look with
 the mouse. Space jumps. Scroll through owned items or press Tab for your inventory.
 
 Hand         Left click takes a piece. Click again to throw it.
-             Right click nudges loose debris.
+             Right click bags the held piece. With an empty hand it nudges debris.
 Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
 Bag roll     Left click a clump to bag it. Right click a sack to untie it.
@@ -22,6 +22,18 @@ The Warden sells refills for 5 gold. The lamp holds twenty minutes.
 A day lasts 16 minutes. Press X to find the Warden.
 New items appear in his shop as you unlock them.
 
+Before entering the Nave, carry an olive or lemon. The worms at the
+three Sanshi shrines devour anyone who approaches empty-handed. The
+lantern ward also protects you. Press E to feed them plain fruit. They
+grow hungry again once you move more than four metres away.
+
+Read Daoist Sanshi near the south doors. Find the Fu Charm recipe in the
+Archive and its prayer in the Scriptorium. With the recipe, press E for
+yellow paper in the Archive and red cinnabar ink in the Scriptorium.
+Prepare and seal three charms at the east workbench. Press E to hide
+one charm in a lemon or olive at each shrine. Look in the Nave, the
+Scriptorium and on the roof. Check I > Offerings for progress.
+
 Follow the Nave north to the sanctuary altar. Extinguish any ward with
 G before approaching Coyote. Press E, Space or click to continue. Use
 the left arrow to revisit a line. Read the sheet he leaves on the altar.
@@ -32,7 +44,7 @@ your ear protection and your bowl. You can also reach the kit from
 the shrine. Q returns a heavy burden to the winch.
 
 The Recipes tab at the east workbench shows recipes you have found.
-Each one includes its prayer. You can add other prayers as you work.
+The oil and water sheets include their prayers. You can add others.
 For the water recipe, consecrate rock salt, sidr leaves and font water
 separately at the shrine. Mix them at the bench, then bless the bowl.
 Once you find Ruqyah, press P to open any of its four sections.
@@ -41,6 +53,10 @@ Press E to pick olives east of the workbench. Each grows back in a day.
 Press E at the trailer press to turn three olives into one flask of oil.
 The Warden's Supplies counter offers olive oil, rock salt and sidr leaves.
 Open Tab > Pouch to check your stock.
+
+White candles cost 1 gold each at the Warden's Supplies counter. Remove
+an old candle, then press E at its empty spot to place a white one.
+All 41 replacements are optional and stay in place between visits.
 
 Press P for prayers. You begin with the Lord's Prayer. Aim at a page
 bearing a cross and press E to learn another. At the shrine to Jesus Christ
@@ -129,8 +145,8 @@ Aim at a special find and
 press E to take it immediately, even with a full bag and trash all around
 it. Keep or sell any of the 25 finds from the journal.
 All 2,684 pieces, 157 washable marks and 36 repairs count toward 100%.
-To complete reconsecration, settle your cargo, lift the curse of the great
-bell and release El Naddaha.
+To complete reconsecration, settle your cargo, clear all three Sanshi
+shrines, lift the curse of the great bell and release El Naddaha.
 The restored temple stays open for exploration.
 
 The game saves automatically in

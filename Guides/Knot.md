@@ -1,8 +1,8 @@
 # The knot
 
-**Design map · full spoilers** &nbsp; [Open the one-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [The bell](#appalachian-death-token) · [Required pages](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
+**Design map · full spoilers** &nbsp; [Open the one-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Sanshi](#the-three-sanshi-shrines) · [The bell](#appalachian-death-token) · [El Naddaha](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
 
-Three threads meet at the ending. Restore the fabric of the temple, wash the eye from the great bell and break the binding that holds El Naddaha far from the Nile. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
+Four threads meet at the ending. Restore the fabric of the temple, drive the Sanshi from three shrines, wash the eye from the great bell and break the binding that holds El Naddaha far from the Nile. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
 
 ## Where the paths meet
 
@@ -12,7 +12,8 @@ flowchart TD
     court --> nave["South doors · Nave"]
     court --> key["Find XVIII · Grave Robber’s Key"]
     court --> supplies["Warden, trees and shrine"]
-    nave --> brass["Eight brass keys"]
+    nave --> key2["Keys 1 and 2"]
+    key2 --> brass["Keys 3 through 8"]
     nave --> coyote["Sanctuary altar · Coyote’s bargain"]
     coyote --> altar["Pick up El Naddaha at the altar"]
     nave --> lift["Lift · upper floor and roof"]
@@ -22,6 +23,15 @@ flowchart TD
     vaults --> access
     access --> restored["Restore temple and settle cargo"]
     supplies --> restored
+    nave --> lore["Read Daoist Sanshi"]
+    key2 --> recipe["Archive · Fu recipe and paper"]
+    lift --> script["Scriptorium · prayer and ink"]
+    recipe --> charms["Seal three Fu Charms"]
+    script --> charms
+    charms --> offerings["Hide one charm in each fruit"]
+    supplies --> offerings
+    lore --> offerings
+    offerings --> clear["Exorcise all three shrines"]
     brass --> crossing["Cross the Bell Chamber"]
     crossing --> wash["Wash the eye from the bell"]
     supplies --> wash
@@ -33,6 +43,8 @@ flowchart TD
     restored --> finish["Reconsecration"]
     release --> finish
     wash --> finish
+    clear --> finish
+    supplies -.-> candles["Replace old candles with white ones"]
 ```
 
 ## The eight brass keys
@@ -63,6 +75,52 @@ Press **E** to search, take the key, then operate its door. The keyring works wi
 | Either mausoleum marked XVIII | Claim the Grave Robber’s Key, find XVIII (`key`, index 17) at courtyard pile 66 | Both stairs lead to the Burial Chapel (19), Ossuary to the west (20) and Cistern to the east (21) |
 
 **The grave key can come first.** Clearing pile 66 reveals a marker. The discovery itself opens both gates, even after a sale for 75 gold. The chapel handwheel runs the gas lamps. The cistern has its own drain valve.
+
+## The three Sanshi shrines
+
+Before entering the Nave, pick an olive in the courtyard or a lemon inside the graveyard gate. **Carry at least one fruit near a hungry shrine.** The worms devour anyone who approaches empty-handed. A lit lantern ward also holds them back. Keep the last fruit until you can withdraw safely.
+
+The three pages can be found in any order, independently of Coyote. Key 2 opens the earliest route to a finished charm. The lift and the gallery doors are available from the start.
+
+| Page ID | Where to look | What it unlocks |
+| --- | --- | --- |
+| `sanshi` | Nave · near the south entrance | Read **Daoist Sanshi** to learn the spirits’ weakness and conceal a charm in an offering. |
+| `fu_recipe` | Archive · floor · key 2 | **Daoist Fu Charm** opens the workbench recipe and the supplies of yellow paper and red cinnabar ink. |
+| `fu_prayer` | Scriptorium · floor · second floor | Read **Consecration of a Fu Charm** to learn the prayer that seals the written charm. |
+
+```mermaid
+flowchart TD
+    archive["Key 2 · Archive"] --> recipe["Find Daoist Fu Charm"]
+    recipe --> paper["Take yellow paper in the Archive"]
+    recipe --> ink["Take cinnabar ink in the Scriptorium"]
+    lift["Lift and gallery doors"] --> ink
+    lift --> prayer["Read the Scriptorium prayer"]
+    paper --> bench["Write a charm at the workbench"]
+    ink --> bench
+    prayer --> bench
+    bench --> seal["Seal it with the Fu prayer"]
+    lore["Read Daoist Sanshi in the Nave"] --> offering["Hide a charm in fruit"]
+    seal --> offering
+    olive["Courtyard olive"] -->|or| fruit["Carry one fruit"]
+    lemon["Graveyard lemon"] -->|or| fruit
+    fruit --> offering
+    fruit -.-> feed["Plain fruit buys time"]
+    offering --> one["Clear one shrine permanently"]
+    one -->|Shrines remain| bench
+    one -->|All three clear| done["Sanshi exorcised"]
+```
+
+1. **Gather supplies.** Press **E** once per sheet of yellow paper in the Archive and once per portion of red cinnabar ink in the Scriptorium. Both supplies are free and renewable. Carry up to three of each. If you find the prayer first, return for ink after finding the recipe.
+2. **Prepare three charms.** At the east courtyard workbench, open **Recipes**. Each charm takes one sheet, one portion of ink and the Fu prayer. Finish the consecration before starting another. If interrupted, resume the same draft. Opening it again preserves your remaining supplies.
+3. **Offer in any order.** Press **E** at a shrine and choose to hide one consecrated charm in the fruit. Each offering consumes one fruit and one charm. Check **I → Offerings** for progress.
+
+| Floor | Shrine | Approach |
+| --- | --- | --- |
+| First | Nave | West wall near the south doors |
+| Second | Scriptorium | East wall beyond the Choir Gallery |
+| Roof | Nave Roof | East rail, accessible from the top lift stop |
+
+**Plain fruit** feeds the worms until you move more than four metres away. They hunger again on your return. The game spends an ordinary olive first, then a carried lemon, then a blessed olive. A lemon left on the ground offers no protection. Offered lemons earn no gold. If you run out, lemons return after two minutes of play and olives after a game day. Both trees are outside the temple.
 
 ## Appalachian Death Token
 
@@ -173,7 +231,7 @@ Pour at the north lip of the cistern and use the valve on that rim. Once the wat
 
 ## Restoration and supplies
 
-The restoration meter measures 3,888 points. Washing the eye from the bell and freeing El Naddaha are separate requirements for the ending. Sell or reclaim the last remaining salvage in hand, bag or sacks. Fruit can stay in the bag.
+The restoration meter measures 3,888 points. Clearing all three Sanshi shrines, washing the eye from the bell and freeing El Naddaha are separate requirements for the ending. Sell or reclaim the last remaining salvage in hand, bag or sacks. Fruit can stay in the bag.
 
 | Required work | How to proceed | Points |
 | --- | --- | ---: |
@@ -189,6 +247,7 @@ Reclaim matching cargo or order missing materials through the Warden at 45 gold 
 | Upgrades | Bag I then II unlocks Broom I. Broom I unlocks scrap sorting. Broom II unlocks Warden range. Range II allows dispatch to reachable ground-floor stations. A locked destination requires its key. |
 | Robots | Reach 25% restoration once. The first costs 420 gold and the second costs 680. Carry a robot down a mausoleum stair to let it patrol the vaults. |
 | Survey Bell | At 50% restoration the Warden offers it for 240 gold. The tower bells are separate instruments. |
+| White candles | Buy white candles for 1 gold each under **Warden → Supplies**. Press **E** at an empty candle position. Each of the 41 intact candles leaves one position when removed. Spent tapers are excluded. Replacements persist and leave the restoration meter unchanged. |
 
 ## Keeping the knot solvable
 

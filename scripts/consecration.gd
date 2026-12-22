@@ -5,6 +5,7 @@ extends RefCounted
 const Hours := preload("res://scripts/hours.gd")
 const Restoration := preload("res://scripts/restoration.gd")
 const Binding := preload("res://scripts/binding.gd")
+const Sanshi := preload("res://scripts/sanshi_state.gd")
 const OLIVES_PER_FLASK := 3
 const WARD_TIME := 240.0
 const MAX_STOCK := 256
@@ -42,6 +43,10 @@ const PRAYERS := {
 		"name":"Ruqyah Prayers", "source":"Bell Chamber", "document":"nile_funeral",
 		"text":"", "effect":"Perform the rite at the chapel bier."
 	},
+	"fu_prayer": {
+		"name":"Consecration of a Fu Charm", "source":"Scriptorium", "document":"fu_prayer",
+		"text":"", "effect":"Seal a Fu Charm to hide inside an offering."
+	},
 	"labor": {
 		"name":"Prayer for Labor", "source":"Psalm 90:17",
 		"text":"And let the beauty of the LORD our God be upon us. And establish thou the work of our hands upon us. Yea, the work of our hands establish thou it.",
@@ -61,11 +66,12 @@ var burned := 0
 var ward_fuel := 0.0
 var ward_lit := false
 var nile := Binding.new()
+var sanshi := Sanshi.new()
 
 
 func count(kind: String) -> int:
 	match kind:
-		"olive": return harvested - pressed * OLIVES_PER_FLASK
+		"olive": return harvested - pressed * OLIVES_PER_FLASK - sanshi.olives
 		"olive_oil": return pressed + int(bought.get(kind, 0)) - burned - int(nile.anointed)
 		"rock_salt", "sidr":
 			return int(bought.get(kind, 0)) + collected.values().count(kind) - int(nile.mixed or nile.purified)
@@ -146,6 +152,8 @@ func _stack(rows: Array[Dictionary], prefix: String, label: String, quantity: in
 
 func items(book) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
+	if sanshi.pending:
+		_item(rows, "fu_charm", "Fu Charm", "Supplies", "fu_charm")
 	if nile.water:
 		_item(rows, "water", "Bowl of water", "Supplies", "water")
 	if nile.mixed:
@@ -198,6 +206,8 @@ func _valid_prayers(prayers: Variant) -> bool:
 func apply_to(book, id: String, prayers: Array) -> bool:
 	if not _valid_prayers(prayers):
 		return false
+	if id == "fu_charm":
+		return prayers.has("fu_prayer") and sanshi.seal()
 	if id in ["water", "bowl", "cotton"] and not book.informed(id):
 		return false
 	var selected: Array[String] = []
@@ -245,7 +255,7 @@ func sync(book) -> void:
 func snapshot() -> Dictionary:
 	return {"known":known, "marks":marks, "collected":collected, "bought":bought,
 		"olive_time":olive_time, "harvested":harvested, "pressed":pressed, "burned":burned,
-		"ward_fuel":ward_fuel, "ward_lit":ward_lit, "nile":nile.snapshot()}
+		"ward_fuel":ward_fuel, "ward_lit":ward_lit, "nile":nile.snapshot(), "sanshi":sanshi.snapshot()}
 
 
 func _amount(n: Variant, maximum: float) -> bool:
@@ -287,6 +297,11 @@ func read(data: Variant, lantern: bool, ordinary_lit: bool) -> bool:
 	burned = int(data.burned)
 	# Earlier v8 saves predate the cistern. A new quest starts empty there.
 	if data.has("nile") and not nile.read(data.nile):
+		return false
+	if data.has("sanshi") and not sanshi.read(data.sanshi):
+		return false
+	# Sealing always consumes the draft. It never carries a passive blessing.
+	if marks.has("fu_charm"):
 		return false
 	if marks.has("cotton") and not nile.cotton or marks.has("water") and not nile.water or marks.has("bowl") and not nile.mixed:
 		return false

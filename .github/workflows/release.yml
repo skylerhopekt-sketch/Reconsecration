@@ -58,7 +58,7 @@ jobs:
             --script res://tests/hand_reel.gd -- --frames "$frames" &
           reel_pid=$!
           trap 'kill "$reel_pid" 2>/dev/null || true' EXIT
-          for check in binding knot coyote voice naddaha death_token courtyard consecration shrine_menu economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs exterior_doors crypt_wings throw robot_upgrades field_arms crypt_robots broom_pose hand_pickup; do
+          for check in binding knot coyote voice naddaha death_token sanshi white_candles courtyard consecration shrine_menu economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs exterior_doors crypt_wings throw robot_upgrades field_arms crypt_robots broom_pose hand_pickup; do
             timeout 360 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
           done

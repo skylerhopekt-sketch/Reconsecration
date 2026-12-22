@@ -18,5 +18,65 @@
         0
       ]
     }
+  },
+  {
+    "id": "sanshi",
+    "kind": "document",
+    "title": "Daoist Sanshi",
+    "byline": "",
+    "date": "",
+    "body": "In Daoism, Sanshi (三屍, literally \"Three Corpses\" and also linked to sanchong / \"Three Worms\") refers to three internal spirits or entities believed to inhabit the human body from birth, draining vitality, stirring desires or illness, and working against a person's longevity and spiritual cultivation.\n\nThey are frequently associated with cravings, emotional turbulence, and mental distraction that pull a practitioner away from stillness and clarity.\n\nIn traditional lore, they ascend on specific days (such as gengshen / kōshin days) to report a person's faults or misdeeds to heavenly or underworld authorities, shortening lifespan as a result.\n\nOccasionally, a developed occult practitioner will project their Sanshi into a different vessel and feed them offerings, effectively bypassing divine judgement and ensuring their own longevity.\n\nSanshi are highly protective of their own survival due to their parasitic nature. It is said that they are not smart, and can be tricked according to their nature.",
+    "placement": {
+      "position": [
+        1.15,
+        0.04,
+        -2.24
+      ],
+      "rotation": [
+        0,
+        14,
+        0
+      ]
+    }
+  },
+  {
+    "id": "fu_recipe",
+    "kind": "document",
+    "title": "Daoist Fu Charm",
+    "byline": "",
+    "date": "",
+    "body": "Yellow paper, red cinnabar ink, and the consecration prayer.\n\nMay be placed inside an offering to covertly exorcise as needed.",
+    "placement": {
+      "position": [
+        -14,
+        0.052,
+        -23.25
+      ],
+      "rotation": [
+        0,
+        -13,
+        0
+      ]
+    }
+  },
+  {
+    "id": "fu_prayer",
+    "kind": "document",
+    "title": "Consecration of a Fu Charm",
+    "byline": "",
+    "date": "",
+    "body": "In the Exalted Name of the Jade Emperor and the Higher Way,\n\nMay this charm exorcise maligned and unbalanced influence,\n\nAnd bring balance to the world,\n\nSwiftly, swiftly, in accordance with celestial law.",
+    "placement": {
+      "position": [
+        -18.5,
+        5.62,
+        -18.6
+      ],
+      "rotation": [
+        0,
+        8,
+        0
+      ]
+    }
   }
 ]

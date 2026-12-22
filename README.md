@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. Outside the office, a machine in a crusader’s helm turns to watch you.
 
-This Godot preview includes the courtyard, Coyote’s bargain and El Naddaha’s binding. It reads v8 saves and keeps the previous file with a `.pre-courtyard` or `.pre-cistern` suffix on first load. The downloads below are the earlier release.
+This Godot preview includes the courtyard, Coyote’s bargain, El Naddaha’s binding, the three Sanshi shrines and white candles. It reads v8 saves and keeps the previous file with a `.pre-courtyard` or `.pre-cistern` suffix on first load. The downloads below are the earlier release.
 
 **[Windows 1.0.1](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Project.zip)**
 
@@ -16,7 +16,7 @@ Extract the Windows ZIP, open **Reconsecration.exe** and press **Enter**. The un
 
 You wake in the trailer office on the west side of the courtyard at **04:30**. Face the bed on your right and press **E** to sleep until **07:00**. The bed is available from 18:00 until morning. A full day and night pass in **16 minutes** of play. Black candles ring the chalk drawing by the altar. One candle pays for your first bag.
 
-1. Equip **Hand** and left-click a loose object. You can carry one piece to start. Click again to throw it where you’re looking. Aim at the Warden to sell it.
+1. Equip **Hand** and left-click a loose object. The piece stays in your hand at every bag rank. Right-click to bag it or left-click again to throw it where you’re looking. Your first carrying slot holds one piece. Aim at the Warden to sell it.
 2. Follow the gold arrow to the Warden by the trailer stairs. He turns to face you and stays at his post. Aim at his armor and **left-click** to sell as much cargo as his hold can take. This works with any tool equipped.
 3. Aim at him and press **E** to shop with your remaining cargo intact. Buy **Bag I** for 5 gold to carry five pieces. **Bag II** costs 14, doubles capacity to ten and unlocks the first broom for 20.
 4. Press **Tab** to inspect your hand, equipment, cargo, prices and crafting materials. The 39 ordinary item types have distinct base prices. A paper cup brings 1 gold, a candle 5 and reading glasses 27. Hover over an item picture for a closer look.
@@ -25,13 +25,21 @@ The shop opens with the bag, lantern, wash kit and Warden hold. New branches app
 
 The **lantern** costs **15 gold** and arrives lit with ten minutes of lamp oil. Middle-click or select the lantern slot to toggle the flame. Only a lit lantern burns oil. The clock and remaining burn time appear beneath the area name. At ten minutes or less, the Warden can sell you another ten-minute flask for **5 gold**. A full reserve lasts twenty minutes. Time of day and oil consumption pause in menus.
 
+## The three Sanshi shrines
+
+Before you open the south doors, **carry an olive or a lemon**. Worm spirits guard the heaps of fruit in the Nave, the Scriptorium and on the roof. They devour anyone who draws near empty-handed. The lantern ward keeps them at bay. Press **E** to leave plain fruit for safe passage. The worms grow hungry again once you move more than four metres away.
+
+Look near the south entrance for **Daoist Sanshi**. Find the Fu Charm recipe in the Archive and its prayer in the Scriptorium. Once you have the recipe, take yellow paper in the Archive and red cinnabar ink in the Scriptorium. Press **E** for each portion. You can carry three of each.
+
+Use **Recipes** at the east courtyard workbench to prepare and consecrate a charm. Press **E** at a shrine and hide the charm in a lemon or olive. Each of the three shrines takes one fruit and one charm. Clear them in any order. **I → Offerings** tracks your progress.
+
 ## The bargain in the Sanctuary
 
 Follow the Nave north to the altar. Approach Coyote between the candles to begin. **G** extinguishes a ward that keeps him away. Press **E**, **Space** or click to advance the conversation. Use **←** to revisit a line.
 
 When the glow fades, step up to the altar. Press **E** to read the page he leaves behind. A gold seal marks each page of this story. Each discovery opens over the room and stays in your journal. Press **Esc** to resume, **J** to return to your documents and **I** to open your field kit. The kit tracks your ear protection, bowl and search for the remaining pages.
 
-Each recipe sheet teaches a prayer. The Nave sheet gives you **Consecration of Olive Oil** and the Archive sheet gives you **Consecration of Water**. Press **J** to review the instructions or **P** to read the prayers. Both prayers also appear at the trailer shrine.
+Each of the two recipes for El Naddaha teaches a prayer. The Nave sheet gives you **Consecration of Olive Oil** and the Archive sheet gives you **Consecration of Water**. Press **J** to review the instructions or **P** to read the prayers. Both prayers also appear at the trailer shrine.
 
 The **Recipes** tab is always open to you at the east courtyard workbench, even before you buy the restoration tools. It lists only recipes you’ve found. Each shows its full prayer and automatically includes it in the blessing. You can add other prayers you’ve learned.
 
@@ -65,7 +73,7 @@ Scroll the **wheel** to cycle through tools. In **Tab → Inventory**, use the a
 
 | In hand | Left click | Right click |
 | --- | --- | --- |
-| Hand | Take one loose object or throw the one in your hand | Nudge one object forward |
+| Hand | Take one loose object or throw the one in your hand | Stow the held piece, or nudge with an empty hand |
 | Broom | Push debris along the floor | Sweep debris into your bag |
 | Survey Bell | Mark accessible work | Silence the bell and dismiss its mark |
 | Bag roll | Tie a clump together | Untie a sack on the floor |
@@ -77,7 +85,9 @@ Hold either broom button for repeated strokes. A tin skitters over marble. A wat
 
 ## Restoring the temple
 
-The **Temple restoration** meter reaches 100% at **3,888 points**. Full reconsecration also requires settling the remaining cargo, lifting the curse of the great bell and releasing El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
+The **Temple restoration** meter reaches 100% at **3,888 points**. Full reconsecration also requires settling the remaining cargo, clearing all three Sanshi shrines, lifting the curse of the great bell and releasing El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
+
+**White candles** cost **1 gold** each at **Warden → Supplies**. Remove an old candle, then aim at the empty spot and press **E** to set a white candle there. The temple has 41 such positions. Spent tapers count as salvage only. Replacing candles is optional, and the game remembers each one.
 
 | Work | Count | Points each | Total |
 | --- | ---: | ---: | ---: |

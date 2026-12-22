@@ -74,7 +74,7 @@ var broom_equipped: bool:
 var papers := preload("res://scripts/papers.gd").new()
 var document_id := ""
 var discovery_id := ""
-const RECIPE_PRAYERS := {"oil":"oil_blessing", "water":"water_blessing"}
+const RECIPE_PRAYERS := {"oil":"oil_blessing", "water":"water_blessing", "fu":"fu_prayer"}
 var recipe_item := ""
 var _returned_load := false
 var focus_paper := ""
@@ -103,6 +103,9 @@ var naddaha := preload("res://scripts/naddaha.gd").new()
 var coyote := preload("res://scripts/coyote.gd").new()
 const FONT_RIM := Vector3(14,1.34,-27.38)
 var bells := preload("res://scripts/bells.gd").new()
+var sanshi := preload("res://scripts/sanshi.gd").new()
+var white_candles := preload("res://scripts/white_candles.gd").new()
+var candle_id := Vector2i(-1,-1)
 var death_token := preload("res://scripts/death_token.gd").new()
 const BELL_EYE := -2
 var washing := preload("res://scripts/washing.gd").new()
@@ -828,8 +831,12 @@ func _ready() -> void:
 	doors.setup(self)
 	add_child(storage)
 	storage.setup(self)
+	add_child(sanshi)
+	sanshi.setup(self)
 	add_child(loose)
 	loose.setup(self)
+	add_child(white_candles)
+	white_candles.setup(self)
 	repairs.prepare(get_node("Architecture"))
 	for site in [washing, repairs]:
 		add_child(site)
@@ -1022,6 +1029,7 @@ func die_at_bell() -> void:
 
 
 func _wake_after_death(message: String) -> void:
+	sanshi.reset()
 	_release_actions()
 	if robots.held >= 0:
 		robots.reset()
@@ -1049,6 +1057,8 @@ func restart() -> void:
 	coyote.reset()
 	bells.silence_great_bell()
 	death_token.reset()
+	sanshi.reset()
+	white_candles.reset()
 	_sunlight()
 	basket.fill(0)
 	orchard.refresh()
@@ -1160,6 +1170,8 @@ func _sleep() -> void:
 
 
 func recipe_prayer() -> String:
+	if recipe_item == "fu_charm":
+		return RECIPE_PRAYERS.fu
 	if recipe_item == "bowl":
 		return RECIPE_PRAYERS.water
 	if recipe_item.begins_with("supply:olive_oil:"):
@@ -1330,7 +1342,11 @@ func _completion() -> String:
 		return "Restoration complete   ·   Deliver the remaining salvage"
 	if not book.restore.bell_clean:
 		return "Restoration complete   ·   Blood still stains the great bell"
-	return "Temple reconsecrated   ·   100%" if book.knots_untied() else "Restoration complete   ·   The cistern binding remains"
+	if not book.nile.released:
+		return "Restoration complete   ·   The cistern binding remains"
+	if not book.sanshi.complete():
+		return "Restoration complete   ·   %d Sanshi still bound" % book.sanshi.cleared.count(false)
+	return "Temple reconsecrated   ·   100%"
 
 
 func _restored(message: String) -> void:
@@ -1346,12 +1362,15 @@ func _restored(message: String) -> void:
 
 
 func begin_recipe(kind: String) -> void:
-	if mode != "recipes" or not workbench.under_reticle() or not book.informed(kind):
+	if mode != "recipes" or not workbench.under_reticle() or (kind != "fu" and not book.informed(kind)):
 		return
 	recipe_item = ""
 	if not book.rites.known.has(RECIPE_PRAYERS.get(kind, "")):
 		return
 	match kind:
+		"fu":
+			if book.begin_fu():
+				recipe_item = "fu_charm"
 		"oil":
 			for slot in range(1,book.rites.count("olive_oil")+1):
 				var id := "supply:olive_oil:%d" % slot
@@ -1497,10 +1516,18 @@ func _focus_interaction() -> void:
 	if naddaha.hauling():
 		focus_kind = naddaha.focus()
 		return
-	focus_paper = papers.focus() if level == 0 else ""
+	focus_paper = papers.focus()
 	if not focus_paper.is_empty():
 		focus_kind = "document"
 		return
+	focus_kind = sanshi.focus()
+	if focus_kind:
+		return
+	if level == 0:
+		candle_id = white_candles.focus()
+		if candle_id.x >= 0 and (book.white_candles > 0 or not _at_font()):
+			focus_kind = "taper"
+			return
 	if _at_font():
 		focus_kind = "font"
 		return
@@ -1594,6 +1621,14 @@ func interact() -> void:
 	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document","bed","press","shrine"]:
 		gear.action("turn" if focus_kind in ["door","catacombs"] else "open")
 	match focus_kind:
+		"sanshi","paper","ink":
+			sanshi.interact(focus_kind)
+		"taper":
+			if candle_id == white_candles.focus() and white_candles.place(candle_id):
+				gear.action("set")
+				play("ignite",-7,1.21)
+				notify("White candle lit   ·   %d of %d" % [book.relit.size(),Ledger.WHITE_CANDLE_LIMIT])
+				focus_kind = ""
 		"font":
 			if _at_font() and book.fill_bowl():
 				play("paper1",-6,.72)
@@ -1763,6 +1798,10 @@ func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"sanshi","paper","ink":
+			return sanshi.label(focus_kind)
+		"taper":
+			return "E   ·   Place white candle   ·   %d left" % book.white_candles if book.white_candles else "Empty wick stand   ·   White candles at the Warden"
 		"font":
 			if not book.informed("water"):
 				return "Baptismal font   ·   Find the water recipe in the Archive"
@@ -1831,7 +1870,7 @@ func prompt() -> String:
 				return "Warden   ·   Deposit %d for %d gold" % [mini(book.cargo.size(),book.voyage.space()),book.price(book.voyage.space())]
 			return "Warden   ·   Equipment and upgrades"
 	if book.equipped == Ledger.HAND and book.hand.x >= 0:
-		return "Throw   ·   " + book.title(book.hand)
+		return "LMB   Throw     ·     RMB   Bag     ·     " + book.title(book.hand)
 	if warden.moving and guide_warden:
 		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
 	if target >= 0 and target_slot >= 0:
@@ -1929,7 +1968,7 @@ func _throw_hand() -> void:
 	_clear_hand()
 	if id.x != Ledger.FRUIT:
 		size_pile(id.x)
-	gear.fill_ratio(0.)
+	gear.fill_ratio(float(book.cargo.size()) / book.capacity())
 	play("brush", -11, 1.42)
 	toast = ""
 	delivery_requested = false
@@ -1952,7 +1991,7 @@ func _lift(i: int, slot: int, brushing: bool, resumed: bool = false, from_tree: 
 		prop.global_position = storage.point(active_bin)
 	elif focus_kind == "robot" and not resumed:
 		prop.global_position = robots.point(focus_index)
-	var in_hand := book.levels[1] == 0
+	var in_hand := book.hand == Vector2i(i,slot) or (from_tree and book.hand == Vector2i(i,book.harvested-1))
 	if in_hand:
 		_clear_hand()
 		carried = prop
@@ -1978,7 +2017,7 @@ func collect(index: int) -> int:
 	var hits := _candidates(false, false)
 	if hits.is_empty() or hits[0].x != index:
 		return 0
-	return _gather(hits, false)
+	return _gather(hits, false, true)
 
 
 func sweep(push: bool = true) -> int:
@@ -1996,12 +2035,12 @@ func sweep(push: bool = true) -> int:
 	return _gather(hits, true)
 
 
-func _gather(hits: Array[Vector2i], brushing: bool) -> int:
+func _gather(hits: Array[Vector2i], brushing: bool, by_hand := false) -> int:
 	var had_offer := book.bell_unlocked()
 	var count := 0
 	for hit in hits:
 		var i := hit.x
-		if book.clean(i, hit.y) == 0:
+		if book.clean(i, hit.y, by_hand) == 0:
 			break
 		loose.motion.remove(hit)
 		count += 1
@@ -2063,7 +2102,7 @@ func sell() -> void:
 		size_pile(i,false)
 	delivery_requested = false
 	warden.paid()
-	if is_instance_valid(carried):
+	if is_instance_valid(carried) and book.hand.x < 0:
 		carried.material_override = null
 		carried.show()
 		carried.reparent(self, true)
@@ -2142,8 +2181,6 @@ func buy(i: int) -> void:
 	elif book.upgrade(i):
 		if i == 0 and book.levels[0] == 1:
 			book.equip(Ledger.BROOM)
-		if i == 1:
-			_clear_hand()
 		_sync_gear()
 		play("sell", -3, 1.18)
 		sales = "%s upgraded" % book.tools[i]["name"]
@@ -2193,6 +2230,14 @@ func _use_tool() -> void:
 		if button == MOUSE_BUTTON_LEFT and robots.place():
 			gear.action("set")
 		return
+	if button == MOUSE_BUTTON_RIGHT and book.equipped == Ledger.HAND and book.hand.x >= 0:
+		_release_actions()
+		if book.stow_hand():
+			_clear_hand()
+			gear.action("pack")
+			play("paper2",-6,1.08)
+			notify("Bagged   ·   %d / %d" % [book.cargo.size(),book.capacity()],1.15)
+		return
 	if button == MOUSE_BUTTON_RIGHT and focus_kind == "robot":
 		_release_actions()
 		_unload_robot()
@@ -2219,7 +2264,7 @@ func _use_tool() -> void:
 			if focus_kind == "lemon" and primary:
 				if full:
 					notify("Load full", .85)
-				elif book.pick_lemon(focus_index):
+				elif book.pick_lemon(focus_index,true):
 					_lift(Ledger.FRUIT, focus_index, false, false, true)
 					orchard.refresh()
 					gear.fill_ratio(float(book.cargo.size()) / book.capacity())
@@ -2273,7 +2318,7 @@ func _use_tool() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if mode == "walk" and death_token.striking():
+	if mode == "walk" and (death_token.striking() or sanshi.striking()):
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			back()
 		return
@@ -2301,7 +2346,7 @@ func _input(event: InputEvent) -> void:
 			if event.keycode in [KEY_E,KEY_J]:
 				back()
 			return
-		if mode in ["storage", "bench", "shrine", "field_kit", "recipes", "bless"]:
+		if mode in ["storage", "bench", "shrine", "field_kit", "recipes", "bless", "offering", "offerings"]:
 			if event.keycode == KEY_E:
 				back()
 			return
@@ -2373,6 +2418,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode != "walk":
 		return
+	if sanshi.striking():
+		sanshi.tick(delta)
+		return
 	if death_token.striking():
 		death_token.tick(delta)
 		return
@@ -2402,7 +2450,7 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	if catacombs.tick(delta) or naddaha.tick(delta):
 		return
-	if death_token.tick(delta) or coyote.tick(delta):
+	if death_token.tick(delta) or sanshi.tick(delta) or coyote.tick(delta):
 		return
 	if not catacombs.inside() and player.position.y < Levels.HEIGHTS[level] - 2.0:
 		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)

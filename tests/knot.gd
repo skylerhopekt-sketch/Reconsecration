@@ -102,6 +102,8 @@ func brass_route() -> void:
 	check(book.buy_cotton(), "The dossier unlocks the Warden’s cotton")
 	check(not book.fill_bowl(), "Water waits for the Archive recipe")
 	discover(PAGES[0], 0)
+	discover("sanshi",0)
+	discover("fu_prayer",17)
 	var previous := 0
 	var offset := -1
 	check(Plan.ORDER.size() == 8 and Plan.KEYS.size() == 8, "Eight brass locks")
@@ -129,6 +131,8 @@ func brass_route() -> void:
 		check(book.set_door(door, false) and book.load_game() and not game.doors.locked(door)
 				and book.set_door(door, true), "Key survives closing and reload " + row)
 		reached.append(room)
+		if room == 3:
+			discover("fu_recipe",room)
 		if room == 8:
 			check(game.doors.locked(7),"The warning must precede the bell door")
 			discover("death_token",room)

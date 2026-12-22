@@ -22,6 +22,8 @@ func _select(index: int) -> void:
 	chosen.clear()
 	if item >= 0:
 		chosen.assign(items[item].prayers)
+		if items[item].id == "fu_charm":
+			chosen.assign(["fu_prayer"])
 	lights = 0
 	message = ""
 
@@ -48,6 +50,8 @@ func action(hud, command: String, index: int) -> void:
 		"rite_item":
 			if index != item and index >= 0 and index < items.size():
 				_select(index)
+				if items[item].id == "fu_charm":
+					prayer = known.find("fu_prayer")
 		"rite_focus":
 			prayer = clampi(index,0,known.size()-1)
 		"rite_prayer":
@@ -55,6 +59,9 @@ func action(hud, command: String, index: int) -> void:
 				return
 			prayer = index
 			var id: String = known[index]
+			if items[item].id == "fu_charm":
+				message = "The Fu Charm takes its own prayer."
+				return
 			if hud.page == "bless" and id == hud.game.recipe_prayer():
 				message = "This prayer is part of the recipe."
 				return
@@ -79,6 +86,15 @@ func action(hud, command: String, index: int) -> void:
 				return
 			var target: String = items[item].id
 			if hud.game.consecrate(target,chosen.duplicate()):
+				if target == "fu_charm":
+					# Sealing moves the draft straight into the pouch.
+					if hud.game.mode == "bless":
+						hud.game.back()
+					else:
+						items = hud.book.shrine_items()
+						_select(0)
+						message = "Fu Charm sealed and stowed."
+					return
 				items[item].prayers = chosen.duplicate()
 				message = "%s consecrated." % items[item].name
 			else:
@@ -115,6 +131,33 @@ func key(hud, event: InputEventKey) -> bool:
 func supply_icon(hud, id: String, center: Vector2, diameter: float) -> void:
 	hud.draw_set_transform(center,0,Vector2.ONE*diameter/48.0)
 	match id:
+		"paper","fu_charm":
+			var red := Color("a72a16")
+			var w := 10 if id == "fu_charm" else 15
+			if id == "paper":
+				hud.draw_rect(Rect2(-w+3,-17,w*2,39),Color("a4772b"))
+			hud.draw_rect(Rect2(-w,-21,w*2,40),Color("ffd044"))
+			hud.draw_line(Vector2(-w,-21),Vector2(w,-21),Color("fff3a1"),1.4,true)
+			if id == "fu_charm":
+				hud.draw_rect(Rect2(-8,-19,16,36),red,false,.75)
+				for y in [-16,-13,-10]:
+					hud.draw_polyline(PackedVector2Array([Vector2(-5,y+2),Vector2(0,y),Vector2(5,y+2)]),red,1.3,true)
+				hud.draw_line(Vector2(0,-16),Vector2(0,8),red,1.4,true)
+				hud.draw_line(Vector2(-5,-6),Vector2(5,-6),red,1.3,true)
+				hud.draw_polyline(PackedVector2Array([Vector2(0,-5),Vector2(-5,0),
+					Vector2(0,4),Vector2(5,0),Vector2(0,-5)]),red,1.2,true)
+				hud.draw_line(Vector2(-5,8),Vector2(5,5),red,1.5,true)
+				hud.draw_rect(Rect2(-2,10,5,5),red)
+		"ink":
+			var pot := PackedVector2Array([Vector2(-8,-10),Vector2(8,-10),Vector2(17,-3),
+				Vector2(15,15),Vector2(10,19),Vector2(-10,19),Vector2(-15,15),Vector2(-17,-3)])
+			hud.draw_colored_polygon(pot,Color("b42d1b"))
+			pot.append(pot[0])
+			hud.draw_polyline(pot,Color("f89d68"),1.6,true)
+			hud.draw_rect(Rect2(-8,-19,16,8),Color("a97a4b"))
+			hud.draw_rect(Rect2(-11,-13,22,5),hud.GOLD)
+			hud.draw_line(Vector2(-12,-2),Vector2(-11,9),Color("ffbb90"),2,true)
+			hud._diamond(Vector2(0,5),6,hud.BRIGHT)
 		"cotton":
 			for puff: Vector2 in [Vector2(-9,5),Vector2(9,5),Vector2(0,-7)]:
 				hud.draw_circle(puff,12,Color("a68e67"),true,-1.,true)
@@ -170,7 +213,7 @@ func supply_icon(hud, id: String, center: Vector2, diameter: float) -> void:
 
 
 func _portrait(hud, row: Dictionary, at: Vector2, diameter: float) -> void:
-	if row.icon in ["olive","olive_oil","sidr","rock_salt","water","bowl","cotton"]:
+	if row.icon in ["olive","olive_oil","sidr","rock_salt","water","bowl","cotton","fu_charm"]:
 		supply_icon(hud,row.icon,at,diameter)
 	elif row.id.begins_with("find:"):
 		var box := Rect2(at-Vector2.ONE*diameter*.5,Vector2.ONE*diameter)
@@ -217,9 +260,14 @@ func _objects(hud, p: Vector2) -> void:
 		hud._center("Workbench",mid,p.y+260,330,24,hud.IVORY,hud.serif)
 		var blessing: Dictionary = hud.book.rites.PRAYERS[hud.game.recipe_prayer()]
 		hud._center(blessing.name,mid,p.y+302,338,20,hud.GOLD,hud.serif)
-		hud._center("Included in this recipe",mid,p.y+329,338,16,hud.PAPER)
-		hud._center("You may add other prayers.",mid,p.y+380,338,16,hud.PAPER)
-		hud._center("A mixture keeps until you seal it.",mid,p.y+405,338,16,hud.PAPER)
+		if hud.game.recipe_item == "fu_charm":
+			hud._center("Learned in the Scriptorium",mid,p.y+329,338,16,hud.PAPER)
+			hud._center("Yellow paper and red cinnabar ink",mid,p.y+380,338,16,hud.PAPER)
+			hud._center("The draft keeps until you seal it.",mid,p.y+405,338,16,hud.PAPER)
+		else:
+			hud._center("Included in this recipe",mid,p.y+329,338,16,hud.PAPER)
+			hud._center("You may add other prayers.",mid,p.y+380,338,16,hud.PAPER)
+			hud._center("The offering keeps until you seal it.",mid,p.y+405,338,16,hud.PAPER)
 	elif items.size() <= 4:
 		var mid := p.x+171
 		hud._rule(p.x+24,p.y+315,294)
@@ -240,6 +288,7 @@ func _objects(hud, p: Vector2) -> void:
 func _prayers(hud, p: Vector2, w: float, journal: bool) -> void:
 	var rites = hud.book.rites
 	var known: Array = rites.known
+	var charm: bool = not journal and item >= 0 and items[item].id == "fu_charm"
 	var first := floori(float(prayer)/PRAYER_ROWS)*PRAYER_ROWS
 	var title := "Book of prayers" if journal else "Prayers"
 	var caption := "%d / %d learned" % [known.size(),rites.PRAYERS.size()] if journal else "%d selected" % chosen.size()
@@ -262,7 +311,9 @@ func _prayers(hud, p: Vector2, w: float, journal: bool) -> void:
 				hud._icon("check",at+Vector2(27,25),23,hud.VERDIGRIS)
 		hud._label(record.name,at.x+51,at.y+32,w-65,20,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 		var caption_text: String = record.source if journal else record.effect
-		if hud.page == "bless" and known[i] == hud.game.recipe_prayer():
+		if charm:
+			caption_text = "Required for the charm" if known[i] == "fu_prayer" else "For other offerings"
+		elif hud.page == "bless" and known[i] == hud.game.recipe_prayer():
 			caption_text = "Included in the recipe"
 		hud._label(caption_text,at.x+51,at.y+58,w-64,15,hud.VERDIGRIS if active else hud.PAPER)
 	if known.size() > PRAYER_ROWS:
@@ -279,7 +330,8 @@ func _prayers(hud, p: Vector2, w: float, journal: bool) -> void:
 			hud._copy(sample,p.x+13,p.y+322,w-26,18,true,hud.IVORY)
 			hud._center(verse.source,mid,p.y+408,w,15,hud.GOLD)
 		hud._rule(p.x,p.y+441,w)
-		hud._center("Left / Right to focus   •   Space to select",p.x+w*.5,p.y+467,w,15,hud.PAPER)
+		var help := "Fu prayer selected   •   Press 1 to 4" if charm else "Left / Right to focus   •   Space to select"
+		hud._center(help,p.x+w*.5,p.y+467,w,15,hud.PAPER)
 		hud._center("Find more prayers throughout the temple." if known.size() < rites.PRAYERS.size() else "Your book of prayers is complete.",p.x+w*.5,p.y+504,w,16,hud.GOLD,hud.serif)
 
 
@@ -318,7 +370,10 @@ func _cross(hud, at: Vector2) -> void:
 func _shrine(hud) -> void:
 	var title := "Shrine of Jesus Christ"
 	if hud.page == "bless":
-		title = "Consecrated Water" if hud.game.recipe_item == "bowl" else "Consecrated Oil"
+		match hud.game.recipe_item:
+			"fu_charm": title = "Daoist Fu Charm"
+			"bowl": title = "Consecrated Water"
+			_: title = "Consecrated Oil"
 	var p: Vector2 = hud._window(title,1260,748)
 	var mid := p.x+630
 	hud._rule(p.x+43,p.y+111,1174)
@@ -343,6 +398,8 @@ func _shrine(hud) -> void:
 			prompt = "Touch the cross in order or press 1 to 4."
 	hud._center(prompt,mid,p.y+529,444,19,hud.VERDIGRIS if complete else hud.IVORY,hud.serif)
 	var note := "Each prayer grants its effect once."
+	if row.get("id","") == "fu_charm":
+		note = "The prayer seals the cinnabar marks."
 	if item >= 0 and not row.prayers.is_empty() and ready:
 		note = "These prayers will replace the earlier ones."
 	hud._center(note,mid,p.y+559,444,15,hud.PAPER)
@@ -353,6 +410,10 @@ func _shrine(hud) -> void:
 		hint = "Press G to burn consecrated olive oil in the lantern. Its flame wards off spirits at half brightness."
 	if hud.book.informed("bowl") and not hud.book.nile.purified and row.get("icon","") != "olive_oil":
 		hint = "Seal the whole bowl with prayer." if hud.book.nile.mixed else "Consecrate salt, sidr and water separately. Mix them at the east workbench."
+	if row.get("id","") == "fu_charm":
+		hint = "Read Daoist Sanshi to learn how to use the charm."
+		if hud.book.archive.has("sanshi") and not hud.book.archive.unread("sanshi"):
+			hint = "Hide the sealed charm inside an olive or lemon at a Sanshi shrine."
 	if hud.page != "bless":
 		hud._button(Rect2(p.x+795,p.y+676,184,44),"Field kit   I","field_kit")
 	hud._label(hint,p.x+43,p.y+704,738,17,hud.GOLD if row.get("icon","") == "olive_oil" else hud.PAPER)
@@ -367,7 +428,11 @@ func _journal(hud) -> void:
 	var rites = hud.book.rites
 	var record: Dictionary = rites.PRAYERS[rites.known[prayer]]
 	hud._rule(p.x+43,p.y+579,509)
-	if rites.known[prayer] != "ruqyah":
+	if rites.known[prayer] == "fu_prayer":
+		hud._center("At the workbench",p.x+297,p.y+622,500,22,hud.GOLD,hud.serif)
+		hud._center("Find the Fu Charm recipe, yellow paper and red cinnabar ink.",p.x+297,p.y+656,500,16,hud.PAPER)
+		hud._center("Select the recipe to write and seal the charm.",p.x+297,p.y+682,500,16,hud.PAPER)
+	elif rites.known[prayer] != "ruqyah":
 		hud._center("At the shrine in your trailer",p.x+297,p.y+622,500,22,hud.GOLD,hud.serif)
 		hud._center("Choose an offering and mark its prayers.",p.x+297,p.y+656,500,16,hud.PAPER)
 		hud._center("Light the four points of the cross to consecrate it.",p.x+297,p.y+682,500,16,hud.PAPER)
@@ -410,6 +475,8 @@ func draw(hud, entering: bool) -> void:
 			if hud.page == "bless":
 				items = items.filter(func(row: Dictionary) -> bool: return row.id == hud.game.recipe_item)
 			_select(0)
+			if item >= 0 and items[item].id == "fu_charm":
+				prayer = hud.book.rites.known.find("fu_prayer")
 			if hud.page == "bless" and item >= 0:
 				var required: String = hud.game.recipe_prayer()
 				prayer = hud.book.rites.known.find(required)
