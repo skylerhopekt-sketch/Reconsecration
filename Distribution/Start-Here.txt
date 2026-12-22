@@ -22,6 +22,15 @@ The Warden sells refills for 5 gold. The lamp holds twenty minutes.
 A day lasts 16 minutes. Press X to find the Warden.
 New items appear in his shop as you unlock them.
 
+Follow the Nave north to the sanctuary altar. Extinguish any ward with
+G before approaching Coyote. Press E, Space or click to continue. Use
+the left arrow to revisit a line. Read the sheet he leaves on the altar.
+Press Esc to resume and J to read collected documents again.
+
+The I key opens your field kit. It tracks your search for gold seals,
+your ear protection and your bowl. You can also reach the kit from
+the shrine. Q returns a heavy burden to the winch.
+
 Press E to pick olives east of the workbench. Each grows back in a day.
 Press E at the trailer press to turn three olives into one flask of oil.
 The Warden's Supplies counter offers olive oil, rock salt and sidr leaves.
@@ -105,13 +114,14 @@ The Burial Chapel, Ossuary to the west and Cistern to the east each hold
 and set it down. It can climb the stairs to sell and return on its own.
 The work post saves when you place it. Call here works above ground.
 
-Press N for field notes. Esc opens the journal through Finds. The
-Documents tab is reserved for future pages. Aim at a special find and
+Press N for field notes. Esc opens the journal through Finds.
+Aim at a special find and
 press E to take it immediately, even with a full bag and trash all around
 it. Keep or sell any of the 25 finds from the journal.
 All 2,684 pieces, 157 washable marks and 36 repairs count toward 100%.
+To complete reconsecration, settle your cargo and release El Naddaha.
 The restored temple stays open for exploration.
 
 The game saves automatically in
 %APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v8.json
-Version 1.0.1 continues an existing v8 save. Older save files remain in place.
+This build continues an existing v8 save. Older save files remain in place.

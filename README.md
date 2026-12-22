@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. Outside the office, a machine in a crusader’s helm turns to watch you.
 
-The courtyard update is in the Godot source on this branch. It reads existing v8 saves and keeps the original file with a `.pre-courtyard` suffix on first load. The downloads below are the earlier release.
+This Godot preview includes the courtyard, Coyote’s bargain and El Naddaha’s binding. It reads v8 saves and keeps the previous file with a `.pre-courtyard` or `.pre-cistern` suffix on first load. The downloads below are the earlier release.
 
 **[Windows 1.0.1](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Project.zip)**
 
@@ -24,6 +24,14 @@ You wake in the trailer office on the west side of the courtyard at **04:30**. F
 The shop opens with the bag, lantern, wash kit and Warden hold. New branches appear as you meet their requirements. You can also reach **Esc → Upgrades** while targeting the Warden.
 
 The **lantern** costs **15 gold** and arrives lit with ten minutes of lamp oil. Middle-click or select the lantern slot to toggle the flame. Only a lit lantern burns oil. The clock and remaining burn time appear beneath the area name. At ten minutes or less, the Warden can sell you another ten-minute flask for **5 gold**. A full reserve lasts twenty minutes. Time of day and oil consumption pause in menus.
+
+## The bargain in the Sanctuary
+
+Follow the Nave north to the altar. Approach Coyote between the candles to begin. **G** extinguishes a ward that keeps him away. Press **E**, **Space** or click to advance the conversation. Use **←** to revisit a line.
+
+When the glow fades, step up to the altar. Press **E** to read the page he leaves behind. A gold seal marks each page of this story. Each discovery opens over the room and stays in your journal. Press **Esc** to resume, **J** to return to your documents and **I** to open your field kit. The kit tracks your ear protection, bowl and search for the remaining pages.
+
+The [design map](Guides/Knot.md) gives the complete key order, journal gates and solutions. It contains spoilers.
 
 ## The olive tree and the shrine
 
@@ -63,7 +71,7 @@ Hold either broom button for repeated strokes. A tin skitters over marble. A wat
 
 ## Restoring the temple
 
-The single **Temple Reconsecration** meter reaches 100% at **3,888 points**. You can continue exploring, trading and reviewing the journal afterward.
+The **Temple restoration** meter reaches 100% at **3,888 points**. Full reconsecration also requires settling the remaining cargo and releasing El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
 
 | Work | Count | Points each | Total |
 | --- | ---: | ---: | ---: |
@@ -123,7 +131,7 @@ The **Grave Robber’s Key** is a journal find. Its brass tag reads **XVIII**. C
 
 West of the chapel, stone chests line the **Ossuary**. East, two banks of pumps flank the dark water of the **Cistern**. Each of the three chambers holds **132 pieces**. All **396** count toward reconsecration. Carry your haul up either stair to sell it. To send a robot below, lift it with **E**, carry it through a mausoleum and set it down on the vault floor. Its position saves as a work post. It can patrol all three chambers, climb the stairs to sell and return under its own power. **Call here** works above ground.
 
-The [writing template](Guides/Document-Template.txt) and [placement guide](Guides/Documents.md) are ready for letters, reports and flyers. **Esc → Finds → Documents** holds collected pages. The catalogue starts empty.
+The [writing template](Guides/Document-Template.txt) and [placement guide](Guides/Documents.md) are ready for letters, reports and flyers. **Esc → Finds → Documents** holds collected pages. Seven [journal entries](assets/nile.json) currently show field objectives pending the author’s text.
 
 [Upgrade tree and playstyles](Guides/Upgrades.md) · [Temple plan](Guides/Temple-Plan.png) · [Finds catalogue](Guides/The-25-Finds.png) · [Find locations with spoilers](Guides/Find-Locations-Spoilers.png)
 

@@ -1069,10 +1069,8 @@ func _field_kit() -> void:
 func _pouch() -> void:
 	var p := _window("Supply pouch",884,677)
 	var at_shop := _at_warden()
-	_button(Rect2(p.x+45,p.y+47,172,43),"Prayers   P","prayers")
-	_button(Rect2(p.x+224,p.y+47,162,43),"Field kit   I","field_kit")
-	if at_shop and book.informed("cotton") and not book.nile.cotton:
-		_button(Rect2(p.x+397,p.y+47,248,43),"Cotton balls   ·   %d gold" % book.nile.COTTON_PRICE,"buy_cotton",-1,book.can_spend(book.nile.COTTON_PRICE),true)
+	_button(Rect2(p.x+45,p.y+47,133,43),"Prayers   P","prayers")
+	_button(Rect2(p.x+186,p.y+47,136,43),"Field kit   I","field_kit")
 	_icon("gold",p+Vector2(683,70),31,GOLD)
 	_label(str(book.gold),p.x+709,p.y+78,95,23,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_rule(p.x+44,p.y+113,796)
@@ -1106,7 +1104,10 @@ func _pouch() -> void:
 	_button(Rect2(p.x+623,p.y+510,207,49),"Extinguish   G" if book.ward_lit else "Light ward   G","ward",-1,ready,ready)
 	_rule(p.x+44,p.y+582,796)
 	var hint := "Visit the Warden for supplies." if not at_shop else "Purchases go straight into your pouch."
-	_label(game.sales if game.sales else hint,p.x+49,p.y+633,563,17,GOLD)
+	var cotton_offer: bool = at_shop and book.informed("cotton") and not book.nile.cotton
+	if cotton_offer:
+		_button(Rect2(p.x+361,p.y+601,248,49),"Cotton balls   ·   %d gold" % book.nile.COTTON_PRICE,"buy_cotton",-1,book.can_spend(book.nile.COTTON_PRICE),true)
+	_label(game.sales if game.sales else hint,p.x+49,p.y+633,300 if cotton_offer else 563,17,GOLD)
 	_button(Rect2(p.x+623,p.y+601,207,49),"Back","back")
 
 

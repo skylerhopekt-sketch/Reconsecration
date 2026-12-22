@@ -2,11 +2,17 @@
 
 Use [Document-Template.txt](Document-Template.txt) for each draft. Only a title and the text are essential. Choose a flyer, document, letter or report. Leave the byline and date blank for an unsigned or undated piece. Keep any placement requests in the notes below the text.
 
-The in-game catalogue begins empty. The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the document sheet](../assets/folio_document.svg). Letters and reports share the document sheet. The reader lays out the text separately, so you can revise a page without redrawing it.
+The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the document sheet](../assets/folio_document.svg). Letters and reports share the document sheet. The reader lays out the text separately, so you can revise a page without redrawing it.
 
 ## Reading
 
-Aim at a paper and press **E**. It goes straight into **Documents** in the journal. Open the journal through **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
+Aim at a paper and press **E**. The sheet opens over the dimmed room. Select earlier titles on the left and turn long pages with the arrow keys or wheel. Press **Esc** to resume. Return through **J** or **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
+
+## El Naddaha · seven entries awaiting manuscript
+
+The [puzzle map](Knot.md#seven-pages-for-el-naddaha) gives the location and the information needed on each page. In [nile.json](../assets/nile.json) the seven `body` fields belong to the author. A blank field displays a short objective in the reader. Filling it replaces the objective everywhere, including in existing saves. Leave the ID and placement intact when editing prose.
+
+Coyote’s [dialogue](../assets/coyote.json) is separate. The accepted bargain reveals the first sheet. Taking that sheet reveals four more. The last two appear after draining the cistern and laying the bag on the bier.
 
 ## Adding finished copy
 

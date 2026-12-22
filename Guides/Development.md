@@ -19,6 +19,11 @@ godot --headless --script res://tests/playtest.gd
 godot --headless --script res://tests/courtyard.gd
 godot --headless --script res://tests/consecration.gd
 godot --headless --script res://tests/shrine_menu.gd
+godot --headless --script res://tests/knot.gd
+godot --headless --script res://tests/coyote.gd
+godot --headless --script res://tests/binding.gd
+godot --headless --script res://tests/voice.gd
+godot --headless --script res://tests/naddaha.gd
 godot --headless --script res://tests/catacombs.gd
 godot --headless --script res://tests/crypt_wings.gd
 godot --headless --script res://tests/crypt_robots.gd
@@ -86,7 +91,9 @@ The three robot upgrade tracks live in `ledger.gd`. Each of the two paid ranks a
 
 The pew nest uses a seat-height hull with separate arms and back, so the reticle can reach it. The camp extraction keeps the supported twig and shell groups. Candles and spent tapers use black wax. `loose.gd` applies the softer amber edge shader to tied sacks and rubbish sacks.
 
-[Document authoring](Documents.md) covers the empty catalogue and reusable paper assets. The document test uses temporary records.
+[Document authoring](Documents.md) covers the catalogue and discovery screen. The [progression map](Knot.md) tracks locks, page locations and the rules for each puzzle. Keep the diagrams and the route test in sync when adding a spirit.
+
+The one-time conversation lives in `assets/coyote.json`. Its last line triggers a separate save before the altar sheet appears. The seven `nile_*` IDs in `assets/nile.json` gate actions through `ledger.informed`. Fill their blank bodies to replace the temporary objectives. The v8 `rites.nile` section stores the deal, cotton, ear slot and cistern stage. The archive stores discovered IDs. On the first load of an older courtyard build the game keeps a `.pre-cistern` copy. If interrupted while hauling, the load returns to the winch when the player returns to the trailer.
 
 ## Equipment and interactions
 

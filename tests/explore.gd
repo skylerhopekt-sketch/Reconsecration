@@ -160,6 +160,10 @@ func run() -> void:
 	root.add_child(game)
 	# The locked sequence is tested independently. Here the player should
 	# be able to cross every threshold while the furniture stays solid.
+	# Traverse the Sanctuary after the automatic conversation. The first
+	# approach and real input sequence run separately in tests/coyote.gd.
+	game.book.accept_covenant()
+	game.papers.refresh()
 	game.book.keys_held.fill(true)
 	game.book.opened.fill(true)
 	game.doors.reset()

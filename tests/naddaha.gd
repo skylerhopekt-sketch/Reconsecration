@@ -2,6 +2,7 @@ extends "res://tests/catacombs.gd"
 ## The altar scene and key chain have their own tests. Start from the
 ## covenant, then use actual paper, shrine and cistern interaction targets.
 const Plan := preload("res://scripts/storage_plan.gd")
+var interrupted := "user://winch-%s.json" % Time.get_ticks_usec()
 
 
 func settle() -> void:
@@ -143,6 +144,7 @@ func cistern(book: Ledger) -> void:
 	await aim(Vector3(20.24,-12.96,48),encounter.HAUL,"haul")
 	await press(KEY_E)
 	check(book.nile.hauling,"Haul the body up")
+	check(DirAccess.copy_absolute(ProjectSettings.globalize_path(slot),ProjectSettings.globalize_path(interrupted)) == OK,"Keep an interrupted save")
 	await press(KEY_Q)
 	check(book.nile.drained and not book.nile.hauling and game.focus_kind == "haul","Recover a dropped bag")
 	await press(KEY_E,105)
@@ -202,6 +204,20 @@ func run() -> void:
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
+	if FileAccess.file_exists(interrupted):
+		game = Scene.instantiate()
+		game.save_path = interrupted
+		root.add_child(game)
+		game.open("walk")
+		await settle()
+		check(game.book.nile.drained and not game.book.nile.hauling and not game.book.nile.hauled, "An interrupted load returns to the winch")
+		check(game.book.informed("haul") and game.book.nile.ears, "Keep the haul instructions and anointed cotton")
+		await aim(Vector3(-21.3,.87,9),game.courtyard.SHRINE,"shrine")
+		await press(KEY_E)
+		check(game.mode == "shrine","Hands free on return to the office")
+		game.queue_free()
+		await process_frame
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(interrupted))
 	if not failures:
 		print("PASS | Pages, cotton, font, shrine, cistern, loaded walk, rites and release")
 	quit(1 if failures else 0)

@@ -2,7 +2,7 @@ extends Node3D
 ## The pact and the act of taking the paper on the altar are separate saves.
 const Model := preload("res://scripts/coyote_model.gd")
 const ALTAR := Vector3(0,1.443,-27.09)
-const APPROACH := 4.5
+const APPROACH := 3.85
 const REVEAL := .98
 const END := 2.65
 
