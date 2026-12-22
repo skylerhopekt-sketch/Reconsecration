@@ -302,7 +302,12 @@ func check_floor_poses(path: String) -> void:
 			check(game.spill(bin, id, Vector3.ZERO), "spill stored stock before moving every piece")
 	for pile in range(game.left.size()):
 		for slot in range(game.left[pile]):
-			game.poses[Vector2i(pile, slot)] = Vector3(pile * 0.25, slot * -0.75, 0.9375)
+			var at := Vector3(pile * .25,slot * -.75,.9375)
+			if pile >= Ledger.Levels.CELLAR_ROOM * Ledger.PILES:
+				# The last rows reach beyond the east perimeter on the old test strip.
+				var lot := pile - Ledger.Levels.CELLAR_ROOM * Ledger.PILES
+				at = Vector3(8. + lot%6, -75. - slot*.5 - 16.*floori(lot/6.),.9375)
+			game.poses[Vector2i(pile,slot)] = at
 	check(game.save_game() and resumed.load_game() and resumed.poses.size() == game.total_pieces(), "all pieces can move")
 	resumed.reset()
 	check(resumed.poses.is_empty() and game.load_game() and game.poses.is_empty(), "reset restores original spawns")

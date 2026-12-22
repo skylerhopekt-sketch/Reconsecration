@@ -130,6 +130,8 @@ func run() -> void:
 	root.add_child(game)
 	game.open("walk")
 	var book = game.book
+	check(book.sleep() > 0.,"Wait for daylight before scrubbing the courtyard and graves")
+	game._sunlight()
 	var bench = game.workbench
 	# Earn a reserve for test purchases and collect one loose material
 	# for each column. Individual sale prices are verified in economy.
