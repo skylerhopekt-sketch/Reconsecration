@@ -1,0 +1,25 @@
+name: Courtyard checks
+on:
+  push:
+    branches: [feature/courtyard-vigil]
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine" --editor-only
+      - name: Import the Godot project and test the game
+        run: |
+          set -euo pipefail
+          engine="$RUNNER_TEMP/engine/godot"
+          "$engine" --headless --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -E '^SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
+          for check in playtest ${CHECKS:-}; do
+            timeout 240 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
+            if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
+          done
