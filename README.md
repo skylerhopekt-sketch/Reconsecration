@@ -2,7 +2,7 @@
 
 A first-person incremental horror game. Rain has found the cracks in the sanctuary roof. A length of copper wire lies on the marble. Outside the office, a machine in a crusader’s helm turns to watch you.
 
-The courtyard update is in the Godot source on this branch. The downloads below are the earlier release.
+The courtyard update is in the Godot source on this branch. It reads existing v8 saves and keeps the original file with a `.pre-courtyard` suffix on first load. The downloads below are the earlier release.
 
 **[Windows 1.0.1](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Windows.zip)** · **[Complete project with Godot, Blender and Windows build](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration-Project.zip)**
 

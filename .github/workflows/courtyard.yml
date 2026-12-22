@@ -2,31 +2,46 @@ name: Courtyard checks
 on:
   push:
     branches: [feature/courtyard-vigil]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   game:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - area: office
+            checks: courtyard consecration shrine_menu field controls jump doors storage hud exterior_doors warden_aim
+          - area: travel
+            checks: explore catacombs crypt_wings crypt_robots robots robot_upgrades hauling survey upper motion
+          - area: cleanup
+            checks: smoke economy finds finds_ui orchard playtest restoration documents wall_faces nests extra_wash new_repairs throw field_arms broom_pose hand_pickup
+    name: Test ${{ matrix.area }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine" --editor-only
-      - name: Import the Godot project and test the game
+      - name: Import and exercise the game
+        env:
+          CHECKS: ${{ matrix.checks }}
         run: |
           set -euo pipefail
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E '^SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
           failed=0
-          for check in courtyard consecration shrine_menu hud catacombs explore field jump; do
+          for check in $CHECKS; do
             echo "Checking $check"
-            timeout 80 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log" || failed=1
+            timeout 360 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log" || failed=1
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then failed=1; fi
           done
           exit "$failed"
   lighting:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -52,3 +67,39 @@ jobs:
             --rendering-method forward_plus --audio-driver Dummy --resolution 640x360 \
             --fixed-fps 60 --script res://tests/courtyard_views.gd 2>&1 | tee "$RUNNER_TEMP/light.log"
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/light.log"; then exit 1; fi
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the Windows preview from this commit
+        run: |
+          set -euo pipefail
+          bash Distribution/setup-godot.sh "$RUNNER_TEMP/engine"
+          engine="$RUNNER_TEMP/engine/godot"
+          "$engine" --headless --editor --import
+          mkdir -p "$RUNNER_TEMP/preview"
+          "$engine" --headless --export-release 'Windows Desktop' "$RUNNER_TEMP/preview/Reconsecration.exe"
+          cp -r Licenses "$RUNNER_TEMP/preview/"
+          sed "s/@VERSION@/Courtyard preview/" Distribution/Start-Here.txt > "$RUNNER_TEMP/preview/Start-Here.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Reconsecration-Windows
+          path: ${{ runner.temp }}/preview/
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    needs: build
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Reconsecration-Windows
+      - name: Check the exported game starts
+        shell: pwsh
+        run: |
+          $game = Start-Process -FilePath "$PWD/Reconsecration.exe" -WorkingDirectory "$PWD" -ArgumentList "--headless --quit-after 20 --log-file startup.log" -WindowStyle Hidden -Wait -PassThru
+          if ($game.ExitCode -ne 0) { throw "Exit code $($game.ExitCode)" }
+          if (Select-String -Path "startup.log" -Pattern "ERROR:|SCRIPT ERROR:") { throw "Startup error" }

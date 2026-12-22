@@ -1305,7 +1305,17 @@ func load_game() -> bool:
 		return false
 	var data: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
-	return data is Dictionary and _restore(data)
+	if not data is Dictionary or not _restore(data):
+		return false
+	# The previous executable cannot count provision purchases. Preserve its
+	# unmodified ledger once before this version starts writing new receipts.
+	if _path == DEFAULT_SAVE and not data.has("rites"):
+		var backup := _path + ".pre-courtyard"
+		if not FileAccess.file_exists(backup):
+			var err := DirAccess.copy_absolute(ProjectSettings.globalize_path(_path),ProjectSettings.globalize_path(backup))
+			if err != OK:
+				push_warning("Could not back up the pre-courtyard save: " + error_string(err))
+	return true
 
 
 func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int,
@@ -1451,7 +1461,7 @@ func _restore(state: Dictionary) -> bool:
 		return false
 	var new_station := int(state["station"])
 	# Version 8 used the nave as its starting post. Leave player orders intact.
-	if not state.has("rites") and new_station == 0 and new_levels[3] < 2:
+	if not state.has("rites") and new_station == 0:
 		new_station = COURTYARD
 	if new_station != COURTYARD and new_levels[3] < 2:
 		return false

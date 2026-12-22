@@ -16,6 +16,7 @@ godot --headless --script res://tests/broom_pose.gd
 godot --headless --script res://tests/hand_pickup.gd
 godot --headless --fixed-fps 30 --script res://tests/hand_reel.gd
 godot --headless --script res://tests/playtest.gd
+godot --headless --script res://tests/courtyard.gd
 godot --headless --script res://tests/consecration.gd
 godot --headless --script res://tests/shrine_menu.gd
 godot --headless --script res://tests/catacombs.gd
@@ -99,7 +100,7 @@ Each compartment holds up to eight pieces. scripts/storage.gd places the cabinet
 
 A special find can be claimed on sight within reach. Its journal claim and subsequent sale use separate persistent IDs. Clearing the associated pile gives a journal hint if the player missed it. Moving items in and out of storage leaves those receipts intact. The Grave Robber’s Key uses the journal discovery flag for both mausoleums. Its sale leaves the flag set. `catacombs.gd` controls the thresholds and local map. `catacomb_hall.gd` builds the underground stairs, chapel, ossuary and cistern on first entry. `crypt_plan.gd` defines the walls, obstacles and six debris sites in each wing. `levels.gd` separates the underground plan from the surface grid.
 
-The Warden starts in the courtyard, at station 11. He turns his armor and targeting meshes together while remaining at his assigned post. Older v8 saves at the original starting station move to the courtyard before the player earns the dispatch permit. Saves with a permit retain their orders. `bells.gd` animates the original iron clappers and synthesizes two separate tolls.
+The Warden starts in the courtyard, at station 11. He turns his armor and targeting meshes together while remaining at his assigned post. When a v8 save first loads, the original nave post moves to the courtyard. Other assigned posts persist. The game keeps the original file as `reconsecration-v8.json.pre-courtyard` for players returning to the previous executable. `bells.gd` animates the original iron clappers and synthesizes two separate tolls.
 
 ## Office, provisions and prayers
 
@@ -110,6 +111,8 @@ The Warden starts in the courtyard, at station 11. He turns his armor and target
 The six olives grow independently for one full day after picking. Three make a flask of olive oil. Bought, gathered, pressed and burned units have separate receipts. The Warden sells olive oil for 8 gold, rock salt for 3 and sidr leaves for 4. Each pouch stock holds 256 units. Add new material IDs to `SUPPLIES` and assign permanent site IDs to one-time field pickups.
 
 The ordinary lantern starts with 600 seconds of lamp oil. A 5-gold refill adds another 600 seconds up to a reserve of 1,200. The Prayer for Light reduces ordinary consumption by 25%. A consecrated flask of olive oil fuels a separate, half-bright flame for 240 seconds. Lighting it consumes the marked flask only when its reservoir is empty. The two flames are mutually exclusive and preserve their remaining fuel when extinguished.
+
+The rendered light test `godot --resolution 640x360 --fixed-fps 60 --script res://tests/courtyard_views.gd` samples the same patch of paving four times. Both lights on the ward run at half energy. The test compares their on-screen order after tone mapping. Spirits test the lantern’s full cone and rear glow every physics tick.
 
 ## Shop visibility
 
