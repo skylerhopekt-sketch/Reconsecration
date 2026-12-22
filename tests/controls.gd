@@ -340,6 +340,7 @@ func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
 	root.add_child(game)
+	await capture("Reconsecration-Title.png")
 	check_portraits()
 	game.open("walk")
 	await process_frame

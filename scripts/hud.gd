@@ -606,6 +606,8 @@ func _front() -> void:
 	draw_rect(rect, RULE, false)
 	draw_rect(rect.grow(-7), Color("d7b77933"), false)
 	_corners(rect,GOLD)
+	_label("v" + str(ProjectSettings.get_setting("application/config/version")), rect.end.x-115,
+		rect.end.y-28, 84, 15, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	_image("res://assets/rose.svg", Rect2(cx-55,cy-227,110,110))
 	_center("Reconsecration", cx, cy-26, 616, 68, IVORY, serif)
 	for i in 5:

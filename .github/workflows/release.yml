@@ -84,7 +84,9 @@ jobs:
           set -eu
           version=$(cat Distribution/version.txt)
           cp Guides/Document-Template.txt release/
-          gh release create "$version" --prerelease --target "$GITHUB_SHA" --title "Reconsecration · Temple Restoration Playtest" --notes-file Distribution/notes.md release/*
+          flags=(--latest)
+          if [[ "$version" == *-* ]]; then flags=(--prerelease); fi
+          gh release create "$version" "${flags[@]}" --target "$GITHUB_SHA" --title "Reconsecration ${version#v}" --notes-file Distribution/notes.md release/*
           echo "tag=$version" >> "$GITHUB_OUTPUT"
           echo "checksum=$(sha256sum release/Reconsecration-Windows.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
   windows:
@@ -94,7 +96,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Download and verify the playtest on Windows
+      - name: Download and verify the game on Windows
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}

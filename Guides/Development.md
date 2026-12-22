@@ -1,6 +1,6 @@
 # Editing Reconsecration
 
-**v0.10.0-playtest.2** opens at the repository root. The complete project ZIP includes a Windows build and the earlier room-view game in Browser. Each edition stores its own progress. The Godot build starts a fresh version 8 save at `user://reconsecration-v8.json` and leaves previous versions untouched.
+**v1.0** opens at the repository root. The complete project ZIP includes a Windows build and the earlier room-view game in Browser. Each edition stores its own progress. The Godot build reads and writes version 8 saves at `user://reconsecration-v8.json` and leaves previous versions untouched.
 
 ## Godot 4.8
 
@@ -115,7 +115,7 @@ godot --headless --editor --import
 
 The vector marks in [marks.svg](../assets/marks.svg) use an eight-column grid. Each symbol occupies a 32-unit square and imports at 128 pixels. Keep the group IDs in the same order as the MARKS list in [hud.gd](../scripts/hud.gd). Area symbols appear in the HUD, journal and plan. The help diagram and the upgrade branches use the same marks as the interactive controls.
 
-## Playtest builds
+## Release builds
 
 Pushing a new Distribution/version.txt on main runs the Windows export and both archive builds from that commit. The Linux runner checks the editor and export templates against Distribution/godot.sha512 and runs the configured test suites before exporting. With a local Windows export ready, run `python3 Distribution/assemble.py ../build/Reconsecration.exe` in a clean checkout with Python 3.11 or newer. The Windows runner downloads the published game, checks the archive against the build checksum and starts the executable headlessly. The two ZIPs and their SHA-256 checksums go in release/. To capture the current menu screens on a graphical development machine, run `godot --resolution 1440x810 --script res://tests/controls.gd -- --screens release` with that directory present. Older screenshots under Guides document earlier builds.
 

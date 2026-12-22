@@ -1,6 +1,6 @@
-# Under the burial chapel
+# Reconsecration 1.0
 
-Download **Reconsecration-Windows.zip**, extract it, run **Reconsecration.exe** and press **Enter**. This offline Windows x64 playtest starts a fresh v8 save. Earlier files remain in place.
+Download **Reconsecration-Windows.zip**, extract it, run **Reconsecration.exe** and press **Enter**. The Windows x64 game runs offline. Version 1.0 continues an existing v8 save or starts a new game. Older save files remain in place.
 
 ## Three chambers beneath the graveyard
 

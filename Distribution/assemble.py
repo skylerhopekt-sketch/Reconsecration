@@ -48,6 +48,9 @@ def main(exe):
     windows = OUT / 'Reconsecration-Windows.zip'
     full = OUT / 'Reconsecration-Project.zip'
     version = (BASE / 'version.txt').read_text().strip()
+    setting = f'config/version="{version.removeprefix("v")}"'
+    if setting not in (ROOT / "project.godot").read_text(encoding="utf-8").splitlines():
+        raise ValueError("The game version and release tag disagree")
     welcome = (BASE / 'Start-Here.txt').read_text(encoding='utf-8').replace('@VERSION@', version)
     with ZipFile(windows, 'w', ZIP_DEFLATED, compresslevel=6) as archive:
         archive.write(exe, 'Reconsecration.exe')
