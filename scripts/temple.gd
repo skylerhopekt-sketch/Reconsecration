@@ -1758,9 +1758,7 @@ func prompt() -> String:
 				return "Ripening   ·   %dm %02ds" % [floori(remaining / 60.0), remaining % 60]
 			return "Lemon   ·   %d gold" % book.LEMON_PRICE if book.equipped == Ledger.HAND else "Lemon   ·   Pick by hand"
 		"bench":
-			if book.informed("cotton"):
-				return "E   ·   Workbench   ·   Recipes and restoration"
-			return "Workbench   ·   Reclaim and craft" if book.restore.unlocked else "Unlock workbench   ·   %d gold" % book.BENCH_PRICE
+			return "E   ·   Workbench   ·   Recipes and restoration"
 		"wash":
 			if book.equipped != Ledger.WASH:
 				return washing.label(focus_index) + ("   ·   Equip wash kit" if book.restore.kit else "   ·   Wash kit at the Warden")
@@ -1773,7 +1771,8 @@ func prompt() -> String:
 		"lift":
 			return "Freight lift   ·   " + Levels.NAMES[level]
 		"document":
-			return "E   ·   Read   ·   " + str(book.archive.find(focus_paper).title)
+			var paper: Dictionary = book.archive.find(focus_paper)
+			return "E   ·   Read   ·   " + str(paper.get("short_title",paper.title))
 		"robot":
 			var load_count: int = book.bins[Ledger.ROBOT_BIN + focus_index].size()
 			var state := robots.activity(focus_index)

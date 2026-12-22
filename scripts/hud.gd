@@ -443,6 +443,18 @@ func _at_warden() -> bool:
 
 func _walk() -> void:
 	var mid := size.x * .5
+	if book.nile.released and game.get("naddaha"):
+		var line: Dictionary = game.naddaha.farewell()
+		if not line.is_empty():
+			var ink := Color("abcbc4")
+			var top := size.y-155.
+			var span := minf(size.x-128.,900.)
+			draw_rect(Rect2(0,top,size.x,155),Color("070b0df5"))
+			_rule(mid-span*.5,top,span,Color(ink,.58))
+			_diamond(Vector2(mid,top),5.,ink)
+			_center(line.speaker,mid,top+39,span,23,ink,serif)
+			_copy(line.text.replace(". ",".\n"),mid-span*.5,top+81,span,26,true,IVORY)
+			return
 	var bottom := size.y
 	var right := size.x - 46
 	var room: Dictionary = book.rooms[game.area]

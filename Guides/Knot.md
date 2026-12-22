@@ -127,12 +127,13 @@ flowchart TD
     key8["Key 8"] --> page
     place --> service["Hold E to perform Ruqyah"]
     page --> service
-    service --> nile["El Naddaha returns to the Nile"]
+    service --> release["Elder Fague releases El Naddaha"]
+    release --> nile["El Naddaha returns to the Nile"]
 ```
 
 Keep the cotton equipped through the pour, drain and haul. The voice can lure an unprotected player into the water. **G** burns a separate flask of consecrated olive oil at half brightness for four minutes. Spirits stay outside that light. The song still carries across it.
 
-Pour at the north lip of the cistern and use the valve on that rim. Once the water falls, use the winch. Carry the bag west. **Q** returns the load to the winch for another attempt. Lay the bag on the bier. With the Bell Chamber prayers in the journal, hold **E** to perform Ruqyah.
+Pour at the north lip of the cistern and use the valve on that rim. Once the water falls, use the winch. Carry the bag west. **Q** returns the load to the winch for another attempt. Lay the bag on the bier. With the Bell Chamber prayers in the journal, hold **E** to perform Ruqyah. As the binding breaks, Elder Fague says, “I release you, El Naddaha. Return home to the Nile, and seek balance.”
 
 ## Restoration and supplies
 

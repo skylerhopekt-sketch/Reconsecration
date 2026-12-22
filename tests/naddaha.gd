@@ -235,12 +235,16 @@ func funeral(book: Ledger) -> void:
 	check(encounter._rite > 0 and not book.nile.released,"Begin Ruqyah")
 	key(KEY_E,false)
 	await ticks(3)
-	check(encounter._rite == 0 and not book.nile.released,"Losing the hold cancels the rites")
+	check(encounter._rite == 0 and not book.nile.released and encounter.farewell().is_empty(),"Losing the hold cancels the rites and the farewell")
 	key(KEY_E,true)
 	await ticks(165)
 	key(KEY_E,false)
 	check(book.nile.released and encounter._spirit.visible,"Lift the binding")
-	await ticks(250)
+	var line: Dictionary = encounter.farewell()
+	check(line.get("speaker","") == "Elder Denis Fague" and line.get("text","") == "I release you, El Naddaha. Return home to the Nile, and seek balance.",
+			"Fague releases El Naddaha after Ruqyah")
+	await ticks(360)
+	check(encounter.farewell().is_empty() and not book.funeral_rites(),"The farewell ends with the apparition and cannot repeat")
 	check(not encounter._bag.visible and not encounter._spirit.visible and encounter.focus().is_empty(),
 			"The apparition and shroud leave the chapel")
 	var saved := Ledger.new(slot)

@@ -15,6 +15,7 @@ const LURE_TIME := 7.
 const FALL_TIME := 2.3
 const DRAIN_TIME := 2.6
 const RITES_TIME := 2.6
+const RELEASE_TIME := 5.8
 
 var _game
 var _song := AudioStreamPlayer.new()
@@ -290,9 +291,17 @@ func _funeral(delta: float) -> void:
 	if _rite >= RITES_TIME:
 		_rite = 0.
 		if _game.book.funeral_rites():
-			_release = 4.
+			_release = RELEASE_TIME
 			_game.play("tin2",-7,.65)
-			_game.notify("El Naddaha returns to the Nile. The temple stands reconsecrated." if _game.book.knots_untied() else "The binding parts. El Naddaha returns to the Nile.",5.)
+			_game.toast = ""
+
+
+# Only the live transition speaks. The permanent release flag also exists
+# when a completed game loads and when the player comes back to the chapel.
+func farewell() -> Dictionary:
+	if _release <= 0.:
+		return {}
+	return _game.book.archive.find(_game.book.nile.PAGES.funeral).get("after_rite",{})
 
 
 func _figure(player: Vector3) -> void:
@@ -302,7 +311,7 @@ func _figure(player: Vector3) -> void:
 		return
 	var at := Vector3(20.2+.69*sin(.62*_time),-13.03+.068*sin(1.7*_time),53.75+.92*cos(.75*_time))
 	if nile.released:
-		at = BIER+Vector3.UP*(.1+1.22*(1.-_release/4.))
+		at = BIER+Vector3.UP*(.1+1.22*(1.-_release/RELEASE_TIME))
 	elif nile.hauled:
 		at = BIER+Vector3.UP*.1
 	elif nile.drained:
@@ -358,7 +367,7 @@ func _bindings() -> void:
 		ring.visible = _rite > 0. or _release > 0.
 		if not ring.visible:
 			continue
-		var opening := 1.-smoothstep(1.,4.,_release) if _release > 0. else 0.
+		var opening := 1.-smoothstep(1.,RELEASE_TIME,_release) if _release > 0. else 0.
 		var phase := TAU*i/_seals.size()+_time*(.75+opening)
 		ring.rotation = Vector3(1.12,phase,.34*sin(phase))
 		ring.position = BIER+Vector3(.21*cos(phase),.19+.052*i+.95*opening,.58*sin(phase))
@@ -380,7 +389,10 @@ func tick(delta: float) -> bool:
 		_hoist = float(nile.hauling or nile.hauled)
 		show()
 	_time += delta
-	_release = maxf(0.,_release-delta)
+	if _release > 0.:
+		_release = maxf(0.,_release-delta)
+		if _release == 0. and _game.book.knots_untied():
+			_game.notify("The temple stands reconsecrated.",5.)
 	_funeral(delta)
 	if _sing(delta):
 		return true
