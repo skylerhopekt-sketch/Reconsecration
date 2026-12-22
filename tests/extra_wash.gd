@@ -103,6 +103,12 @@ func run() -> void:
 	root.add_child(game)
 	game.open("walk")
 	await surfaces()
+	# Isolate the two manual clappers from the periodic peal. The physical
+	# scrub and the cursed peal are exercised together in death_token.gd.
+	var book = game.book
+	check(book.claim_find(0) and book.sell_find(0) == 45 and book.pick_lemon(0) and book.sell() == 15,"Fund the kit")
+	check(book.take_kit() and book.wash_bell(),"Lift the curse before timing manual strokes")
+	game.death_token.reset()
 	await bells()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("Checked 84 graves, 3 sinks and 2 bells, failures ", failures)

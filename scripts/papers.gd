@@ -42,7 +42,7 @@ func reset() -> void:
 		var r: Array = record.placement.get("rotation", [0, 0, 0])
 		var angles := Vector3(r[0], r[1], r[2]) * (PI / 180.0)
 		page.global_transform = Transform3D(Basis.from_euler(angles), Vector3(p[0], p[1], p[2]))
-		if record.id.begins_with("nile_"):
+		if record.id.begins_with("nile_") or record.id == "death_token":
 			_sign(page)
 	refresh()
 
@@ -90,7 +90,7 @@ func focus() -> String:
 		var page := _pages[id]
 		if not page.visible or page.global_position.distance_to(eye.global_position) > closest + .19:
 			continue
-		if id.begins_with("nile_"):
+		if id.begins_with("nile_") or id == "death_token":
 			# The altar collision cap extends 57 mm above its ivory slab.
 			var spot := page.global_position + Vector3.UP * (.105 if id == "nile_cotton" else .03)
 			var offset := spot - eye.global_position

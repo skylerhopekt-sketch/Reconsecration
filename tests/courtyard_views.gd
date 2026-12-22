@@ -23,17 +23,26 @@ func luminance() -> float:
 
 
 # Measure the real Forward+ shot and the paper overlay at the same resolution.
-# Keep the frame in memory. Only the luminance statistics leave this test.
-func sample(rect: Rect2) -> float:
-	for i in 3:
-		await RenderingServer.frame_post_draw
-	var frame := root.get_texture().get_image()
+# Keep the frame in memory. Only colour statistics leave this test.
+func mean_colour(frame: Image, rect: Rect2) -> Color:
 	var area := Rect2i(rect.position*Vector2(frame.get_size()),rect.size*Vector2(frame.get_size()))
-	var sum := 0.
+	var sum := Color(0,0,0,0)
 	for x in range(area.position.x,area.end.x):
 		for y in range(area.position.y,area.end.y):
-			sum += frame.get_pixel(x,y).get_luminance()
-	return sum/area.get_area()
+			sum += frame.get_pixel(x,y)
+	return sum/float(area.get_area())
+
+
+func capture() -> Image:
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	return root.get_texture().get_image()
+
+
+func sample(rect: Rect2) -> float:
+	await RenderingServer.frame_post_draw
+	var frame := await capture()
+	return mean_colour(frame,rect).get_luminance()
 
 
 func altar() -> bool:
@@ -68,6 +77,51 @@ func altar() -> bool:
 	return face > letterbox+.10 and sheet > .62 and sheet > room+.22
 
 
+func bell_chamber() -> bool:
+	# Keep a fixed view of the actual casting at midnight. Change only the
+	# shader and actor between shots so a lamp cannot stand in for the eye.
+	game.open("walk")
+	game.hud.hide()
+	game.player.position = Vector3(32,.03,-8)
+	game.player.rotation.y = -PI*.5
+	game.eyes.rotation.x = .4
+	for i in 3:
+		await physics_frame
+	game.set_physics_process(false)
+	game.set_process(false)
+	game.lamp.hide()
+	game.lantern_glow.hide()
+	var camera: Camera3D = game.eyes
+	camera.fov = 45.
+	camera.look_at(Vector3(35.18,3.,-8))
+	var token = game.death_token
+	token.show()
+	token.eye.set_wash(0.)
+	token.eye.set_open(0.)
+	token.apparition.hide()
+	var closed := await capture()
+	token.eye.set_open(1.)
+	var opened := await capture()
+	# The centre of the open eye is a dark pupil. Measure the white beside it.
+	var patch := Rect2(.548,.461,.024,.062)
+	var gain := mean_colour(opened,patch).get_luminance()-mean_colour(closed,patch).get_luminance()
+	var lid := mean_colour(closed,Rect2(.445,.504,.11,.042))
+	var blood := lid.r-maxf(lid.g,lid.b)
+	token.eye.set_wash(1.)
+	var figure = token.apparition
+	figure.global_position = camera.global_position-camera.global_basis.z*.74
+	figure.look_at(camera.global_position,Vector3.UP,true)
+	figure.scale = Vector3.ONE
+	figure.pose(1.,0.)
+	figure.show()
+	var strike := await capture()
+	var gaze := mean_colour(strike,Rect2(.455,.425,.09,.12))
+	var ember := gaze.r-maxf(gaze.g,gaze.b)
+	var bone := mean_colour(strike,Rect2(.44,.315,.12,.065)).get_luminance()
+	print("Bell Chamber | blood %.4f | opening gain %.4f | ember %.4f | brow %.4f" % [blood,gain,ember,bone])
+	return blood > .025 and gain > .10 and ember > .065 and bone > .07
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
@@ -99,9 +153,12 @@ func run() -> void:
 	var readable := await altar()
 	if not readable:
 		push_error("Sanctuary or page contrast")
+	var visible_bell := await bell_chamber()
+	if not visible_bell:
+		push_error("Check the painted lids, opening eye and apparition in the Bell Chamber")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not pass_test:
 		push_error("Check illumination at night")
-	quit(0 if pass_test and readable else 1)
+	quit(0 if pass_test and readable and visible_bell else 1)

@@ -77,7 +77,7 @@ Hold either broom button for repeated strokes. A tin skitters over marble. A wat
 
 ## Restoring the temple
 
-The **Temple restoration** meter reaches 100% at **3,888 points**. Full reconsecration also requires settling the remaining cargo and releasing El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
+The **Temple restoration** meter reaches 100% at **3,888 points**. Full reconsecration also requires settling the remaining cargo, lifting the curse of the great bell and releasing El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
 
 | Work | Count | Points each | Total |
 | --- | ---: | ---: | ---: |
@@ -122,6 +122,8 @@ At **Warden II**, stand in another ground-level area and choose **Tab → Assign
 The **south doors** between the nave and courtyard and the **second-floor gallery doors** start closed. Press **E** from either side. Both work without a key. Clear the threshold before closing them. The Warden and robots can pass through these doors on their own.
 
 Eight pairs of locked doors guard the side rooms. Search the nave for the first key. Each room holds the next key. Press **E** at a door to use its key. Keys stay on your ring.
+
+Before you turn the last key, look on top of the sheet music files in the **Music Room**. Press **E** to read *Appalachian Death Token*. **J** brings the warning back. The passage beyond the door runs eighteen metres to the east. Bring the Warden’s wash kit.
 
 Aim at a drawer or chest to see **Empty** or **Search**. Of 36 compartments, 32 start with debris. Press **E** to open one. Click a piece to take it or select a carried piece to store it. Stored pieces return to the cleanup tally. **Tip onto floor** moves loose contents within reach of the broom. Select **Take key** separately, even with a full hand. Press **E** or **Esc** to close the drawer.
 

@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "id": "death_token",
+    "kind": "document",
+    "title": "Appalachian Death Token",
+    "byline": "",
+    "date": "",
+    "body": "When a bell rings without being rung, it spells an omen of death, and for those who don't show reverence, it is moved on to them as well.\n\nBe still when the bell rings.",
+    "placement": {
+      "position": [
+        10.79,
+        1.122,
+        -14.86
+      ],
+      "rotation": [
+        0,
+        -6,
+        0
+      ]
+    }
+  }
+]

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1410" viewBox="0 0 1360 1410" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1680" viewBox="0 0 1360 1680" role="img" aria-labelledby="title desc">
   <title id="title">The knot · Reconsecration</title>
-  <desc id="desc">From the Nave approach the Sanctuary altar. After Coyote’s bargain, take the page he leaves behind. Read the eight brass keys in order on the left. Follow the cotton, water and grave key branches on the right. Reading El Naddaha reveals two workbench recipes and the Ruqyah prayers. Restoring the temple and freeing El Naddaha complete the game.</desc>
+  <desc id="desc">Read the eight brass keys in order on the left. The Music Room holds the Death Token warning. Keep still when the eye opens and the bell tolls, then advance in the quiet. Coyote’s altar page reveals two recipes and the Ruqyah prayers. Follow the cotton, water and grave key branches on the right. Restore the temple, wash the great bell and release El Naddaha.</desc>
   <style>
     text { fill:#193934; font-family:Arial,Helvetica,sans-serif; }
     .folio { font-size:16px; font-weight:700; letter-spacing:3px; fill:#efcd8c; }
@@ -16,13 +16,13 @@
     .rule { stroke:#d8ceb8; stroke-width:1.4; }
     .white { fill:#fffaf0; }
   </style>
-  <rect width="1360" height="1410" fill="#faf7ed"/>
+  <rect width="1360" height="1680" fill="#faf7ed"/>
   <path d="M0 0h1360v155H0Z" fill="#143b37"/>
   <path d="M0 151h1360" stroke="#c69148" stroke-width="7"/>
   <g id="masthead">
     <text x="60" y="46" class="folio">RECONSECRATION  /  DESIGN MAP</text>
     <text x="57" y="120" class="white" style="font: bold 72px Georgia,serif">The knot</text>
-    <text x="446" y="111" class="white" font-size="24">The eight keys and the binding of El Naddaha</text>
+    <text x="446" y="111" class="white" font-size="24">Eight keys · The great bell · El Naddaha</text>
     <g transform="translate(1051 77)" stroke="#efcd8c" fill="none" stroke-width="4">
       <path d="M82 -6H254V8H243V29H226V17H214V29H198V8H82Z"/>
       <path d="M101 -11V13M113 -11V13"/>
@@ -112,7 +112,8 @@
       <text x="114" y="-2" class="title">Baptistry dresser</text>
       <text x="114" y="23" class="minor">Middle drawer</text>
       <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
-      <text x="370" y="7" class="title">Music Room</text>
+      <text x="370" y="-2" class="title">Music Room</text>
+      <text x="370" y="23" class="gate">Death Token</text>
       <path d="M114 41H588" class="rule"/>
     </g>
     <g transform="translate(0 919)">
@@ -187,10 +188,34 @@
       <text x="709" y="30" class="body">Hold E for Ruqyah. El Naddaha returns to the Nile.</text>
     </g>
   </g>
+  <g id="death-token">
+    <rect x="120" y="1210" width="1120" height="244" rx="8" fill="#f0e8d5"/>
+    <g transform="translate(173 1254)" fill="none" stroke="#852e22" stroke-width="3">
+      <path d="M-26 0Q0-28 26 0Q0 28-26 0ZM-14 10v6M1 14v9M14 10v3"/>
+      <circle r="8" fill="#852e22"/>
+      <circle r="3" fill="#f0e8d5" stroke="none"/>
+    </g>
+    <text x="220" y="1265" class="heading">Appalachian Death Token</text>
+    <text x="1209" y="1260" text-anchor="end" class="label">THE EIGHTH LOCK</text>
+    <path d="M153 1287H1207M671 1306V1432" class="rule"/>
+    <text x="153" y="1322" class="gate">Music Room · sheet music files</text>
+    <text x="153" y="1355" class="body">
+      <tspan x="153">Read the warning on top. Take key 8</tspan>
+      <tspan x="153" dy="31">from the upper drawer. The Ruqyah prayers</tspan>
+      <tspan x="153" dy="31">lie near the far end of the Bell Chamber.</tspan>
+    </text>
+    <text x="701" y="1322" class="gate">Great bell · wash kit · 60 gold</text>
+    <text x="701" y="1355" class="body">
+      <tspan x="701">Stand still while the eye is open and the</tspan>
+      <tspan x="701" dy="31">bell tolls. Advance in the quiet. Hold left</tspan>
+      <tspan x="701" dy="31">click to wash away the eye and its curse.</tspan>
+    </text>
+  </g>
   <g id="ending">
-    <path d="M320 1194v22h720v-22M680 1216v22m-9-9 9 9 9-9" class="brass"/>
-    <rect x="60" y="1246" width="1240" height="74" rx="8" fill="#143b37"/>
-    <text x="680" y="1294" text-anchor="middle" class="heading white">Both threads complete · Reconsecration</text>
-    <text x="680" y="1369" class="body" text-anchor="middle">Consecrated olive oil burns at half brightness and bars spirits. The song carries through the light.</text>
+    <path d="M320 1185v12H80v289h1200v-289H1040v-12M680 1454v54m-9-9 9 9 9-9" class="brass"/>
+    <circle cx="680" cy="1486" r="5" fill="#97672a"/>
+    <rect x="60" y="1516" width="1240" height="74" rx="8" fill="#143b37"/>
+    <text x="680" y="1564" text-anchor="middle" class="heading white">Three threads complete · Reconsecration</text>
+    <text x="680" y="1639" class="body" text-anchor="middle">Consecrated oil bars spirits at half brightness. The song and the omen still reach you.</text>
   </g>
 </svg>

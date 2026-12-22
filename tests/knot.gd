@@ -129,6 +129,9 @@ func brass_route() -> void:
 		check(book.set_door(door, false) and book.load_game() and not game.doors.locked(door)
 				and book.set_door(door, true), "Key survives closing and reload " + row)
 		reached.append(room)
+		if room == 8:
+			check(game.doors.locked(7),"The warning must precede the bell door")
+			discover("death_token",room)
 		if PAGES.has(room):
 			discover(PAGES[room], room)
 		previous = room
@@ -138,6 +141,8 @@ func brass_route() -> void:
 func release_route() -> void:
 	check(book.rites.known.has("lord") and book.rites.known.has("ruqyah"), "Learn Ruqyah in the Bell Chamber")
 	check(not book.restore.unlocked, "The recipes precede the paid workshop upgrade")
+	check(book.archive.has("death_token") and book.take_kit() and book.wash_bell(), "Clean the great bell with proceeds from the grave route")
+	check(book.load_game() and book.restore.bell_clean, "The eye stays gone")
 	for i in 3:
 		check(book.pick_olive(i), "Harvest olive %d" % i)
 	check(book.press_oil() and book.consecrate("supply:olive_oil:1", ["lord"]), "Prepare one flask")

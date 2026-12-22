@@ -1,8 +1,8 @@
 # The knot
 
-**Design map · full spoilers** &nbsp; [Open the one-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Required pages](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
+**Design map · full spoilers** &nbsp; [Open the one-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [The bell](#appalachian-death-token) · [Required pages](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
 
-Two threads meet at the ending. Restore the fabric of the temple and break the binding that holds El Naddaha far from the Nile. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
+Three threads meet at the ending. Restore the fabric of the temple, wash the eye from the great bell and break the binding that holds El Naddaha far from the Nile. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
 
 ## Where the paths meet
 
@@ -22,13 +22,17 @@ flowchart TD
     vaults --> access
     access --> restored["Restore temple and settle cargo"]
     supplies --> restored
-    brass --> rite["Font and journal pages"]
+    brass --> crossing["Cross the Bell Chamber"]
+    crossing --> wash["Wash the eye from the bell"]
+    supplies --> wash
+    crossing --> rite["Font and journal pages"]
     altar --> rite
     rite --> release["Release El Naddaha"]
     supplies --> release
     vaults --> release
     restored --> finish["Reconsecration"]
     release --> finish
+    wash --> finish
 ```
 
 ## The eight brass keys
@@ -60,6 +64,37 @@ Press **E** to search, take the key, then operate its door. The keyring works wi
 
 **The grave key can come first.** Clearing pile 66 reveals a marker. The discovery itself opens both gates, even after a sale for 75 gold. The chapel handwheel runs the gas lamps. The cistern has its own drain valve.
 
+## Appalachian Death Token
+
+| Page ID | Where it becomes available | What it teaches |
+| --- | --- | --- |
+| `death_token` | Music Room · key 7 · on top of the sheet music files | **Appalachian Death Token.** Be still when the bell rings of its own accord. The warning is optional. The upper drawer holds key 8. |
+
+The Bell Chamber stretches roughly 18 metres east to x = 36.9. Watch the blood on the great bell. **While the eye is open and the bell tolls of its own accord, keep your feet still.** Looking around is safe. Walking, running or jumping calls an apparition out of the bell arch. Fague dies and returns to the trailer with his belongings. The lantern ward holds the apparition outside the light. The omen still claims him. Ringing either bell by hand is safe.
+
+```mermaid
+flowchart TD
+    music["Music Room"] -.-> warning["Read the Death Token"]
+    music --> drawer["Upper drawer · key 8"]
+    drawer --> room["Bell Chamber"]
+    room --> toll{"Eye open and bell tolling?"}
+    toll -->|Yes| wait["Stand still until the toll ends"]
+    wait --> walk["Advance in the quiet"]
+    toll -->|No| walk
+    walk -->|More ground| toll
+    walk --> far["Reach the far end"]
+    altar["Read El Naddaha"] --> page["Take the Ruqyah prayers"]
+    far --> page
+    far --> wash["Wash the bloody eye in silence"]
+    kit["Warden · wash kit · 60 gold"] --> wash
+    wash --> clear["Curse lifted permanently"]
+```
+
+At the far end, two tasks can be done in either order.
+
+- **Recover Ruqyah.** Taking the altar dossier reveals the prayer sheet. A careful crossing is enough to collect it. You can leave with the bell still cursed.
+- **End the omen.** Equip the wash kit, dip the sponge with right-click, aim at the painted eye and hold left click during a quiet interval. A clean bell stays safe on later visits. This wash is required for reconsecration and carries its own completion flag.
+
 ## Four pages for El Naddaha
 
 ### The bargain at the altar
@@ -75,7 +110,7 @@ The [journal catalogue](../assets/nile.json) contains the author’s **El Naddah
 | `nile_cotton` | Sanctuary altar · after Coyote disappears | **El Naddaha.** Buy cotton from the Warden, pour the consecrated bowl, drain the cistern, haul out the body and lay it on the bier. Each step still requires the preceding preparation. |
 | `nile_oil` | Nave · south doors | **Oil recipe and Consecration of Olive Oil.** Bless one flask at the workbench. Anoint the cotton, then equip it in both ears. |
 | `nile_water` | Archive · key 2 | **Water recipe and Consecration of Water.** Draw water from the Baptistry font after key 6. Combine the three consecrated ingredients and consecrate the whole bowl. |
-| `nile_funeral` | Bell Chamber · key 8 | **Ruqyah prayers.** Perform Ruqyah over the body on the chapel bier to free El Naddaha. |
+| `nile_funeral` | Far end of the Bell Chamber · key 8 | **Ruqyah prayers.** Perform Ruqyah over the body on the chapel bier to free El Naddaha. |
 
 ### Preparation
 
@@ -124,7 +159,8 @@ flowchart TD
     drain --> haul["Winch up the body bag"]
     haul --> place["Carry west and lay on chapel bier"]
     dossier --> page["Bell Chamber · Ruqyah prayers"]
-    key8["Key 8"] --> page
+    key8["Key 8"] --> cross["Cross the Bell Chamber"]
+    cross --> page
     place --> service["Hold E to perform Ruqyah"]
     page --> service
     service --> release["Elder Fague releases El Naddaha"]
@@ -137,7 +173,7 @@ Pour at the north lip of the cistern and use the valve on that rim. Once the wat
 
 ## Restoration and supplies
 
-The restoration meter measures 3,888 points. The release is a separate condition for the ending. Sell or reclaim the last remaining salvage in hand, bag or sacks. Fruit can stay in the bag.
+The restoration meter measures 3,888 points. Washing the eye from the bell and freeing El Naddaha are separate requirements for the ending. Sell or reclaim the last remaining salvage in hand, bag or sacks. Fruit can stay in the bag.
 
 | Required work | How to proceed | Points |
 | --- | --- | ---: |
@@ -162,6 +198,7 @@ Run these from the imported project root. [The route check](../tests/knot.gd) co
 
 ```sh
 godot --headless --script res://tests/knot.gd
+godot --headless --script res://tests/death_token.gd
 godot --headless --script res://tests/storage.gd
 godot --headless --script res://tests/binding.gd
 ```

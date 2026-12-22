@@ -8,13 +8,17 @@ The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the doc
 
 Aim at a paper and press **E**. The sheet opens over the dimmed room. Select earlier titles on the left and turn long pages with the arrow keys or wheel. Press **Esc** to resume. Return through **J** or **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
 
+## Appalachian Death Token
+
+The Music Room warning lives in [documents.json](../assets/documents.json) under `death_token`. Keep the page on top of the sheet music files, where players can read it before opening the last door. The eighth key lies in the upper drawer. The warning can be found independently of Coyote’s bargain. Reading it is optional.
+
 ## El Naddaha · the four journal entries
 
 The [puzzle map](Knot.md#four-pages-for-el-naddaha) gives the location and purpose of each entry in [nile.json](../assets/nile.json). The sanctuary dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist** are complete. The Bell Chamber manuscript uses the stable ID `nile_funeral`. After discovery, players can read it through the journal (**J**) or the prayer book (**P**).
 
 The oil sheet (`nile_oil`) teaches **Consecration of Olive Oil**. The water sheet (`nile_water`) teaches **Consecration of Water**. Each sheet pairs its workbench instructions with the corresponding prayer. Discovery adds the recipe and the full prayer to the workbench’s **Recipes** tab. The author’s recipe prose and lore remain open for revision. Keep the ID, placement and prayer with each sheet when editing the recipe text.
 
-Coyote’s [dialogue](../assets/coyote.json) is separate. The accepted bargain reveals the first sheet. Taking that sheet reveals the recipes in the Nave and the Archive, and the prayers in the Bell Chamber.
+Coyote’s [dialogue](../assets/coyote.json) is separate. The accepted bargain reveals the first sheet. Taking that sheet reveals the recipes in the Nave and the Archive, and the prayers near the far end of the Bell Chamber. A player who heeds the warning can collect the prayers before washing the bell.
 
 ## Adding finished copy
 

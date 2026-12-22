@@ -23,7 +23,7 @@ const ROOMS := {
 	29: ["East Passage", HALL, 3.8],
 	30: ["East Drawing Room", PARLOR, 5.0],
 	31: ["East Music Room masonry", SOUTH, 5.0],
-	32: ["East Bell Chamber masonry", OUTER, 7.5],
+	32: ["East Bell Chamber masonry", Vector4(18.9, 36.9, 3.5, 12.5), 7.5],
 	33: ["East Baptistry masonry", NORTH, 6.5],
 }
 const FINISHES := ["plaster", "limestone", "stone2", "stone3", "ivory",

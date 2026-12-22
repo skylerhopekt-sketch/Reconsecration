@@ -16,7 +16,8 @@ const STUDIES := [
 	["nest.jpg", "From the eaves", "Twigs, shell, a scatter of small bones. The nest came down with a strip of plaster."],
 	["circle.jpg", "At the altar", "The lines cross five times. Wax has settled into the cuts, and the stone is warm."]
 ]
-const MAP_SIZE := Vector2(2000, 2690)
+const PRINT_SIZE := Vector2(2000,2690)
+const MAP_SIZE := PRINT_SIZE + Vector2(160,0)
 const MAP_ORIGIN := Vector2(1000, 1215)
 const MAP_SCALE := 30.0
 const Levels := preload("res://scripts/levels.gd")
@@ -443,6 +444,11 @@ func _at_warden() -> bool:
 
 func _walk() -> void:
 	var mid := size.x * .5
+	if game.get("death_token"):
+		if game.death_token.striking():
+			game.death_token.draw_attack(self)
+			return
+		game.death_token.draw_signal(self)
 	if book.nile.released and game.get("naddaha"):
 		var line: Dictionary = game.naddaha.farewell()
 		if not line.is_empty():
@@ -500,7 +506,7 @@ func _walk() -> void:
 		_badge({"font":"font","pour":"Bottle","drain":"Handwheel","haul":"take","lay":"hand","funeral":"altar"}[game.focus_kind],center,15,BRIGHT)
 	elif game.focus_kind == "lemon":
 		_badge("Lemon",center,15,BRIGHT)
-	elif game.focus_kind == "wash":
+	elif game.focus_kind == "wash" or (game.focus_kind == "bell" and game.scrub_fraction > 0.):
 		_badge("sponge",center,15,BRIGHT)
 		if game.scrub_fraction > 0.0:
 			draw_arc(center,22,-PI*.5,-PI*.5+TAU*game.scrub_fraction,40,VERDIGRIS,3,true)
@@ -1891,6 +1897,8 @@ func _focus_area(index: int) -> void:
 	var bounds := Rect2(game.points[index*6], Vector2.ZERO)
 	for i in range(index*6+1, index*6+6):
 		bounds = bounds.expand(game.points[i])
+	if index == 9:
+		bounds = bounds.expand(Vector2(36.90,8.))
 	var door := Plan.door_for_room(index)
 	if door >= 0:
 		bounds = bounds.expand(game.doors._doors[door].center)
@@ -2042,6 +2050,18 @@ func _lift_pin(sheet: Rect2, view: Rect2) -> void:
 
 func _plan_markers(sheet: Rect2, view: Rect2) -> void:
 	if map_floor == 0:
+		# Carry the printed belfry across the former outer wall.
+		var bay := Rect2(_map_point(sheet,Vector2(18.9,12.5)),Vector2(18.,9.)*MAP_SCALE*zoom)
+		for inset in [0.,.16]:
+			var ink := bay.grow(-inset*MAP_SCALE*zoom).intersection(view)
+			if ink.has_area():
+				draw_rect(ink,GOLD if inset == 0. else Color("20404a"))
+		var opening := Rect2(_map_point(sheet,Vector2(18.75,10.5)),Vector2(.54,2.6)*MAP_SCALE*zoom).intersection(view)
+		if opening.has_area():
+			draw_rect(opening,Color("20404a"))
+		var bell_at := _map_point(sheet,Vector2(35.78,8.))
+		if view.grow(-16.).has_point(bell_at):
+			_badge("bell",bell_at,13,GOLD)
 		# Redraw the widened court over the two former fence lines.
 		for wing in [Rect2(-27,0,15.45,18),Rect2(11.55,0,15.45,18),Rect2(-23,-4,4,10),Rect2(-19,-8.25,2.6,1.5)]:
 			var origin := _map_point(sheet,wing.position)
@@ -2139,9 +2159,11 @@ func _map() -> void:
 	draw_rect(view,Color("050e12"))
 	var tex := _art("res://assets/plan.png") if map_floor == 0 else _upper_art()
 	if tex:
-		var crop := sheet.intersection(view)
-		var source := Rect2((crop.position-sheet.position)/zoom,crop.size/zoom)
-		draw_texture_rect_region(tex,crop,source)
+		var print_area := Rect2(sheet.position,PRINT_SIZE*zoom) if map_floor == 0 else sheet
+		var crop := print_area.intersection(view)
+		if crop.has_area():
+			var source := Rect2((crop.position-sheet.position)/zoom,crop.size/zoom)
+			draw_texture_rect_region(tex,crop,source)
 	_plan_markers(sheet,view)
 	if map_floor == 0 and game.get("catacombs"):
 		for gate_x in [-8.5,8.5]:

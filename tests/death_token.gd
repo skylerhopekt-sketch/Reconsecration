@@ -1,0 +1,154 @@
+extends "res://tests/catacombs.gd"
+## Exercise the note, both sides of the threshold, the clapper, the killing
+## stroke and an interrupted wash using the same controls as the player.
+const Plan := preload("res://scripts/storage_plan.gd")
+
+
+func aim(feet: Vector3, point: Vector3) -> void:
+	game.player.position = feet
+	game.player.velocity = Vector3.ZERO
+	await ticks(5)
+	var d: Vector3 = point-game.eyes.global_position
+	game.player.rotation.y = atan2(-d.x,-d.z)
+	game.eyes.rotation.x = atan2(d.y,Vector2(d.x,d.z).length())
+	await ticks(3)
+
+
+func mouse(down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = down
+	root.push_input(event,true)
+
+
+func wait_watch() -> void:
+	for i in 430:
+		if game.death_token.watching():
+			return
+		await physics_frame
+	check(false,"The eye failed to open")
+
+
+func warning() -> void:
+	var book = game.book
+	for i in 7:
+		check(book.claim_key(Plan.KEYS[i]) and book.set_door(Plan.ORDER[i],true),"Reach the Music Room")
+	game.doors.reset()
+	var page: MeshInstance3D = game.papers._pages.death_token
+	await aim(Vector3(10.79,.03,-13.72),page.global_position)
+	check(game.doors.locked(7) and game.focus_paper == "death_token","See the warning before the final key")
+	await press(KEY_E)
+	check(game.mode == "documents" and book.archive.has("death_token"),"Enter discovery reader")
+	check(book.archive.find("death_token").body.ends_with("Be still when the bell rings."),"Preserve the warning")
+	await press(KEY_ESCAPE)
+	await press(KEY_J)
+	check(game.document_id == "death_token","Read the token again")
+	await press(KEY_ESCAPE)
+	check(book.claim_key(22) and book.set_door(7,true),"Unlock Bell Chamber")
+	game.doors.reset()
+
+
+func crossing() -> void:
+	var actor = game.death_token
+	var bell = game.bells
+	var center: Vector3 = bell.CENTER
+	check(center.x > 35. and game.area_at(Vector2(35,8)) == 9,"Second bay belongs to the Bell Chamber")
+	check(game.book._valid_pose(Vector3(36.,8.,0.)) and not game.book._valid_pose(Vector3(36.,17.,0.)),"Retain loose pieces only over the extended floor")
+	await aim(Vector3(17.4,.03,-9.2),bell.POINTS[0])
+	await ticks(150)
+	check(actor.phase == actor.Phase.IDLE,"No omen in the Music Room")
+	await aim(Vector3(21,.03,-8),bell.POINTS[0])
+	await ticks(65)
+	check(actor.phase == actor.Phase.WARNING and actor.eye.openness > 0.,"Give time to stop")
+	await wait_watch()
+	await ticks(5)
+	check(actor.eye.openness > .95 and bell._voices[0].playing and bell._arms[0].rotation.length() > .04,"The clapper and painted lids move together")
+	game.player.rotation.y += .6
+	game.eyes.rotation.x -= .25
+	await ticks(30)
+	check(actor.watching() and not actor.apparition.visible,"Looking around keeps Fague still")
+	game.open("pause")
+	var before: float = actor.elapsed
+	await ticks(34)
+	check(actor.elapsed == before and bell._voices[0].stream_paused,"The sound and danger pause together")
+	game.back()
+	await ticks(190)
+	check(actor.phase == actor.Phase.QUIET and actor.eye.openness == 0.,"Standing still survives the peal")
+	game.muted = true
+	await wait_watch()
+	await press(KEY_SPACE,10)
+	check(actor.striking() and actor.apparition.visible,"Jumping during a muted peal calls the apparition")
+	check(actor.apparition.position.distance_to(actor.ARCH) < .5,"Emerge from the arch")
+	await ticks(62)
+	check(actor.apparition.position.distance_to(actor.ARCH) > 3.,"Rush down the aisle")
+	await ticks(47)
+	check(game.player.position.distance_to(game.START) < .5 and not actor.apparition.visible,"Die and return to the office")
+	check(game.book.archive.has("death_token") and game.book.keys_held.count(true) == 8,"Keep notes and keys after death")
+	game.muted = false
+	await aim(Vector3(24,.03,-8),bell.POINTS[0])
+	await wait_watch()
+	game.player.velocity.x = 3.2
+	await ticks(3)
+	check(actor.striking(),"A single step brings the apparition")
+	await ticks(110)
+
+
+func clean() -> void:
+	var book = game.book
+	var actor = game.death_token
+	var bell = game.bells
+	check(not book.wash_bell(),"The curse needs a wash kit")
+	check(book.claim_find(0) and book.sell_find(0) == 45 and book.pick_lemon(0) and book.sell() == 15,"Pay for a real wash kit")
+	check(book.take_kit(),"Take kit")
+	game.equip(book.WASH)
+	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(slot))
+	legacy.restore.erase("bell_clean")
+	check(book._restore(legacy) and not book.restore.bell_clean,"Pre-curse saves start with the painted eye")
+	var invalid := legacy.duplicate(true)
+	invalid.restore.bell_clean = 1.
+	check(not book._restore(invalid),"Reject malformed curse state")
+	await aim(bell.APPROACHES[0],bell.CENTER+Vector3(-.6,3,0))
+	check(game.focus_kind == "bell" and game.focus_index == 0,"Reach the blood on the casting")
+	var suds: int = game.suds
+	mouse(true)
+	await ticks(30)
+	check(actor.eye.washed > .1 and actor.eye.washed < 1.,"Wipe the blood progressively")
+	mouse(false)
+	await ticks(3)
+	check(actor.eye.washed == 0. and game.suds == suds,"A partial wash keeps the curse")
+	await wait_watch()
+	mouse(true)
+	await ticks(110)
+	mouse(false)
+	check(not book.restore.bell_clean and game.suds == suds,"Wait for the lids to close")
+	await ticks(114)
+	mouse(true)
+	await ticks(106)
+	mouse(false)
+	check(book.restore.bell_clean and not actor.eye.visible and game.suds == suds-1,"One wash removes the eye and its curse")
+	await press(KEY_E,18)
+	check(bell._voices[0].playing,"The clean bell still rings by hand")
+	await ticks(520)
+	check(actor.phase == actor.Phase.IDLE and not bell._voices[0].playing,"The bell stays silent across another cycle")
+	check(book.load_game() and book.restore.bell_clean and not book.wash_bell(),"The clean bell persists")
+	game.restart()
+	check(not game.book.restore.bell_clean and actor.eye.visible,"Restart paints the eye again")
+
+
+func run() -> void:
+	game = Scene.instantiate()
+	game.save_path = slot
+	root.add_child(game)
+	game.open("walk")
+	await ticks(4)
+	await warning()
+	if not failures:
+		await crossing()
+	if not failures:
+		await clean()
+	game.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
+	if not failures:
+		print("PASS | Death Token, safety window, arch attack, revival, wash, save and restart")
+	quit(1 if failures else 0)

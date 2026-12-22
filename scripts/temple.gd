@@ -11,7 +11,7 @@ const Ledger = preload("res://scripts/ledger.gd")
 const Plan := preload("res://scripts/storage_plan.gd")
 const REACH := 2.5
 const STEP := 0.25
-const GROUND_REGION := Rect2i(-136, -188, 273, 325)
+const GROUND_REGION := Rect2i(-136, -188, 285, 325)
 const Courtyard := preload("res://scripts/courtyard.gd")
 const START := Courtyard.SPAWN
 const LAYOUT := "res://assets/layout.json"
@@ -103,6 +103,8 @@ var naddaha := preload("res://scripts/naddaha.gd").new()
 var coyote := preload("res://scripts/coyote.gd").new()
 const FONT_RIM := Vector3(14,1.34,-27.38)
 var bells := preload("res://scripts/bells.gd").new()
+var death_token := preload("res://scripts/death_token.gd").new()
+const BELL_EYE := -2
 var washing := preload("res://scripts/washing.gd").new()
 var repairs := preload("res://scripts/repairs.gd").new()
 var scrub_id := -1
@@ -790,6 +792,7 @@ func _ready() -> void:
 	if book.nile.hauling:
 		_returned_load = book.drop_bag()
 	layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT))
+	preload("res://scripts/bell_extension.gd").fit($Architecture,layout)
 	_append_storey(Upper.SITES, 1)
 	_append_storey(Roof.SITES, 2)
 	for site: Vector2 in CryptPlan.SITES:
@@ -834,6 +837,8 @@ func _ready() -> void:
 		site.refresh()
 	add_child(bells)
 	bells.setup(self)
+	add_child(death_token)
+	death_token.setup(self)
 	workbench.refresh()
 	_make_pulse()
 	eyes.add_child(gear)
@@ -1007,6 +1012,16 @@ func _spawn() -> void:
 
 
 func drown() -> void:
+	_wake_after_death("You drowned in the cistern. You wake in the trailer, coughing up water.")
+
+
+func die_at_bell() -> void:
+	bells.silence_great_bell()
+	death_token.reset()
+	_wake_after_death("The bell tolled for you. You died in the Bell Chamber and woke in the trailer.")
+
+
+func _wake_after_death(message: String) -> void:
 	_release_actions()
 	if robots.held >= 0:
 		robots.reset()
@@ -1024,7 +1039,7 @@ func drown() -> void:
 	last_goal = -1
 	_sleep_fade.modulate.a = 1.0
 	create_tween().tween_property(_sleep_fade,"modulate:a",0.0,1.8).set_ease(Tween.EASE_IN)
-	notify("You drowned in the cistern. You wake in the trailer, coughing up water.",6.0)
+	notify(message,6.0)
 
 
 func restart() -> void:
@@ -1032,6 +1047,8 @@ func restart() -> void:
 	book.reset()
 	naddaha.reset()
 	coyote.reset()
+	bells.silence_great_bell()
+	death_token.reset()
 	_sunlight()
 	basket.fill(0)
 	orchard.refresh()
@@ -1258,7 +1275,9 @@ func targeting_warden() -> bool:
 # World interactions are independent of the equipped item.
 # The washing set carries its own water and soap. One dip lasts three stains.
 func _stop_scrubbing() -> void:
-	if scrub_id >= 0 and not book.restore.washed[scrub_id]:
+	if scrub_id == BELL_EYE:
+		death_token.eye.set_wash(float(book.restore.bell_clean))
+	elif scrub_id >= 0 and not book.restore.washed[scrub_id]:
 		washing.scrub(scrub_id, 0.0)
 	scrub_id = -1
 	scrub_fraction = 0.0
@@ -1266,27 +1285,38 @@ func _stop_scrubbing() -> void:
 
 func _wash_step(delta: float) -> void:
 	var active := false
+	var eye := focus_kind == "bell" and focus_index == 0 and death_token.can_wash()
+	var site := BELL_EYE if eye else focus_index
 	if book.equipped == Ledger.WASH:
 		if pressed_button == MOUSE_BUTTON_RIGHT:
 			suds = 3
 			play("brush", -3, .78)
 			notify("Sponge soaped", .9)
-		elif focus_kind == "wash" and (pressed_button == MOUSE_BUTTON_LEFT or held_button == MOUSE_BUTTON_LEFT):
+		elif (focus_kind == "wash" or eye) and (pressed_button == MOUSE_BUTTON_LEFT or held_button == MOUSE_BUTTON_LEFT):
 			if suds > 0:
 				active = true
 			elif pressed_button == MOUSE_BUTTON_LEFT:
 				notify("Dip the sponge in the bucket")
-	if scrub_id >= 0 and (not active or scrub_id != focus_index):
+	if scrub_id != -1 and (not active or scrub_id != site):
 		_stop_scrubbing()
 	workbench.animate(delta, active)
 	if not active:
 		return
-	scrub_id = focus_index
-	var duration := 2.4 if scrub_id == 0 else 1.45
+	scrub_id = site
+	var duration := death_token.WASH_TIME if eye else 2.4 if scrub_id == 0 else 1.45
 	var previous := scrub_fraction
 	scrub_fraction = minf(1.0, previous + delta / duration)
 	if previous == 0 or floori(previous * 5) != floori(scrub_fraction * 5):
 		play("scrub%d" % randi_range(1,3), -4, randf_range(.83,1.08))
+	if eye:
+		death_token.eye.set_wash(scrub_fraction)
+		if scrub_fraction >= 1. and book.wash_bell():
+			suds -= 1
+			death_token.reset()
+			bells.silence_great_bell()
+			_restored("The blood washes away. The curse is broken.")
+			_stop_scrubbing()
+		return
 	washing.scrub(scrub_id, scrub_fraction)
 	if scrub_fraction >= 1.0 and book.wash(scrub_id):
 		suds -= 1
@@ -1298,6 +1328,8 @@ func _wash_step(delta: float) -> void:
 func _completion() -> String:
 	if not book.completed:
 		return "Restoration complete   ·   Deliver the remaining salvage"
+	if not book.restore.bell_clean:
+		return "Restoration complete   ·   Blood still stains the great bell"
 	return "Temple reconsecrated   ·   100%" if book.knots_untied() else "Restoration complete   ·   The cistern binding remains"
 
 
@@ -1751,6 +1783,12 @@ func prompt() -> String:
 		"catacombs":
 			return catacombs.label(focus_index)
 		"bell":
+			if focus_index == 0 and not book.restore.bell_clean:
+				if death_token.watching():
+					return ""
+				if book.equipped == Ledger.WASH:
+					return "Hold left   ·   Wash the blood from the bell" if suds > 0 else "Right click   ·   Lather the sponge"
+				return "E   ·   Ring the great bell   ·   " + ("Equip the wash kit" if book.restore.kit else "Wash kit at the Warden")
 			return "Ring   ·   " + bells.label(focus_index)
 		"lemon":
 			var remaining := ceili(book.fruit_time[focus_index])
@@ -2235,6 +2273,10 @@ func _use_tool() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if mode == "walk" and death_token.striking():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			back()
+		return
 	if mode == "coyote":
 		coyote.handle(event)
 		return
@@ -2331,6 +2373,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode != "walk":
 		return
+	if death_token.striking():
+		death_token.tick(delta)
+		return
 	if book.fruit_time.max() > 0.0:
 		var ripe := book.fruit_time.count(0.0)
 		book.tick_fruit(delta)
@@ -2357,7 +2402,7 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	if catacombs.tick(delta) or naddaha.tick(delta):
 		return
-	if coyote.tick(delta):
+	if death_token.tick(delta) or coyote.tick(delta):
 		return
 	if not catacombs.inside() and player.position.y < Levels.HEIGHTS[level] - 2.0:
 		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)

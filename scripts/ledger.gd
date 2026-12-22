@@ -314,7 +314,7 @@ func finished_work() -> bool:
 
 
 func knots_untied() -> bool:
-	return completed and nile.released
+	return completed and nile.released and restore.bell_clean
 
 
 func progress() -> float:
@@ -736,6 +736,14 @@ func unlock_bench() -> bool:
 	return true
 
 
+func wash_bell() -> bool:
+	if equipped != WASH or not restore.kit or restore.bell_clean:
+		return false
+	restore.bell_clean = true
+	save_game()
+	return true
+
+
 func wash(index: int) -> bool:
 	if equipped != WASH or not restore.kit or index < 0 or index >= restore.washed.size() or restore.washed[index]:
 		return false
@@ -1118,7 +1126,9 @@ func _valid_pose(pose: Vector3) -> bool:
 	match Levels.layer(p):
 		1: return p.x >= 52 and p.x <= 71.5 and p.y >= -7.5 and p.y <= 26
 		2: return p.x >= 147.0 and p.x <= 168 and p.y >= -7.5 and p.y <= 30.5
-		_: return absf(p.x) <= 34.0 and p.y >= -47.0 and p.y <= 34.0
+		_:
+			return (absf(p.x) <= 34.0 and p.y >= -47.0 and p.y <= 34.0) or (
+				p.x > 34.0 and p.x <= 36.9 and p.y >= 3.5 and p.y <= 12.5)
 
 
 func spill(bin: int, id: Vector2i, pose: Vector3) -> bool:

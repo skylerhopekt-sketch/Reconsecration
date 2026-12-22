@@ -1,16 +1,17 @@
 extends Node3D
 ## The great bell hangs in the east chamber. A smaller bell crowns the nave.
 const LABELS := ["Great bell", "Roof bell"]
-const POINTS := [Vector3(26.78, 2.62, -8), Vector3(0, 18.1, -30.22)]
-const APPROACHES := [Vector3(24.8, .03, -8), Vector3(0, 15.63, -28.35)]
-const PIVOTS := [Vector3(26.78, 4.315, -8), Vector3(0, 19.445, -30.22)]
-const HULLS := [Vector3(26.78, 2.925, -8), Vector3(0, 17.8, -30.22)]
+const CENTER := preload("res://scripts/bell_extension.gd").CENTER
+const POINTS := [CENTER + Vector3.UP * 2.62, Vector3(0, 18.1, -30.22)]
+const APPROACHES := [CENTER + Vector3(-1.98, .03, 0), Vector3(0, 15.63, -28.35)]
+const PIVOTS := [CENTER + Vector3.UP * 4.315, Vector3(0, 19.445, -30.22)]
+const HULLS := [CENTER + Vector3.UP * 2.925, Vector3(0, 17.8, -30.22)]
 const SHELLS := [
-	AABB(Vector3(25.83, 2.11, -8.95), Vector3(1.9, 2.26, 1.9)),
+	AABB(CENTER + Vector3(-.95, 2.11, -.95), Vector3(1.9, 2.26, 1.9)),
 	AABB(Vector3(-.82, 17.785, -31.04), Vector3(1.64, 1.6, 1.64)),
 ]
 const TONGUES := [
-	AABB(Vector3(26.57, 1.36, -8.21), Vector3(.42, .77, .42)),
+	AABB(CENTER + Vector3(-.21, 1.36, -.21), Vector3(.42, .77, .42)),
 	AABB(Vector3(-.14, 17.4, -30.36), Vector3(.28, .4, .28)),
 ]
 const WINDUP := [.265, .18]
@@ -61,7 +62,7 @@ func _split_chamber(node: MeshInstance3D) -> void:
 			var movable := true
 			for j in 3:
 				var p := verts[faces[f + j]]
-				if p.y < 1.36 or p.y > 4.316 or Vector2(p.x-26.78, p.z+8.).length_squared() > .041:
+				if p.y < 1.36 or p.y > 4.316 or Vector2(p.x-CENTER.x, p.z-CENTER.z).length_squared() > .041:
 					movable = false
 					break
 			var indices := swinging if movable else fixed
@@ -140,9 +141,22 @@ func ring(index: int) -> void:
 		_time[index] = 0.
 
 
+func silence_great_bell() -> void:
+	_time[0] = -1.
+	_voices[0].stop()
+	_arms[0].rotation = Vector3.ZERO
+
+
+func automatic_strike() -> void:
+	# The omen takes the clapper even if the previous peal is dying away.
+	_time[0] = 0.
+
+
 func _physics_process(delta: float) -> void:
 	for i in 2:
 		var voice := _voices[i]
+		if voice.stream_paused != (_game.mode != "walk"):
+			voice.stream_paused = _game.mode != "walk"
 		if _game.muted and voice.playing:
 			voice.stop()
 		if _time[i] < 0. or _game.mode != "walk":

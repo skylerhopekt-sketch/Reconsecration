@@ -112,6 +112,10 @@ Click a piece to take it, select cargo to store it or tip out the contents.
 Select Take key even with a full hand. Press E or Esc to close the drawer.
 Press E at a matching door. The next key is somewhere beyond it.
 
+In the Music Room, look on top of the sheet music files before you turn
+the last key. Press E to read Appalachian Death Token. J brings it back.
+Take the wash kit with you into the long Bell Chamber.
+
 The Grave Robber’s Key opens both mausoleums marked XVIII. Once you find
 it, you can sell it and still use either gate. Press E to enter, M for
 the underground map. Find the gas valve in the chapel to light the vaults.
@@ -125,7 +129,8 @@ Aim at a special find and
 press E to take it immediately, even with a full bag and trash all around
 it. Keep or sell any of the 25 finds from the journal.
 All 2,684 pieces, 157 washable marks and 36 repairs count toward 100%.
-To complete reconsecration, settle your cargo and release El Naddaha.
+To complete reconsecration, settle your cargo, lift the curse of the great
+bell and release El Naddaha.
 The restored temple stays open for exploration.
 
 The game saves automatically in

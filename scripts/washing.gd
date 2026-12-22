@@ -71,7 +71,7 @@ const SURFACES := [
 	["Mold", Vector3(18.496,2.1,-14.63), Vector3.LEFT, Vector2(.78,1.28), RUNOFF, "3a392a"],
 	["Candle smoke", Vector3(16.88,2.16,-15.546), Vector3.BACK, Vector2(1.72,1.31), RUNOFF, "291f1a"],
 	["Rust runoff", Vector3(18.904,2.5,-5.78), Vector3.RIGHT, Vector2(1.43,.73), RUNOFF, "834329"],
-	["Mineral crust", Vector3(27.896,2.5,-11.75), Vector3.LEFT, Vector2(.57,.72), RUNOFF, "b0a184"],
+	["Mineral crust", Vector3(36.896,2.5,-11.75), Vector3.LEFT, Vector2(.57,.72), RUNOFF, "b0a184"],
 	["Bearing grease", Vector3(20.98,2.5,-3.504), Vector3.FORWARD, Vector2(1.2,.71), RUNOFF, "302820"],
 	["Algae bloom", Vector3(9.504,2.16,-26.95), Vector3.RIGHT, Vector2(1.63,1.33), RUNOFF, "2c3921"],
 	["Rain streaks", Vector3(16.88,2.18,-28.446), Vector3.BACK, Vector2(.32,1.28), RUNOFF, "483722"],

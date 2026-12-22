@@ -18,6 +18,8 @@ const REPAIR_POINTS := 16
 const TOTAL := GRIME * WASH_POINTS + REPAIRS * REPAIR_POINTS
 
 var kit := false
+# The eye is a curse, kept apart from the original restoration score.
+var bell_clean := false
 var unlocked := false
 var stock: Array[int] = [0, 0, 0, 0]
 var parts: Array[int] = [0, 0, 0]
@@ -85,7 +87,7 @@ func can_craft(part: int) -> bool:
 
 func snapshot() -> Dictionary:
 	return {
-		"kit": kit, "unlocked": unlocked, "washed": washed, "fixed": fixed, "parts": parts,
+		"kit": kit, "bell_clean": bell_clean, "unlocked": unlocked, "washed": washed, "fixed": fixed, "parts": parts,
 		"receipts": receipts, "stock": stock, "reclaimed": reclaimed, "bought": bought, "pending": pending
 	}
 
@@ -116,6 +118,11 @@ func read(data: Variant, collected: Array[int]) -> bool:
 	if not data is Dictionary or not data.get("kit") is bool or not data.get("unlocked") is bool:
 		return false
 	kit = data.kit
+	if not data.get("bell_clean",false) is bool:
+		return false
+	bell_clean = data.get("bell_clean",false)
+	if bell_clean and not kit:
+		return false
 	unlocked = data.unlocked
 	var marks: Variant = data.get("washed")
 	if not _flags(marks, washed) or not _flags(data.get("fixed"), fixed):
