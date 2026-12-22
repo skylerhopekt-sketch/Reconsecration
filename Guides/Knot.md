@@ -286,7 +286,7 @@ flowchart TD
 
 At the **east courtyard workbench**, the **Recipes** tab is always visible. Each recipe appears when you find its page. The workbench displays the full prayer and automatically includes it in the blessing. You can select additional prayers. Both recipes are free to use. The 120-gold workshop upgrade covers restoration work.
 
-- **Oil.** Buy cotton through **Supplies** at the Warden. Set aside **two flasks** for the cistern. Buy them for 8 gold each or press three olives per flask from the freed tree. Use the oil recipe at the workbench for the first flask. Press **I** to anoint and equip the cotton. Bless the second flask at the trailer shrine and press **G** to light the lantern ward before entering the catacombs.
+- **Oil.** Buy cotton through **Supplies** at the Warden. Set aside **two flasks** for the cistern. Buy them for 8 gold each or press three olives per flask from the freed tree. Use the oil recipe at the workbench for the first flask. Press **I** to anoint and equip the cotton. Bless the second flask at the trailer shrine or use the oil recipe again. Press **G** to light the lantern ward before entering the catacombs.
 - **Water.** Draw a bowl from the Baptistry font. At the trailer shrine to Jesus Christ, consecrate the water, rock salt and sidr leaves separately. At the workbench, use the water recipe to mix one portion of each consecrated ingredient. Complete the cross again to bless the whole bowl.
 
 Additional prayers appear in the journal and at the shrine when found. Look for Light in the Nave, Labor in the Choir Gallery and Peace on the Central Walk. The trailer shrine can also consecrate olive oil directly for the lantern.
@@ -294,6 +294,8 @@ Additional prayers appear in the journal and at the shrine when found. Look for 
 Once blessed, the olive tree’s six branches bear fruit again one game day after picking. Gather salt by the graveyard gate and sidr by the olive tree or in the graveyard. The Warden also sells salt for 3 gold and sidr for 4. A second salt deposit lies inside the Cistern. Every ingredient needed before the descent is available above ground.
 
 ### Descent and release
+
+A hunter can appear in the vaults at any hour. Carry a separate flask for the lantern. In the automated walk, one 240-second flask covers the descent, purification, haul, funeral rites and return to the east gate. Light keeps the hunters away. Only the anointed cotton stops the voice.
 
 ```mermaid
 flowchart TD

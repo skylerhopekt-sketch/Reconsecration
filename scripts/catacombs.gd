@@ -126,6 +126,8 @@ func label(index: int) -> String:
 		return "Return to the graveyard   ·   " + ("West" if index == 0 else "East")
 	if not unlocked():
 		return "Mausoleum XVIII   ·   Grave Robber’s Key required"
+	if not _game.book.ward_lit:
+		return "Descend   ·   Apparitions hunt below, day and night   ·   G for ward"
 	return "Mausoleum XVIII   ·   Descend to the catacombs"
 
 
@@ -141,6 +143,7 @@ func interact(index: int) -> void:
 		_game.play("tin2", -9, .63)
 		return
 	_gate = index
+	_game.spirits.reset()
 	_time = 0.0
 	_game._release_actions()
 	_game.player.velocity = Vector3.ZERO

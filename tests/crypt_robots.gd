@@ -109,6 +109,34 @@ func delivery(wing: int) -> void:
 	check(unit.job == fleet.Job.SWEEP and unit.area == Levels.CRYPT_ROOM+wing,"Return to %s" % Plan.WINGS[wing])
 
 
+func root_delivery() -> void:
+	var fleet = game.robots
+	var book: Ledger = game.book
+	var unit = fleet._units[0]
+	var post: Vector2 = game.points[141]
+	fleet._station(0,post,23)
+	var gold := book.gold
+	var stock := book.total_left()
+	var climbed := false
+	var returned := false
+	for i in 4000:
+		game.doors.tick(.1)
+		fleet.tick(.1)
+		if Levels.cellar(unit.p):
+			if not Levels.cellar_clear(unit.p):
+				check(false,"Stay clear of the cave walls and both tree roots")
+				break
+			if climbed and book.gold > gold and unit.job == fleet.Job.SWEEP and unit.area == 23:
+				returned = true
+				break
+		else:
+			climbed = true
+			if Levels.below(unit.p):
+				check(false,"No shortcut through the sealed burial vaults")
+				break
+	check(returned and book.total_left() == stock-book.robot_capacity(),"Deliver through the Nave hatch and return to the roots")
+
+
 func run() -> void:
 	var book := Ledger.new(slot)
 	for site in range(Levels.CRYPT_PILE):
@@ -124,6 +152,7 @@ func run() -> void:
 	game.open("walk")
 	check(light_ward(game), "Light the ward before carrying the sweeper below")
 	await ticks(5)
+	root_delivery()
 	await crossing()
 	if failures == 0:
 		for wing in [1,2,0]:

@@ -37,7 +37,7 @@ Press **E** at the white flame to burn a jar, a black candle or spent tapers. Bu
 
 The olive and lemon trees begin the game bare. Walk up the center of the Nave past the shrine, then turn east. Read **Witchcraft Jars** on the ladder hatch. Press **E** at the hatch to enter the **Temple Basement**. The south arch leads into the **Root Cavern**. Each room holds six piles of ten pieces.
 
-1. Look among the eastern roots for the olive jar and the southern roots for the lemon jar. Press **E** to take each. Both have their own quest slots.
+1. Look among the eastern roots for the olive jar and the southern roots for the lemon jar. Press **E** to take each. Both have their own quest slots. Check **I → Offerings** for the state of each tree.
 2. Climb back to the Nave. Press **E** at the consecrated fire and burn each jar separately. The jars and the fire can be prepared in either order.
 3. After burning a jar, face its tree above ground and press **E** to recite St. Michael’s prayer. The olive stands east of the workbench. The lemon stands just inside the graveyard gate.
 
@@ -77,7 +77,7 @@ At the shrine to Jesus Christ, press **E**. Select an object, choose one or more
 
 ### After dark
 
-**Apparitions hunt outdoors after dark, including on the roof. In the catacombs they hunt day and night.** You begin with four seconds of grace. That interval lengthens as you restore the temple. The red-eyed hunter kills on contact. Hold **Shift** to sprint for shelter. The trailer, temple interior, basement and Root Cavern are safe from these hunters.
+**Apparitions hunt outdoors after dark, including on the roof. In the catacombs they hunt day and night.** You begin with four seconds of grace. The interval grows to 24 seconds at full restoration. The red-eyed hunter kills on contact. Hold **Shift** to sprint for shelter. The trailer, temple interior, basement and Root Cavern are safe from these hunters. Passing through a mausoleum grille ends the chase. Check which side you emerge on. After dark, both sides can attract a new hunter.
 
 Middle-click for ordinary light. For protection, consecrate a flask of olive oil with any prayer and press **G** while carrying the lantern. The beam and halo burn at half strength. Each flask lasts **240 seconds**. Press **G** again in shelter to save the rest. The two oil reserves are separate. Keep your cotton equipped at the cistern. The voice passes through the ward.
 

@@ -154,6 +154,35 @@ func vessel() -> bool:
 	return fruit.get_luminance() > .03 and contrast > .018
 
 
+func roots() -> bool:
+	# At night the jars should still be identifiable in the cave lamps.
+	game.cellar._cross(true)
+	await game.create_timer(.6).timeout
+	var camera: Camera3D = game.eyes
+	var hall = game.cellar._hall
+	var ok := true
+	for i in 2:
+		var at: Vector3 = game.cellar.Cavern.JARS[i]
+		var direction := Vector3.LEFT if i == 0 else Vector3.FORWARD
+		game.player.position = Vector3(at.x,-7.97,at.z)+direction*1.42
+		camera.look_at(at)
+		game.player.reset_physics_interpolation()
+		var before := await capture()
+		hall._jars[i].hide()
+		var after := await capture()
+		var contrast := 0.
+		for x in 10:
+			for y in 10:
+				var patch := Rect2(.45+.01*x,.40+.02*y,.01,.02)
+				var diff := mean_colour(before,patch)-mean_colour(after,patch)
+				contrast += maxf(absf(diff.r),maxf(absf(diff.g),absf(diff.b)))/100.
+		hall._jars[i].show()
+		var brightness := mean_colour(before,Rect2(.45,.4,.1,.2)).get_luminance()
+		print("Root jar %d | colour change %.4f | luminance %.4f" % [i,contrast,brightness])
+		ok = ok and contrast > .015 and brightness > .02
+	return ok
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
@@ -191,9 +220,12 @@ func run() -> void:
 	var visible_shrine := await vessel()
 	if not visible_shrine:
 		push_error("Check the offerings and worm in the Nave")
+	var visible_jars := await roots()
+	if not visible_jars:
+		push_error("Check both jars in the root cavern by lamplight")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not pass_test:
 		push_error("Check illumination at night")
-	quit(0 if pass_test and readable and visible_bell and visible_shrine else 1)
+	quit(0 if pass_test and readable and visible_bell and visible_shrine and visible_jars else 1)

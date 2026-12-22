@@ -137,8 +137,11 @@ func focus() -> String:
 				return "jar"
 	elif _aim(HATCH,.93):
 		return "hatch"
-	elif _game.olive.rite_focus() or _game.orchard.rite_focus():
-		_tree = 0 if _game.olive.rite_focus() else 1
+	elif _game.olive.rite_focus():
+		_tree = 0
+		return "tree"
+	elif _game.orchard.rite_focus():
+		_tree = 1
 		return "tree"
 	return ""
 
@@ -180,7 +183,7 @@ func interact(kind: String) -> void:
 				var tree = _game.olive if _tree == 0 else _game.orchard
 				tree.refresh()
 				_game.firepit.recite(tree.rite_point())
-				_game.notify(TREE[_tree]+"   ·   The first fruit has set")
+				_game.notify(_game._completion() if _game.book.knots_untied() else TREE[_tree]+"   ·   The first fruit has set")
 			else:
 				_game.notify(label(kind))
 
