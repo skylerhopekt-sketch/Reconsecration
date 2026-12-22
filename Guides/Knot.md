@@ -1,8 +1,8 @@
 # The knot
 
-**Design map · full spoilers** &nbsp; [One-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Firepit](#the-courtyard-firepit) · [Witchcraft Jars](#the-two-witchcraft-jars) · [Sanshi](#the-three-sanshi-shrines) · [The bell](#appalachian-death-token) · [El Naddaha](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
+**Design map · full spoilers** &nbsp; [One-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Firepit](#the-courtyard-firepit) · [Witchcraft Jars](#the-two-witchcraft-jars) · [Dimidium-Lazarus](#dimidium-lazarus) · [Sanshi](#the-three-sanshi-shrines) · [The bell](#appalachian-death-token) · [El Naddaha](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
 
-Five threads meet at the ending. Restore the fabric of the temple, free both trees, drive the Sanshi from three shrines, wash the eye from the great bell and release El Naddaha. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
+Six threads meet at the ending. Restore the fabric of the temple, free both trees, drive the Sanshi from three shrines, wash the eye from the great bell and release both Dimidium-Lazarus and El Naddaha. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
 
 ## Where the paths meet
 
@@ -12,7 +12,8 @@ flowchart TD
     court --> nave["South doors · Nave"]
     court --> key["Find XVIII · Grave Robber’s Key"]
     court --> supplies["Warden, workbench and shrine"]
-    nave --> key2["Keys 1 and 2"]
+    nave --> key1["Key 1 opens the Council Room"]
+    key1 --> key2["Key 2 opens the Archive"]
     key2 --> key3["Key 3 opens the Vestry"]
     key3 --> brass["Keys 4 through 8"]
     key3 --> prayer["St. Michael on the dresser"]
@@ -30,6 +31,13 @@ flowchart TD
     coyote --> altar["Pick up El Naddaha at the altar"]
     nave --> lift["Lift · upper floor and roof"]
     key --> vaults["Either mausoleum · three vaults"]
+    key1 --> page["Read Black Candles and White"]
+    page --> vigil["Complete the Ossuary vigil"]
+    vaults --> vigil
+    fire --> vigil
+    supplies --> vigil
+    vigil --> lazarus["Wash the blood and release Dimidium-Lazarus"]
+    lazarus --> finish
     brass --> access
     lift --> access
     vaults --> access
@@ -56,7 +64,7 @@ flowchart TD
     release --> finish
     wash --> finish
     clear --> finish
-    supplies -.-> candles["Replace old candles with white ones"]
+    supplies -.-> candles["Replace 41 ordinary candles"]
 ```
 
 ## The eight brass keys
@@ -101,14 +109,15 @@ flowchart TD
     page --> rite
     rite --> pyre["Consecrated fire"]
     pyre --> jars["Burn each witchcraft jar separately"]
-    pyre -.-> ash["Burn black candles or spent tapers"]
+    pyre --> tapers["Burn the four inner Ossuary tapers"]
+    pyre -.-> ash["Burn ordinary black candles or spent tapers"]
 ```
 
 Press **E** at the ring to lay one measure of lumber, light the wood with one flask of consecrated olive oil and recite the Vestry prayer. The Lord’s Prayer suffices to bless the oil at the trailer shrine. The fire uses the flask directly and stays consecrated between visits. Reserve a separate flask for the lantern.
 
 **If money runs out**, read the firepit instructions and visit the Warden when he is at his post. If the missing materials cost more than you have, choose **Supplies → Request fire supplies**. The Warden sends the missing lumber or consecrated oil straight to the pit. This keeps the first fire within reach even after the last sale.
 
-Press **E** at the white flame to select a cursed object. Burning black candles and spent tapers is optional. Each burned piece keeps its cleanup credit and yields no gold. An empty candle position still accepts a white replacement.
+Press **E** at the white flame to select a cursed object. Burn the four inner Ossuary tapers here for [Dimidium-Lazarus](#dimidium-lazarus). Ordinary black candles and spent tapers can also go into the fire. Each burned piece of salvage keeps its cleanup credit and yields no gold. An empty candle position still accepts a white replacement.
 
 ## The two witchcraft jars
 
@@ -160,6 +169,39 @@ A jar’s destruction frees only its own tree for prayer. Leaves unfurl as the c
 | Either mausoleum marked XVIII | Claim the Grave Robber’s Key, find XVIII (`key`, index 17) at courtyard pile 66 | Both stairs lead to the Burial Chapel (19), Ossuary to the west (20) and Cistern to the east (21) |
 
 **The grave key can come first.** Clearing pile 66 reveals a marker. The discovery itself opens both gates, even after a sale for 75 gold. The chapel handwheel runs the gas lamps. The cistern has its own drain valve.
+
+## Dimidium-Lazarus
+
+| Page | Location | Discovery |
+| --- | --- | --- |
+| `lazarus` | Council Room · first desk on the right · key 1 | Read **Black Candles and White** to begin the vigil and unlock four more white candles at the Warden’s counter. |
+
+Take either mausoleum stair and go west from the Burial Chapel. Eight tapers burn in the Ossuary. At the west wall waits **He Who Did Not Return**. The inner half of each eye is red. Keep the lantern ward lit against hunters on both trips.
+
+```mermaid
+flowchart TD
+    key["Key 1 · Council Room"] --> page["Read Black Candles and White"]
+    page --> vigil["Ossuary vigil"]
+    find["Find XVIII · either mausoleum"] --> vigil
+    vigil --> inner["Take four inner tapers"]
+    fire["Bless the courtyard fire"] --> burn["Burn each taper"]
+    inner --> burn
+    burn --> light["Light each matching socket"]
+    wax["Warden · four white candles"] --> light
+    vigil --> prayer["Say the Lord’s Prayer at the west tomb"]
+    light --> wash["Wash the blood"]
+    prayer --> wash
+    kit["Wash kit · 60 gold"] --> wash
+    wash --> release["Release Dimidium-Lazarus"]
+```
+
+1. Press **E** at the inward-facing candle on each of the four banks of tombs. Leave the outer flames burning. Each inner taper has its own quest slot, so a full bag is fine.
+2. Return to the [blessed fire](#the-courtyard-firepit). Press **E** and burn each taper. Each one frees its own socket for white wax.
+3. Buy four white candles for **1 gold each** under **Warden → Supplies**. Back in the Ossuary, press **E** at each empty socket. Even if all 41 ordinary candles have been replaced, the Warden has enough wax for the vigil.
+4. Press **E** at the tomb in the west wall to say the Lord’s Prayer. Fague knows it from the start. You can pray on either visit.
+5. **Wash last.** Count four white flames and make sure Fague has prayed. Equip the wash kit, dip the sponge with right click and hold left click on the blood. An early scrub kills Fague even inside the lantern ward. The prayer and each taper’s progress survive his death.
+
+The two rites below ground are independent. You can release Dimidium-Lazarus while the cistern is still full, or finish El Naddaha’s rites first.
 
 ## The three Sanshi shrines
 
@@ -328,7 +370,7 @@ Press **G** with a lantern and consecrated oil to raise the ward. Its beam and h
 
 ## Restoration and supplies
 
-The restoration meter measures **4,008 points**. Freeing both trees, clearing the three Sanshi shrines, washing the eye from the bell and releasing El Naddaha are separate requirements for the ending. Sell or reclaim remaining salvage, or burn cursed candles in the courtyard firepit. Fruit can stay in the bag.
+The restoration meter measures **4,008 points**. Freeing both trees, clearing the three Sanshi shrines, washing the eye from the bell and releasing Dimidium-Lazarus and El Naddaha are separate requirements for the ending. The blood on the west tomb counts toward the vigil alone. Sell or reclaim remaining salvage, or burn cursed candles in the courtyard firepit. Fruit can stay in the bag.
 
 | Required work | How to proceed | Points |
 | --- | --- | ---: |
@@ -344,7 +386,7 @@ Reclaim matching cargo or order missing materials through the Warden at 45 gold 
 | Upgrades | Bag I then II unlocks Broom I. Broom I unlocks scrap sorting. Broom II unlocks Warden range. Range II allows dispatch to reachable ground-floor stations. A locked destination requires its key. |
 | Robots | Reach 25% restoration once. The first costs 420 gold and the second costs 680. Carry a robot down a mausoleum stair to let it patrol the vaults. |
 | Survey Bell | At 50% restoration the Warden offers it for 240 gold. The tower bells are separate instruments. |
-| White candles | Buy white candles for 1 gold each under **Warden → Supplies**. Press **E** at an empty candle position. Each of the 41 intact candles leaves one position when removed. Spent tapers are excluded. Replacements persist and leave the restoration meter unchanged. |
+| Ordinary white candles | Buy white candles for 1 gold each under **Warden → Supplies**. Press **E** at an empty candle position. Spent tapers leave no socket. The 41 ordinary replacements are optional. The four required Ossuary sockets bring the total to **45**. |
 
 ## Keeping the knot solvable
 
@@ -355,6 +397,7 @@ Run these from the imported project root. [The route check](../tests/knot.gd) co
 ```sh
 godot --headless --script res://tests/knot.gd
 godot --headless --script res://tests/firepit.gd
+godot --headless --script res://tests/lazarus.gd
 godot --headless --script res://tests/cellar.gd
 godot --headless --script res://tests/pursuit.gd
 godot --headless --script res://tests/death_token.gd

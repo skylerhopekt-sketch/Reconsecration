@@ -13,6 +13,7 @@ const Consecration := preload("res://scripts/consecration.gd")
 const Binding := preload("res://scripts/binding.gd")
 const Sanshi := preload("res://scripts/sanshi_state.gd")
 const Pyre := preload("res://scripts/pyre_state.gd")
+const Lazarus := preload("res://scripts/lazarus_state.gd")
 const SUNRISE := 7.0
 const DUSK := 18.0
 const COURTYARD := 11
@@ -65,6 +66,7 @@ var sold: Array[bool] = []
 var gold: int = 0
 var hours := Hours.new()
 var rites := Consecration.new()
+var lazarus := Lazarus.new()
 var nile: Binding:
 	get:
 		return rites.nile
@@ -180,6 +182,7 @@ func _start() -> void:
 	voyage.reset()
 	hours = Hours.new()
 	rites = Consecration.new()
+	lazarus = Lazarus.new()
 	archive.reset()
 	restore = Restoration.new(rites.pyre)
 	trash = 0
@@ -334,7 +337,7 @@ func finished_work() -> bool:
 
 func knots_untied() -> bool:
 	return (completed and nile.released and restore.bell_clean and sanshi.complete()
-			and tree_free(Pyre.OLIVE) and tree_free(Pyre.LEMON))
+			and tree_free(Pyre.OLIVE) and tree_free(Pyre.LEMON) and lazarus.released)
 
 
 func progress() -> float:
@@ -383,8 +386,24 @@ func buy_oil() -> bool:
 	return true
 
 
+func knows_lazarus() -> bool:
+	return archive.has(Lazarus.PAGE) and not archive.unread(Lazarus.PAGE)
+
+
+func candle_limit() -> int:
+	return WHITE_CANDLE_LIMIT + (lazarus.tapers.size() if knows_lazarus() else 0)
+
+
+func lit_candles() -> int:
+	return relit.size() + lazarus.lit()
+
+
+func can_buy_white_candle() -> bool:
+	return not voyage.away() and white_candles + lit_candles() < candle_limit() and can_spend(WHITE_CANDLE_PRICE)
+
+
 func buy_white_candle() -> bool:
-	if voyage.away() or white_candles + relit.size() >= WHITE_CANDLE_LIMIT or not can_spend(WHITE_CANDLE_PRICE):
+	if not can_buy_white_candle():
 		return false
 	gold -= WHITE_CANDLE_PRICE
 	white_candles += 1
@@ -409,6 +428,46 @@ func place_white_candle(id: Vector2i) -> bool:
 		return false
 	white_candles -= 1
 	relit.append(id)
+	save_game()
+	return true
+
+
+func _advance_taper(i: int, expected: int) -> bool:
+	if not knows_lazarus() or i < 0 or i >= lazarus.tapers.size() or lazarus.tapers[i] != expected:
+		return false
+	if expected == Lazarus.Stage.BURNED:
+		if white_candles < 1:
+			return false
+		white_candles -= 1
+	lazarus.tapers[i] += 1
+	save_game()
+	return true
+
+
+func take_taper(i: int) -> bool:
+	return _advance_taper(i, Lazarus.Stage.BLACK)
+
+
+func burn_taper(i: int) -> bool:
+	return pyre.active and _advance_taper(i, Lazarus.Stage.CARRIED)
+
+
+func replace_taper(i: int) -> bool:
+	return _advance_taper(i, Lazarus.Stage.BURNED)
+
+
+func pray_lazarus() -> bool:
+	if not knows_lazarus() or not rites.known.has("lord") or lazarus.prayed:
+		return false
+	lazarus.prayed = true
+	save_game()
+	return true
+
+
+func wash_lazarus() -> bool:
+	if equipped != WASH or not restore.kit or not knows_lazarus() or not lazarus.ready() or lazarus.released:
+		return false
+	lazarus.released = true
 	save_game()
 	return true
 
@@ -1601,6 +1660,7 @@ func save_game() -> bool:
 		"voyage": voyage.snapshot(), "hours": hours.snapshot(),
 		"rites": rites.snapshot(),
 		"pyre": pyre.snapshot(_piece_rows(pyre.burned)),
+		"lazarus": lazarus.snapshot(),
 		"legacy_unlocks": _legacy_unlocks,
 		"archive": archive.snapshot(),
 		"restore": restore.snapshot(),
@@ -1696,7 +1756,7 @@ func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int,
 
 
 func total_earned() -> int:
-	return gold + (white_candles+relit.size()) * WHITE_CANDLE_PRICE + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + rites.spent() + _spent(levels, bell, lantern, robots, robot_levels, rolls_bought)
+	return gold + (white_candles+lit_candles()) * WHITE_CANDLE_PRICE + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + rites.spent() + _spent(levels, bell, lantern, robots, robot_levels, rolls_bought)
 
 
 func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
@@ -2113,14 +2173,22 @@ func _restore(state: Dictionary) -> bool:
 	var new_relit: Array[Vector2i] = []
 	if not _read_candles(state.get("relit", []), new_masks, new_stored, new_poses, new_relit):
 		return false
-	if not _within(state.get("white_candles", 0), WHITE_CANDLE_LIMIT - new_relit.size()):
+	# The Council Room letter adds four Ossuary sockets to the original 41.
+	# Earlier saves have only the original stock and no Ossuary receipts.
+	var new_lazarus := Lazarus.new()
+	var informed_of_rite: bool = journal.read.has(Lazarus.PAGE)
+	if state.has("lazarus") and not new_lazarus.read(state.lazarus, informed_of_rite, new_rites.pyre.active, workshop.kit):
+		return false
+	var wick_count := WHITE_CANDLE_LIMIT + (new_lazarus.tapers.size() if informed_of_rite else 0)
+	var placed := new_relit.size() + new_lazarus.lit()
+	if not _within(state.get("white_candles", 0), wick_count - placed):
 		return false
 	var new_candles := int(state.get("white_candles", 0))
 	sold_fruit -= new_rites.sanshi.lemons
 	if sold_fruit < 0:
 		return false
 	var spent := dial.bought * Hours.PRICE + transit.spent() + workshop.spent() + new_rites.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_refits, new_rolls)
-	spent += (new_candles + new_relit.size()) * WHITE_CANDLE_PRICE
+	spent += (new_candles + placed) * WHITE_CANDLE_PRICE
 	# Sorting bonuses were earned at the rank held on each sale.
 	var max_bonus := sold_count * int(tools[2]["values"][new_levels[2]])
 	if not _within(state.get("sorting_gold"), max_bonus):
@@ -2184,6 +2252,7 @@ func _restore(state: Dictionary) -> bool:
 	lantern_lit = new_lantern_lit
 	white_candles = new_candles
 	relit = new_relit
+	lazarus = new_lazarus
 	equipped = new_equipped
 	_read_tool_order(state.get("tool_order"))
 	var skipped: Variant = state.get("wheel_skipped", 0)

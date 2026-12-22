@@ -67,6 +67,7 @@ func unlocked() -> bool:
 func reset() -> void:
 	_gate = -1
 	_below = false
+	_game.lazarus.visit(false)
 	_veil.hide()
 	_game.eyes.environment = _game.sky_world
 	_game.moon.show()
@@ -192,6 +193,7 @@ func _cross() -> void:
 	_hall.visible = _below
 	_game.moon.visible = not _below
 	_game.eyes.environment = _dark if _below else _game.sky_world
+	_game.lazarus.visit(_below)
 	_place(_gate)
 
 

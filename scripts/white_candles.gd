@@ -146,14 +146,14 @@ func place(id: Vector2i) -> bool:
 
 # Shared turned profile in millimetres. Each row holds height, radius,
 # colour, incandescence and the part of the flame that sways in the draft.
-func _taper() -> ArrayMesh:
+func _taper(black := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var finish := ShaderMaterial.new()
 	finish.shader = Shader.new()
 	finish.shader.code = BURN
 	st.set_material(finish)
-	var count := _ring(st, [
+	var wax := [
 		[0, 0, "957b56", 0.06, 0], [0, 37, "957b56", 0.06, 0],
 		[3, 39, "eac984", 0.22, 0], [8, 39, "9c7439", 0.14, 0],
 		[10, 36, "e7d5b9", 0.13, 0], [16, 36, "f9f4e5", 0.18, 0],
@@ -161,7 +161,12 @@ func _taper() -> ArrayMesh:
 		[213, 35, "ffdfa6", 0.64, 0], [217, 33, "fff0c9", 0.82, 0],
 		[217, 30, "ffefc0", 0.89, 0], [210, 24, "ffc475", 0.84, 0],
 		[209, 0, "ffa240", 0.54, 0]
-	], 20, 0)
+	]
+	if black:
+		for i in range(4,10):
+			wax[i][2] = "231f29" if i < 8 else "522d29"
+			wax[i][3] = .07
+	var count := _ring(st, wax, 20, 0)
 	count = _ring(st, [
 		[208, 2, "392427", 0.07, 0], [224, 2, "3a1b13", 0.07, 0],
 		[228, 1, "f15213", 0.9, 0]

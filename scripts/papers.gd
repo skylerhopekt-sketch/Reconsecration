@@ -4,7 +4,7 @@ extends Node3D
 ## the top edge points toward -Z. For a wall facing +Z use [90, 0, 0].
 
 const REACH := 2.5
-const SEALED := ["dane_letter","death_token","sanshi","fu_recipe","fu_prayer","michael","firepit","witch_jars"]
+const SEALED := ["dane_letter","lazarus","death_token","sanshi","fu_recipe","fu_prayer","michael","firepit","witch_jars"]
 const WIDTH := .22
 const HEIGHT := .28
 const FONT := preload("res://assets/display.ttf")

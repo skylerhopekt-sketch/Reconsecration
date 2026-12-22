@@ -456,6 +456,8 @@ func _at_warden() -> bool:
 
 func _walk() -> void:
 	var mid := size.x * .5
+	if game.get("lazarus") and game.lazarus.draw_signal(self):
+		return
 	if game.get("firepit"):
 		game.firepit.draw_signal(self)
 	if game.get("sanshi"):
@@ -524,7 +526,7 @@ func _walk() -> void:
 		_badge({"font":"font","pour":"Bottle","drain":"Handwheel","haul":"take","lay":"hand","funeral":"altar"}[game.focus_kind],center,15,BRIGHT)
 	elif game.focus_kind == "lemon":
 		_badge("Lemon",center,15,BRIGHT)
-	elif game.focus_kind == "wash" or (game.focus_kind == "bell" and game.scrub_fraction > 0.):
+	elif game.focus_kind == "wash" or (game.focus_kind in ["bell","lazarus"] and game.scrub_fraction > 0.):
 		_badge("sponge",center,15,BRIGHT)
 		if game.scrub_fraction > 0.0:
 			draw_arc(center,22,-PI*.5,-PI*.5+TAU*game.scrub_fraction,40,VERDIGRIS,3,true)
@@ -532,8 +534,8 @@ func _walk() -> void:
 		_badge(["pane","tile","rail"][book.restore.Plan.PART_IDS[game.focus_index]],center,17,BRIGHT)
 	elif game.focus_kind == "firepit":
 		_badge("lamp",center,18,BRIGHT)
-	elif game.focus_kind in ["sanshi","ink","taper"]:
-		_badge("altar" if game.focus_kind == "sanshi" else "lamp" if game.focus_kind == "taper" else "journal",center,17,GOLD)
+	elif game.focus_kind in ["sanshi","ink","taper","vigil","lazarus"]:
+		_badge("altar" if game.focus_kind in ["sanshi","lazarus"] else "lamp" if game.focus_kind in ["taper","vigil"] else "journal",center,17,GOLD)
 	elif game.focus_kind == "bench":
 		_badge("bucket",center,15,BRIGHT)
 	elif game.focus_kind == "lift":
@@ -1185,7 +1187,7 @@ func _pouch() -> void:
 	if at_shop:
 		candle_text += "   ·   Buy for 1 gold"
 		_button(Rect2(p.x+331,p.y+47,303,43),candle_text,"buy_white_candle",-1,
-				book.can_spend(book.WHITE_CANDLE_PRICE) and book.white_candles+book.relit.size() < book.WHITE_CANDLE_LIMIT,true)
+				book.can_buy_white_candle(),true)
 	else:
 		_center(candle_text,p.x+490,p.y+75,276,18,BRIGHT)
 	_icon("gold",p+Vector2(683,70),31,GOLD)

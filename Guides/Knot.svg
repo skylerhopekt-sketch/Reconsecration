@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="2860" viewBox="0 0 1360 2860" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="3192" viewBox="0 0 1360 3192" role="img" aria-labelledby="title desc">
   <title id="title">The knot · Reconsecration</title>
-  <desc id="desc">The eight brass keys lead to the Music Room warning and the Bell Chamber prayers. Stillness permits the crossing. Coyote's page opens the recipes for the cistern. Protect both ears, bless a second flask for the ward, purify and drain the water, then carry the victim west for Ruqyah. St. Michael’s prayer on the Vestry dresser blesses the fire and each tree. Read Witchcraft Jars at the Nave hatch, descend into the Temple Basement and pass south into the Root Cavern. Burn the jars separately and pray at both matching trunks. One freed tree can supply all three concealed Fu Charm offerings. Complete the restoration, free both trees, cleanse the bell, drive out the Sanshi and release El Naddaha.</desc>
+  <desc id="desc">The eight brass keys lead to the Music Room warning and the Bell Chamber prayers. Stillness permits the crossing. Coyote's page opens the recipes for the cistern. Protect both ears, bless a second flask for the ward, purify and drain the water, then carry the victim west for Ruqyah. St. Michael’s prayer on the Vestry dresser blesses the fire and each tree. Read Witchcraft Jars at the Nave hatch, descend into the Temple Basement and pass south into the Root Cavern. Burn the jars separately and pray at both matching trunks. One freed tree can supply all three concealed Fu Charm offerings. Read Black Candles and White in the Council Room. Burn the four inner Ossuary tapers in the same blessed fire, replace them with white candles and say the Lord’s Prayer at the west tomb before washing the blood. Complete the restoration, free both trees, cleanse the bell, drive out the Sanshi and release Dimidium-Lazarus and El Naddaha.</desc>
   <style>
     text { fill:#193934; font-family:Arial,Helvetica,sans-serif; }
     .folio { font-size:16px; font-weight:700; letter-spacing:3px; fill:#efcd8c; }
@@ -16,13 +16,13 @@
     .rule { stroke:#d8ceb8; stroke-width:1.4; }
     .white { fill:#fffaf0; }
   </style>
-  <rect width="1360" height="2860" fill="#faf7ed"/>
+  <rect width="1360" height="3192" fill="#faf7ed"/>
   <path d="M0 0h1360v155H0Z" fill="#143b37"/>
   <path d="M0 151h1360" stroke="#c69148" stroke-width="7"/>
   <g id="masthead">
     <text x="60" y="46" class="folio">RECONSECRATION  /  DESIGN MAP</text>
     <text x="57" y="120" class="white" style="font: bold 72px Georgia,serif">The knot</text>
-    <text x="405" y="111" class="white" font-size="23">Eight keys · The jars · The Sanshi · The bell · El Naddaha</text>
+    <text x="375" y="111" class="white" font-size="21">Eight keys · Jars · Sanshi · Bell · Dimidium-Lazarus · El Naddaha</text>
     <g transform="translate(1051 77)" stroke="#efcd8c" fill="none" stroke-width="4">
       <path d="M82 -6H254V8H243V29H226V17H214V29H198V8H82Z"/>
       <path d="M101 -11V13M113 -11V13"/>
@@ -56,7 +56,8 @@
       <text x="114" y="-2" class="title">Nave dresser</text>
       <text x="114" y="23" class="minor">Middle drawer</text>
       <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
-      <text x="370" y="7" class="title">Council Room</text>
+      <text x="370" y="-2" class="title">Council Room</text>
+      <text x="370" y="23" class="gate">Ossuary report</text>
       <path d="M114 41H588" class="rule"/>
     </g>
     <g transform="translate(0 457)">
@@ -288,24 +289,54 @@
       <tspan x="701" dy="31">Scriptorium east wall and the roof’s east rail.</tspan>
     </text>
   </g>
+  <g id="lazarus">
+    <path class="river" d="M120 1649H101V2630H117m-8-8 8 8-8 8"/>
+    <rect x="120" y="2480" width="1120" height="300" rx="8" fill="#f0e8d5"/>
+    <g transform="translate(173 2525)">
+      <path d="M-21-5h14v28h-14Z" fill="#193934"/>
+      <path d="M7-5h14v28H7Z" fill="#fffaf0" stroke="#97672a" stroke-width="2"/>
+      <path d="M-14-5v-6M14-5v-6M-28 23H28" class="brass"/>
+      <path d="M-14-10Q-24-13-14-29Q-4-13-14-10ZM14-10Q4-13 14-29Q24-13 14-10Z" fill="#9a4027"/>
+    </g>
+    <text x="220" y="2535" class="heading">Dimidium-Lazarus</text>
+    <text x="1209" y="2530" text-anchor="end" class="label">THE FIRST LOCK · FIND XVIII</text>
+    <path d="M153 2557H1207M671 2576V2755" class="rule"/>
+    <text x="153" y="2592" class="gate">Council Room · first desk on the right</text>
+    <text x="153" y="2625" class="body">
+      <tspan x="153">Read Black Candles and White. Take either</tspan>
+      <tspan x="153" dy="31">mausoleum stair and go west to the Ossuary.</tspan>
+      <tspan x="153" dy="31">Press E to take the four inner tapers. Leave</tspan>
+      <tspan x="153" dy="31">the outer flames burning. Burn the four</tspan>
+      <tspan x="153" dy="31">tapers in the blessed courtyard fire.</tspan>
+    </text>
+    <text x="701" y="2592" class="gate">West tomb · four white candles · wash kit</text>
+    <text x="701" y="2625" class="body">
+      <tspan x="701">Buy four white candles from the Warden.</tspan>
+      <tspan x="701" dy="31">Press E at each socket. On either visit,</tspan>
+      <tspan x="701" dy="31">press E at the tomb for the Lord’s Prayer.</tspan>
+      <tspan x="701" dy="31">Hold left click to wash the blood last.</tspan>
+      <tspan x="701" dy="31" fill="#852e22" font-weight="bold">An early scrub kills Fague.</tspan>
+    </text>
+  </g>
   <g id="ending">
-    <path d="M320 1185v12H80v1283h1200v-1283H1040v-12M80 1332h40M1240 1956h40M1240 2304h40M680 2480v22m-9-9 9 9 9-9" class="brass"/>
+    <path d="M320 1185v12H80v1615h1200v-1615H1040v-12M80 1332h40M1240 1956h40M1240 2304h40M1240 2630h40M680 2812v22m-9-9 9 9 9-9" class="brass"/>
     <g fill="#97672a">
       <circle cx="80" cy="1332" r="5"/>
       <circle cx="1280" cy="1956" r="5"/>
       <circle cx="1280" cy="2304" r="5"/>
-      <circle cx="680" cy="2480" r="5"/>
+      <circle cx="1280" cy="2630" r="5"/>
+      <circle cx="680" cy="2812" r="5"/>
     </g>
-    <rect x="60" y="2510" width="1240" height="74" rx="8" fill="#143b37"/>
-    <text x="680" y="2558" text-anchor="middle" class="heading white">Five threads complete · Reconsecration</text>
+    <rect x="60" y="2842" width="1240" height="74" rx="8" fill="#143b37"/>
+    <text x="680" y="2890" text-anchor="middle" class="heading white">Six threads complete · Reconsecration</text>
   </g>
-  <g id="ward" text-anchor="middle">
+  <g id="ward" text-anchor="middle" transform="translate(0 332)">
     <text x="680" y="2631" class="label">HUNTING APPARITIONS   /   G TO LIGHT THE WARD</text>
     <text x="680" y="2671" class="body">Hunters stalk the grounds and roof after dark, and the catacombs at all hours.</text>
     <text x="680" y="2703" class="body">A brief grace period gives you time to light the lantern with consecrated oil. Each flask lasts 240 seconds.</text>
-    <text x="680" y="2735" class="minor">The ward burns at half brightness. The song and the omen still reach you.</text>
+    <text x="680" y="2735" class="minor">The ward burns at half brightness. The song, the omen and the Ossuary curse still reach you.</text>
     <path class="rule" d="M60 2760H1300"/>
-    <text x="680" y="2796" class="minor">Optional · Burn black candles and spent tapers to keep their cleanup credit and forgo the sale.</text>
-    <text x="680" y="2828" class="minor">Buy white candles for 1 gold each at the Warden’s Supplies counter. Press E at any of 41 vacant candle spots.</text>
+    <text x="680" y="2796" class="minor">Optional · Burn ordinary black candles and spent tapers to keep their cleanup credit and forgo the sale.</text>
+    <text x="680" y="2828" class="minor">Warden’s Supplies · 1 gold per white candle · 41 optional + 4 required in the Ossuary = 45 sockets</text>
   </g>
 </svg>

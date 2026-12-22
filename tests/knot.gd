@@ -136,6 +136,8 @@ func brass_route() -> void:
 		check(book.set_door(door, false) and book.load_game() and not game.doors.locked(door)
 				and book.set_door(door, true), "Key survives closing and reload " + row)
 		reached.append(room)
+		if room == 2:
+			discover("lazarus",room)
 		if room == 3:
 			discover("fu_recipe",room)
 		if room == 4:

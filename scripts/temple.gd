@@ -108,9 +108,11 @@ var bells := preload("res://scripts/bells.gd").new()
 var firepit := preload("res://scripts/firepit.gd").new()
 var sanshi := preload("res://scripts/sanshi.gd").new()
 var white_candles := preload("res://scripts/white_candles.gd").new()
+var lazarus := preload("res://scripts/lazarus.gd").new()
 var candle_id := Vector2i(-1,-1)
 var death_token := preload("res://scripts/death_token.gd").new()
 const BELL_EYE := -2
+const LAZARUS_BLOOD := -3
 var washing := preload("res://scripts/washing.gd").new()
 var repairs := preload("res://scripts/repairs.gd").new()
 var scrub_id := -1
@@ -852,6 +854,8 @@ func _ready() -> void:
 	loose.setup(self)
 	add_child(white_candles)
 	white_candles.setup(self)
+	add_child(lazarus)
+	lazarus.setup(self)
 	repairs.prepare(get_node("Architecture"))
 	for site in [washing, repairs]:
 		add_child(site)
@@ -1309,6 +1313,8 @@ func targeting_warden() -> bool:
 func _stop_scrubbing() -> void:
 	if scrub_id == BELL_EYE:
 		death_token.eye.set_wash(float(book.restore.bell_clean))
+	elif scrub_id == LAZARUS_BLOOD:
+		lazarus.altar.set_wash(float(book.lazarus.released))
 	elif scrub_id >= 0 and not book.restore.washed[scrub_id]:
 		washing.scrub(scrub_id, 0.0)
 	scrub_id = -1
@@ -1318,13 +1324,17 @@ func _stop_scrubbing() -> void:
 func _wash_step(delta: float) -> void:
 	var active := false
 	var eye := focus_kind == "bell" and focus_index == 0 and death_token.can_wash()
-	var site := BELL_EYE if eye else focus_index
+	var tomb := focus_kind == "lazarus" and not book.lazarus.released
+	var site := LAZARUS_BLOOD if tomb else BELL_EYE if eye else focus_index
 	if book.equipped == Ledger.WASH:
 		if pressed_button == MOUSE_BUTTON_RIGHT:
 			suds = 3
 			play("brush", -3, .78)
 			notify("Sponge soaped", .9)
-		elif (focus_kind == "wash" or eye) and (pressed_button == MOUSE_BUTTON_LEFT or held_button == MOUSE_BUTTON_LEFT):
+		elif (focus_kind == "wash" or eye or tomb) and (pressed_button == MOUSE_BUTTON_LEFT or held_button == MOUSE_BUTTON_LEFT):
+			if tomb and not book.lazarus.ready():
+				lazarus.strike()
+				return
 			if suds > 0:
 				active = true
 			elif pressed_button == MOUSE_BUTTON_LEFT:
@@ -1336,10 +1346,18 @@ func _wash_step(delta: float) -> void:
 		return
 	scrub_id = site
 	var duration := death_token.WASH_TIME if eye else 2.4 if scrub_id == 0 else 1.45
+	if tomb:
+		duration = 1.6
 	var previous := scrub_fraction
 	scrub_fraction = minf(1.0, previous + delta / duration)
 	if previous == 0 or floori(previous * 5) != floori(scrub_fraction * 5):
 		play("scrub%d" % randi_range(1,3), -4, randf_range(.83,1.08))
+	if tomb:
+		lazarus.altar.set_wash(scrub_fraction)
+		if scrub_fraction >= 1. and book.wash_lazarus():
+			suds -= 1
+			lazarus.lay_to_rest()
+		return
 	if eye:
 		death_token.eye.set_wash(scrub_fraction)
 		if scrub_fraction >= 1. and book.wash_bell():
@@ -1368,6 +1386,8 @@ func _completion() -> String:
 		return "Restoration complete   ·   The roots still bear a curse"
 	if not book.sanshi.complete():
 		return "Restoration complete   ·   %d Sanshi still bound" % book.sanshi.cleared.count(false)
+	if not book.lazarus.released:
+		return "Restoration complete   ·   The western Ossuary still keeps vigil"
 	return "Temple reconsecrated   ·   100%"
 
 
@@ -1580,6 +1600,9 @@ func _focus_interaction() -> void:
 		focus_kind = naddaha.focus()
 		if focus_kind:
 			return
+		focus_kind = lazarus.focus()
+		if focus_kind:
+			return
 		focus_index = robots.focus()
 		if focus_index >= 0:
 			focus_kind = "robot"
@@ -1662,11 +1685,13 @@ func interact() -> void:
 			firepit.interact()
 		"sanshi","paper","ink":
 			sanshi.interact(focus_kind)
+		"vigil","lazarus":
+			lazarus.interact(focus_kind)
 		"taper":
 			if candle_id == white_candles.focus() and white_candles.place(candle_id):
 				gear.action("set")
 				play("ignite",-7,1.21)
-				notify("White candle lit   ·   %d of %d" % [book.relit.size(),Ledger.WHITE_CANDLE_LIMIT])
+				notify("White candle lit   ·   %d of %d" % [book.lit_candles(),book.candle_limit()])
 				focus_kind = ""
 		"font":
 			if _at_font() and book.fill_bowl():
@@ -1843,6 +1868,8 @@ func prompt() -> String:
 			return firepit.label()
 		"sanshi","paper","ink":
 			return sanshi.label(focus_kind)
+		"vigil","lazarus":
+			return lazarus.label(focus_kind)
 		"taper":
 			return "E   ·   Place white candle   ·   %d left" % book.white_candles if book.white_candles else "Empty wick stand   ·   White candles at the Warden"
 		"font":
@@ -2373,7 +2400,7 @@ func _use_tool() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if mode == "walk" and (death_token.striking() or sanshi.striking()):
+	if mode == "walk" and (death_token.striking() or sanshi.striking() or lazarus.busy()):
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			back()
 		return
@@ -2473,6 +2500,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode != "walk":
 		return
+	if lazarus.busy():
+		lazarus.tick(delta)
+		return
 	if sanshi.striking():
 		sanshi.tick(delta)
 		return
@@ -2505,6 +2535,8 @@ func _physics_process(delta: float) -> void:
 	player.move_and_slide()
 	if catacombs.tick(delta) or naddaha.tick(delta):
 		return
+	if catacombs.inside():
+		lazarus.tick(delta)
 	if death_token.tick(delta) or sanshi.tick(delta) or coyote.tick(delta):
 		return
 	if not catacombs.inside() and not cellar.inside() and player.position.y < Levels.HEIGHTS[level] - 2.0:

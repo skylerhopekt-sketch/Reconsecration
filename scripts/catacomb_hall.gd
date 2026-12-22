@@ -362,7 +362,9 @@ func _ossuary() -> void:
 			for j in [-1,0,1]:
 				_reliquary(p+Vector3(j*1.12,0,s*1.55),s)
 	for j in 7:
-		_tomb_face(Vector3(-30.28,0,46.66+j*2.36),1)
+		if j != 3:
+			_tomb_face(Vector3(-30.28,0,46.66+j*2.36),1)
+	_vigil()
 	for z in [49.72,52.38,55.72,58.38]:
 		_arch(-20.2,0,z,2.52,.43)
 		_arch(-28.35,0,z,1.91,.38)
@@ -384,6 +386,33 @@ func _ossuary() -> void:
 		_light(Vector3(x,2.2,54.06),Color("91adcc"),2.2,6.4,self)
 	for z in [45.145,62.355]:
 		_cross(Vector3(-20.2,2.27,z),2.37)
+
+
+func _vigil() -> void:
+	const Vigil := preload("res://scripts/lazarus_altar.gd")
+	for i in Plan.TOMBS.size():
+		var toward := Vector3.BACK if i < 2 else Vector3.FORWARD
+		for inner in [true,false]:
+			var base := Vigil.socket(i,inner) - position
+			_block("brass",base-toward*.17-Vector3.UP*.052,Vector3(.20,.049,.42))
+			_beam("iron",base-Vector3.UP*.068,base-Vector3.UP*.32-toward*.31,.045)
+			_block("brass_round",base-Vector3.UP*.017,Vector3(.245,.039,.245))
+			_block("black_round",base+Vector3.UP*.004,Vector3(.165,.009,.165))
+			_block("brass_round",base+Vector3.UP*.011,Vector3(.111,.018,.111))
+			_block("black_round",base+Vector3.UP*.021,Vector3(.082,.004,.082))
+	# Marble bed beneath the painted tablet, with a brass-edged step.
+	var p := Vector3(-29.9,0,Vigil.BLOOD.z)
+	_solid(p+Vector3.UP*.48,Vector3(.8,.96,2.49))
+	_block("slate",p+Vector3.UP*.11,Vector3(.8,.22,2.49))
+	_block("stone3",p+Vector3.UP*.51,Vector3(.68,.60,2.39))
+	_block("brass",p+Vector3.UP*.814,Vector3(.75,.038,2.43))
+	_block("ivory",p+Vector3.UP*.905,Vector3(.8,.15,2.49))
+	_block("slate",p+Vector3(-.33,1.74,0),Vector3(.14,1.52,2.48))
+	_block("marble",p+Vector3(-.30,1.74,0),Vector3(.15,1.38,2.36))
+	for s in [-1.,1.]:
+		_block("brass",p+Vector3(-.22,1.74,s*1.155),Vector3(.023,1.33,.017))
+		_block("brass",p+Vector3(-.22,1.74+s*.66,0),Vector3(.023,.018,2.33))
+		_cross(p+Vector3(-.213,1.74,s*.981),.40)
 
 
 func _reliquary(p: Vector3, side: int) -> void:

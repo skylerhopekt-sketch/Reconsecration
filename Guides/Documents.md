@@ -12,6 +12,12 @@ Aim at a paper and press **E**. The sheet opens over the dimmed room. Select ear
 
 **Letter from President Dane** (`dane_letter`) hangs just to the right of the trailer door, inside the office. Fague can read it from his starting position. President Dane assigns him to reconsecrate the temple in Kennesaw, Georgia. Reading the letter is optional.
 
+## Black Candles and White
+
+**Black Candles and White** (`lazarus`) lies on the first desk on the right in the Council Room. The four inner tapers in the western Ossuary follow the same custody rules as the root jars. Each has its own socket, and each must pass through the blessed courtyard fire. The outer tapers keep their vigil.
+
+The opening draws on [Kingsbury and Chesnut’s account of votive colors in Santa Muerte devotion](https://pmc.ncbi.nlm.nih.gov/articles/PMC7485595/). Some devotees petition with black wax for protection or vengeance, and with white for cleansing and peace. Dimidium-Lazarus, the arrangement of the tapers and the rite at the tomb belong to the fiction of *Reconsecration*.
+
 ## The courtyard firepit
 
 **A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the firepit and adds one measure of lumber to the order allowance. Players short of gold can choose **Supplies → Request fire supplies** at the Warden. The ring takes one measure of lumber and one flask of consecrated olive oil. The prayer is a separate discovery.

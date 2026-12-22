@@ -20,6 +20,26 @@
     }
   },
   {
+    "id": "lazarus",
+    "kind": "report",
+    "title": "Black Candles and White",
+    "byline": "New Christian Order  ·  Kennesaw",
+    "date": "",
+    "body": "Among the devotees of Santa Muerte in Mexico, a black candle may carry a petition for protection or for vengeance. White wax is offered for cleansing and peace. Ask first what the flame protects.\n\nIn the western Ossuary, eight black tapers keep vigil over Dimidium-Lazarus, He Who Did Not Return. His funeral ended halfway through. Look at his eyes. The red lies nearest the bridge of his nose.\n\nLeave the outer vigil burning. Take the inward candle from each of the four banks of tombs. Burn all four in the blessed fire in the courtyard. Set a white candle from the Warden in each empty socket.\n\nAt the tomb in the west wall, say the Lord’s Prayer. Count four white flames before you touch the blood.\n\nThe first man to wash that stone died with a wet sponge in his hand. His lantern was still burning consecrated oil.",
+    "placement": {
+      "position": [
+        -21.85,
+        0.781,
+        -19.976
+      ],
+      "rotation": [
+        0,
+        -6,
+        0
+      ]
+    }
+  },
+  {
     "id": "death_token",
     "kind": "document",
     "title": "Appalachian Death Token",

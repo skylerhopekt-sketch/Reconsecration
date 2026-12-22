@@ -78,12 +78,14 @@ Press E at the trailer press to turn three olives into one flask of oil.
 The Warden's Supplies counter offers olive oil, rock salt and sidr leaves.
 Open Tab > Pouch to check your stock.
 
-You can also burn black candles and spent tapers in the white flame.
-Each piece keeps its cleanup credit and yields no gold.
+Burn the four inner Ossuary tapers in the white flame. You can also burn
+ordinary black candles and spent tapers. Each piece of salvage keeps its
+cleanup credit and yields no gold.
 
 White candles cost 1 gold each at the Warden's Supplies counter. Remove
 an old candle, then press E at its empty spot to place a white one.
-All 41 replacements are optional and stay in place between visits.
+The 41 ordinary replacements are optional. The Council Room report
+unlocks four more for the Ossuary, bringing the total to 45.
 
 Press P for prayers. You begin with the Lord's Prayer. Aim at a page
 bearing a cross and press E to learn another. At the shrine to Jesus Christ
@@ -174,6 +176,17 @@ The Burial Chapel, Ossuary to the west and Cistern to the east each hold
 and set it down. It can climb the stairs to sell and return on its own.
 The work post saves when you place it. Call here works above ground.
 
+Dimidium-Lazarus waits in the Ossuary. Read Black Candles and White on
+the first desk to your right inside the Council Room. Use E to take the
+inner taper from each bank of tombs. Leave the four outer flames burning.
+Burn the inner tapers in the blessed courtyard fire. Return with four
+white candles and press E at each empty socket.
+
+Press E at the west wall tomb to say the Lord's Prayer on either visit.
+Wash last. Once Fague has prayed and all four white candles burn, equip
+the wash kit and hold left click on the blood. An early scrub kills him
+even with the lantern ward lit.
+
 Press N for field notes. Esc opens the journal through Finds.
 Aim at a special find and
 press E to take it immediately, even with a full bag and trash all around
@@ -181,7 +194,8 @@ it. Keep or sell any of the 25 finds from the journal.
 Across 24 rooms and 144 piles, all 2,804 pieces, 157 washable marks
 and 36 repairs count toward 100% restoration. They total 4,008 points.
 To complete reconsecration, settle your cargo, bless both trees, clear
-the three Sanshi shrines, lift the bell curse and release El Naddaha.
+the three Sanshi shrines, lift the bell curse and release both
+Dimidium-Lazarus and El Naddaha.
 The restored temple stays open for exploration.
 
 The game saves automatically in

@@ -31,7 +31,7 @@ Read **A Fire for Cursed Things** on the little table beside the courtyard firep
 
 Press **E** at the stone ring. Lay one measure of lumber, light it with the consecrated oil and recite the prayer found on the Vestry dresser beyond the third brass lock. Fague’s words appear over the fire as the flame turns white. The blessing lasts.
 
-Press **E** at the white flame to burn a jar, a black candle or spent tapers. Burning salvage preserves its cleanup credit and earns no gold. The original candle spot remains available for a white candle.
+Press **E** at the white flame to burn a jar, an Ossuary taper, a black candle or spent tapers. Burning salvage preserves its cleanup credit and earns no gold. The original candle spot remains available for a white candle.
 
 ## Witchcraft Jars
 
@@ -105,9 +105,9 @@ Hold either broom button for repeated strokes. A tin skitters over marble. A wat
 
 ## Restoring the temple
 
-The **Temple restoration** meter reaches 100% at **4,008 points** across **24 rooms and 144 piles**. Full reconsecration also requires settling the remaining cargo, freeing both trees, clearing all three Sanshi shrines, lifting the curse of the great bell and releasing El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
+The **Temple restoration** meter reaches 100% at **4,008 points** across **24 rooms and 144 piles**. Full reconsecration also requires settling the remaining cargo, freeing both trees, clearing all three Sanshi shrines, lifting the curse of the great bell and releasing both Dimidium-Lazarus and El Naddaha. You can continue exploring, trading and reviewing the journal afterward.
 
-**White candles** cost **1 gold** each at **Warden → Supplies**. Remove an old candle, then aim at the empty spot and press **E** to set a white candle there. The temple has 41 such positions. Spent tapers leave no replacement spot. Replacing candles is optional, and the game remembers each one.
+**White candles** cost **1 gold** each at **Warden → Supplies**. Remove an old candle, then aim at the empty spot and press **E** to set a white candle there. The 41 ordinary replacements are optional. Spent tapers leave no socket. Reading **Black Candles and White** adds four required Ossuary sockets, bringing the total to **45**.
 
 | Work | Count | Points each | Total |
 | --- | ---: | ---: | ---: |
@@ -168,6 +168,14 @@ Aim at any of the **25 special finds** and press **E** to claim it immediately, 
 The **Grave Robber’s Key** is a journal find. Its brass tag reads **XVIII**. Claim it to open both mausoleums in the graveyard. You retain access even if you sell the key. Press **G** to raise the ward before descending. Aim at either marked entrance and press **E**. Descend the stairs, turn the gas valve in the **Burial Chapel** and press **M** for the underground plan. The lamps illuminate the vaults. Keep your ward burning.
 
 West of the chapel, stone chests line the **Ossuary**. East, two banks of pumps flank the dark water of the **Cistern**. Each of the three chambers holds **132 pieces**. All **396** count toward reconsecration. Carry your haul up either stair to sell it. To send a robot below, lift it with **E**, carry it through a mausoleum and set it down on the vault floor. Its position saves as a work post. It can patrol all three chambers, climb the stairs to sell and return under its own power. **Call here** works above ground.
+
+### Dimidium-Lazarus
+
+Read **Black Candles and White** on the first desk to your right in the Council Room, beyond the first brass lock. In the Ossuary, eight flames keep watch over **He Who Did Not Return**. The red in each eye faces inward.
+
+Press **E** to take the inner taper from each bank of tombs. Leave the four outer flames burning. Burn the inner tapers in the blessed courtyard fire, then return with four white candles from the Warden. Press **E** at each vacant socket to light its replacement.
+
+At the tomb in the west wall, press **E** to say the Lord’s Prayer. You can pray on either visit. **Wash the blood last.** Once all four white candles burn and Fague has prayed, equip the wash kit and hold left click on the blood. An early scrub kills him even under the lantern ward.
 
 The [writing template](Guides/Document-Template.txt) and [placement guide](Guides/Documents.md) are ready for letters, reports and flyers. **Esc → Finds → Documents** holds collected pages. The [journal catalogue](assets/nile.json) contains the **El Naddaha** dossier, the oil and water recipes and **Simple Traditional Islamic Ruqyah for the NCO Exorcist**.
 

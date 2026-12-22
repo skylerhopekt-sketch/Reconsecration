@@ -5,6 +5,8 @@ const CENTER := Vector3(-13.25,0,5.25)
 const TABLE := Vector3(-15.75,0,4.75)
 const Model := preload("res://scripts/firepit_model.gd")
 const JAR := -2
+const VIGIL := -3
+const BANKS := ["Northwest","Northeast","Southwest","Southeast"]
 const ROOTS := ["Olive","Lemon"]
 const VERBS := ["Lay the lumber","Light with consecrated oil","Recite the prayer"]
 var model := Model.new()
@@ -112,6 +114,9 @@ func interact() -> void:
 	for i in 2:
 		if book.pyre.trees[i] == book.Pyre.RootStage.CARRIED:
 			_candidates.append(Vector2i(JAR,i))
+	for i in book.lazarus.tapers.size():
+		if book.lazarus.tapers[i] == book.Lazarus.Stage.CARRIED:
+			_candidates.append(Vector2i(VIGIL,i))
 	for id: Vector2i in book.cargo:
 		if book.cursed(id):
 			if id == book.hand:
@@ -141,6 +146,13 @@ func action(command: String) -> void:
 			if _candidates.is_empty():
 				return
 			var id := _candidates[_index]
+			if id.x == VIGIL:
+				if book.burn_taper(id.y):
+					_game.back()
+					model.consume()
+					_game.play("ignite",-3,.8)
+					_game.notify(BANKS[id.y]+" taper burned   ·   Set a white candle in its place")
+				return
 			if id.x == JAR:
 				if book.burn_jar(id.y):
 					_game.back()
@@ -246,16 +258,30 @@ func _burn_menu(hud) -> void:
 		hud._button(Rect2(mid-120,p.y+394,240,50),"Leave","back")
 		return
 	var id := _candidates[_index]
-	var jar := id.x == JAR
-	var title: String = ROOTS[id.y]+" root jar" if jar else ("Black candle" if book.kind(id) == "Candle" else "Spent black tapers")
-	hud._badge("lamp" if jar else book.kind(id),Vector2(mid,p.y+181),53,hud.GOLD)
+	var icon := "lamp"
+	var title: String
+	var source: String
+	var hint: String
+	match id.x:
+		JAR:
+			title = ROOTS[id.y]+" root jar"
+			source = "Witchcraft jar"
+			hint = "Bless the tree after the glass has melted."
+		VIGIL:
+			title = BANKS[id.y]+" black taper"
+			source = "Western Ossuary"
+			hint = "Return a white candle to this socket after the wax burns away."
+		_:
+			icon = book.kind(id)
+			title = "Black candle" if icon == "Candle" else "Spent black tapers"
+			source = "In hand" if book.hand == id else "Bag slot %d" % (book.cargo.find(id)+1)
+			hint = "Burning destroys this item permanently. You forgo %d gold." % book.value(id)
+	hud._badge(icon,Vector2(mid,p.y+181),53,hud.GOLD)
 	hud._center(title,mid,p.y+268,430,25,hud.IVORY,hud.serif)
-	var source := "Witchcraft jar" if jar else ("In hand" if book.hand == id else "Bag slot %d" % (book.cargo.find(id)+1))
 	hud._center("%s    ·    %d / %d" % [source,_index+1,_candidates.size()],mid,p.y+301,480,17,hud.GOLD)
 	if _candidates.size() > 1:
 		hud._button(Rect2(p.x+55,p.y+168,152,44),"Previous","pyre_prev")
 		hud._button(Rect2(p.x+517,p.y+168,152,44),"Next","pyre_next")
-	var hint := "Bless the tree after the glass has melted." if jar else "Burning destroys this item permanently. You forgo %d gold." % book.value(id)
 	hud._center(hint,mid,p.y+356,625,18,hud.PAPER)
 	hud._button(Rect2(mid-273,p.y+395,220,51),"Keep it","back")
 	hud._button(Rect2(mid-35,p.y+395,308,51),"Burn in the fire","pyre_burn",-1,true,true)

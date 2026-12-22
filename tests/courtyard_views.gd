@@ -183,6 +183,45 @@ func roots() -> bool:
 	return ok
 
 
+func ossuary() -> bool:
+	# Keep the midnight lighting and frame both eyes through a narrow lens.
+	# Count only red pixels that turn pale in the same place after relighting.
+	game.cellar.reset()
+	game.catacombs._gate = 0
+	game.catacombs._cross()
+	game.catacombs._gate = -1
+	game.player.position = Vector3(-20.2, -13., 55.63)
+	game.player.rotation = Vector3.ZERO
+	var vigil = game.lazarus
+	vigil.tick(.01)
+	if game.book.ward_lit or not vigil.actor.is_visible_in_tree():
+		return false
+	var camera: Camera3D = game.eyes
+	camera.fov = 16.
+	camera.look_at(vigil.actor.to_global(vigil.actor.EYES))
+	game.player.reset_physics_interpolation()
+	var bound := await capture()
+	game.book.lazarus.tapers.fill(game.book.Lazarus.Stage.WHITE)
+	vigil.tick(.01)
+	var freed := await capture()
+	game.book.lazarus.tapers.fill(game.book.Lazarus.Stage.BLACK)
+	var width := bound.get_width()
+	var height := bound.get_height()
+	var ok := true
+	for side: int in [-1, 1]:
+		var changed := 0
+		for offset in range(int(width*.01), int(width*.05)):
+			var x: int = width/2 + side*offset
+			for y in range(int(height*.43), int(height*.58)):
+				var a := bound.get_pixel(x, y)
+				var b := freed.get_pixel(x, y)
+				if a.r > .5 and a.r > maxf(a.g, a.b)+.22 and b.g > a.g+.18 and b.r > .45:
+					changed += 1
+		print("Ossuary | eye %d | red to pale pixels %d" % [side, changed])
+		ok = ok and changed >= 6
+	return ok and vigil.actor.is_visible_in_tree()
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
@@ -223,9 +262,12 @@ func run() -> void:
 	var visible_jars := await roots()
 	if not visible_jars:
 		push_error("Check both jars in the root cavern by lamplight")
+	var visible_eyes := await ossuary()
+	if not visible_eyes:
+		push_error("Check both inner eye colours before and after the Ossuary vigil")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not pass_test:
 		push_error("Check illumination at night")
-	quit(0 if pass_test and readable and visible_bell and visible_shrine and visible_jars else 1)
+	quit(0 if pass_test and readable and visible_bell and visible_shrine and visible_jars and visible_eyes else 1)
