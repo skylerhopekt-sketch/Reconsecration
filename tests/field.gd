@@ -280,6 +280,7 @@ func check_departure() -> void:
 	await ticks(3)
 	check(not game._in_range() and not game.near_warden() and game.focus_kind != "warden",
 			"Warden loses trade focus immediately on departure")
+	check(game.warden.armor_in_sight() and game.target == -1, "The departing armor still blocks floor pickup")
 	await press(KEY_E)
 	await click(MOUSE_BUTTON_LEFT)
 	game.buy_hold()

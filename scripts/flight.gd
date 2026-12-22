@@ -46,7 +46,11 @@ func setup(game) -> void:
 
 # Test the visible armour itself so the gaps between the fins remain usable.
 func under_reticle() -> bool:
-	if moving or not is_visible_in_tree():
+	return not moving and armor_in_sight()
+
+
+func armor_in_sight() -> bool:
+	if not is_visible_in_tree():
 		return false
 	var camera: Camera3D = _game.eyes
 	for i in _armor.size():

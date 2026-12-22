@@ -1986,6 +1986,11 @@ func _piece_visible(id: Vector2i, spot: Vector3) -> bool:
 
 
 func _pick() -> int:
+	# As the Warden lifts off, the shop closes before the armor leaves
+	# the reticle. Don't let the pickup assist reach through him.
+	if warden.moving and warden.visible and plan().distance_to(warden_plan()) <= book.warden_radius() and warden.armor_in_sight():
+		target_slot = -1
+		return -1
 	if robots.held >= 0:
 		target_slot = -1
 		return -1

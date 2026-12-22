@@ -448,6 +448,19 @@ func _at_warden() -> bool:
 	return game.focus_kind == "warden" and game.near_warden() and not book.voyage.away()
 
 
+# Keep small readouts legible when the camera faces pale sky or sunlit stone.
+func _shade(origin: Vector2, extent: Vector2) -> void:
+	var dark := Color("04080bb0")
+	var clear := Color(dark,0.)
+	var x := Vector2(extent.x,0)
+	var y := Vector2(0,extent.y)
+	var a := origin+x*.67
+	var b := origin+y*.65
+	draw_polygon(PackedVector2Array([origin,a,b]),PackedColorArray([dark,dark,dark]))
+	draw_polygon(PackedVector2Array([a,origin+x,origin+x+y*.67,b]),PackedColorArray([dark,clear,clear,dark]))
+	draw_polygon(PackedVector2Array([b,origin+x+y*.67,origin+y]),PackedColorArray([dark,clear,clear]))
+
+
 func _walk() -> void:
 	if (game.get("spirits") and game.spirits.caught()) or (game.get("naddaha") and game.naddaha.striking()):
 		return
@@ -484,6 +497,9 @@ func _walk() -> void:
 	var away: bool = book.voyage.away()
 	var handover: bool = load_count > 0 and _at_warden()
 	var to_warden: bool = game.guide_warden
+	_shade(Vector2.ZERO,Vector2(570,252))
+	_shade(Vector2(size.x,0),Vector2(-338,181))
+	_shade(Vector2(0,bottom),Vector2(344,-132))
 	_badge(AREAS[game.area],Vector2(66,59),30,GOLD)
 	_label(game.catacombs.room_name() if _below() else "Trailer office" if Levels.Courtyard.deck(game.plan()) == Levels.Courtyard.FLOOR and game.plan().x <= -19 else room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_label(book.progress_text(),112,82,140,16,GOLD)
