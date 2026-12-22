@@ -43,10 +43,32 @@ func aim(at: Vector3, point: Vector3) -> void:
 	await settle()
 
 
+func test_letter(book: Ledger) -> void:
+	const ID := "dane_letter"
+	var letter: Dictionary = book.archive.find(ID)
+	var paper: MeshInstance3D = game.papers._pages[ID]
+	check(letter.kind == "letter" and not book.archive.has(ID),"Dane’s letter starts in the trailer")
+	check(game.eyes.is_position_in_frustum(paper.global_position),"The letter is visible from the starting view")
+	await aim(game.player.position,paper.global_position)
+	check(game.focus_paper == ID and game.focus_kind == "document","Read the sealed letter from the starting spot")
+	await key(KEY_E)
+	check(game.mode == "documents" and game.discovery_id == ID,"E opens the letter")
+	check(game.hud.reader._body == letter.body and letter.body.begins_with("Elder Denis Fague,")
+		and letter.body.ends_with("President Aguilar Dane,\n\nProphet Emperor"),"Show the complete signed letter")
+	await key(KEY_ESCAPE)
+	check(game.mode == "walk" and not paper.visible and book.cargo.is_empty(),"File the letter outside the bag")
+	await key(KEY_J)
+	check(game.mode == "documents" and game.discovery_id.is_empty() and game.hud.reader.record_id == ID,"Reread the letter in the journal")
+	await key(KEY_ESCAPE)
+	var saved := Ledger.new(slot)
+	check(saved.load_game() and saved.archive.has(ID) and not saved.archive.unread(ID),"Keep the filed letter after reload")
+
+
 func test_morning(book: Ledger) -> void:
 	check(game.area == 11 and game.player.is_on_floor() and game.plan().distance_to(Vector2(-21.35,-9)) < .1,"Start on trailer deck")
 	check(game.warden_plan() == Vector2(-13,-9),"Warden on west paving")
 	check(game.moon.light_energy < .02 and game.sky_world.ambient_light_energy < .02,"Night before the first dawn")
+	await test_letter(book)
 	await aim(Vector3(-21.35,.87,12.48),game.courtyard.BED)
 	check(game.focus_kind == "bed","Bed is reachable")
 	await key(KEY_E)
@@ -152,5 +174,5 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not errors:
-		print("PASS | Office, morning, olives, prayer discoveries, Warden purchases, lantern and spirit exclusion")
+		print("PASS | Office, President Dane’s letter, journal reload, morning, olives, prayer discoveries, Warden purchases, lantern and spirit exclusion")
 	quit(1 if errors else 0)

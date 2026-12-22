@@ -8,6 +8,10 @@ The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the doc
 
 Aim at a paper and press **E**. The sheet opens over the dimmed room. Select earlier titles on the left and turn long pages with the arrow keys or wheel. Press **Esc** to resume. Return through **J** or **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
 
+## Letter from President Dane
+
+**Letter from President Dane** (`dane_letter`) hangs just to the right of the trailer door, inside the office. Fague can read it from his starting position. President Dane assigns him to reconsecrate the temple in Kennesaw, Georgia. Reading the letter is optional.
+
 ## The courtyard firepit
 
 **A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the firepit and adds one measure of lumber to the order allowance. Players short of gold can choose **Supplies → Request fire supplies** at the Warden. The ring takes one measure of lumber and one flask of consecrated olive oil. The prayer is a separate discovery.

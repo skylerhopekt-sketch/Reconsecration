@@ -1,5 +1,25 @@
 [
   {
+    "id": "dane_letter",
+    "kind": "letter",
+    "title": "Letter from President Dane",
+    "byline": "",
+    "date": "",
+    "body": "Elder Denis Fague,\n\nThe New Christian Order values your continued service and acknowledges your capacity and position.\n\nAs you well know, the war against the Althuaghi Sorcerers is going well. We have recently re-taken the Holy Temple of God in Kennesaw, Georgia.\n\nOur analysts suggest that our Holy Temple has been defiled to the point that it is unrecoverable. They have concluded that all forces we might send would fall to the influence of the Devil and require excommunication.\n\nHowever, God himself has instructed me to have this temple Reconsecrated.\n\nDue to the capability and merit you have so fervently pointed out to the Council of Seventy, you are the only one I can trust with this.\n\nShould you survive, and succeed, we will evaluate your claim on the position of Emperor Prophet.\n\nBest of luck,\n\nPresident Aguilar Dane,\n\nProphet Emperor",
+    "placement": {
+      "position": [
+        -19.135,
+        2.32,
+        10.04
+      ],
+      "rotation": [
+        90,
+        -90,
+        0
+      ]
+    }
+  },
+  {
     "id": "death_token",
     "kind": "document",
     "title": "Appalachian Death Token",
