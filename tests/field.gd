@@ -150,7 +150,7 @@ func lantern() -> void:
 			if book.stored(Vector2i(pile, piece)) < 0 and book.clean(pile, piece):
 				game.sell()
 				if book.voyage.away():
-					game.tick_voyage(180.0)
+					game.tick_voyage(60.0)
 					game.warden.tick(.5)
 					if book.gold >= budget:
 						break
@@ -264,7 +264,7 @@ func check_departure() -> void:
 	var gold: int = book.gold
 	var cargo: Array = book.cargo.duplicate()
 	var quote: int = book.price()
-	check(cargo.size() == 7 and trip.seconds > 179.9 and trip.seconds <= 180.0, "Three pieces accepted, seven still in the bag")
+	check(cargo.size() == 7 and trip.seconds > 59.9 and trip.seconds <= 60.0, "Three pieces accepted, seven still in the bag")
 	var snapshot = game.Ledger.new(slot)
 	check(snapshot.load_game() and snapshot.voyage.away() and snapshot.cargo == cargo and snapshot.gold == gold,
 			"Saved departure preserves exact remainder and payment")
@@ -279,7 +279,7 @@ func check_departure() -> void:
 	await cemetery()
 	await order()
 	check(book.station == 0 and trip.away() and not game.guide_warden, "Dispatch and Warden guidance wait for return")
-	game.tick_voyage(180.0)
+	game.tick_voyage(60.0)
 	game.warden.tick(.5)
 	game.player.position = POST
 	face_warden()

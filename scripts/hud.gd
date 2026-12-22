@@ -324,7 +324,7 @@ func _beacon() -> void:
 	# Leave the area note, discovery plate, interaction prompt and reticle clear.
 	if not Rect2(76,144,size.x-152,size.y-335).has_point(at):
 		return
-	if at.y < 264 and ((at.x < 440 and game.note_time > 0) or (at.x > size.x-460 and game.pickup >= 0)):
+	if at.y < 264 and at.x > size.x-460 and game.pickup >= 0:
 		return
 	if absf(at.x-size.x*.5) < 80 and absf(at.y-size.y*.5) < 44:
 		at.y = size.y*.5-48
@@ -391,6 +391,8 @@ func _draw() -> void:
 		else:
 			marked_site = -1
 	if page == "ride":
+		if game.get("lift") and game.lift._queued >= 0:
+			_center("Freight lift occupied   ·   Your ride is next", size.x*.5, size.y-100, 620, 21, BRIGHT, serif)
 		return
 	if page == "storage":
 		_storage()
@@ -404,6 +406,7 @@ func _draw() -> void:
 		"front": _front()
 		"pause": _pause()
 		"kit": _kit()
+		"character": game.effigies.draw_character(self)
 		"lift": _lift()
 		"map": _map()
 		"tools": _tools()
@@ -415,6 +418,10 @@ func _draw() -> void:
 		"orders": orders_menu.draw(self)
 		"restart": _restart()
 	_inspect_item()
+
+
+func _below() -> bool:
+	return game.get("catacombs") != null and game.catacombs.inside()
 
 
 func _at_warden() -> bool:
@@ -434,11 +441,13 @@ func _walk() -> void:
 	draw_texture_rect(shade, Rect2(0, 0, size.x, 296), false)
 	draw_texture_rect(base_shade, Rect2(0, bottom-220, size.x, 220), false)
 	_badge(AREAS[game.area],Vector2(66,59),30,GOLD)
-	_label(room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
+	_label(game.catacombs.room_name() if _below() else room.name,112,57,358,29,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_reconsecration(Vector2(112,82))
-	if game.note_time > 0.0:
-		var alpha := minf(1.0, game.note_time * 2.0)
-		_copy(room.note,40,124,353,17,false,Color(PAPER,alpha))
+	_label(book.hours.clock(),112,109,92,15,PAPER)
+	if book.lantern:
+		var tint := GOLD if book.hours.oil > 60.0 else Color("f19462")
+		_icon(_lantern_symbol(),Vector2(190,103),23,tint)
+		_label(book.hours.reserve(),207,109,77,15,tint)
 	_icon("gold",Vector2(right-15,44),36,BRIGHT)
 	_label(str(book.gold),right-268,54,223,32,BRIGHT,HORIZONTAL_ALIGNMENT_RIGHT,serif)
 	if away or _at_warden():
@@ -446,7 +455,7 @@ func _walk() -> void:
 		_label(book.voyage.status(),right-276,84,241,15,BRIGHT if away else PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
 	if game.pickup >= 0:
 		_discovery(right, game.pickup)
-	if game.level == 0 and not away and beacon_visible and (load_count > 0 or to_warden) and not handover:
+	if not _below() and game.level == 0 and not away and beacon_visible and (load_count > 0 or to_warden) and not handover:
 		_beacon()
 	if game.ping_time > 0:
 		_bell_marker()
@@ -460,7 +469,7 @@ func _walk() -> void:
 		if game.scrub_fraction > 0.0:
 			draw_arc(center,22,-PI*.5,-PI*.5+TAU*game.scrub_fraction,40,VERDIGRIS,3,true)
 	elif game.focus_kind == "repair":
-		_badge(["pane","tile","rail"][floori(game.focus_index / 4.0)],center,17,BRIGHT)
+		_badge(["pane","tile","rail"][book.restore.Plan.PART_IDS[game.focus_index]],center,17,BRIGHT)
 	elif game.focus_kind == "bench":
 		_badge("bucket",center,15,BRIGHT)
 	elif game.focus_kind == "lift":
@@ -478,7 +487,7 @@ func _walk() -> void:
 		_center(game.toast, mid, bottom - 157, 670, 20, BRIGHT, serif)
 	_load(Vector2(60,bottom-55),load_count,full)
 	var guiding: bool = (not handover and not away) if to_warden else game.ping_time > 0
-	if guiding and game.guide_distance > .05:
+	if guiding and not _below() and game.guide_distance > .05:
 		_compass(to_warden)
 	var prompt: String = game.prompt()
 	if game.focus_kind.is_empty() and game.target >= 0 and game.target_slot >= 0:
@@ -836,7 +845,7 @@ func _kit_card(at: Vector2, index: int) -> void:
 		var text: String
 		if lamp:
 			icon = "middle_mouse" if i == 0 else "kit"
-			text = "Toggle light" if i == 0 else "Belt slot"
+			text = "Toggle light" if i == 0 else ("Oil   " + book.hours.reserve() if owned else "Belt slot")
 		else:
 			text = MAIN_ITEMS[index][i+2]
 		var row := at+Vector2(88+i*144,49)
@@ -847,8 +856,9 @@ func _kit_card(at: Vector2, index: int) -> void:
 func _category(id: Vector2i) -> String:
 	if id.x == book.FRUIT:
 		return "Orchard fruit"
-	if book.kind(id) in book.restore.MATERIALS:
-		return "Sell or reclaim"
+	var salvage: String = book.salvage_label(id)
+	if not salvage.is_empty():
+		return salvage if book.sack_heads.has(id) else "Reclaim   ·   " + salvage
 	if book.kind(id) == "Sack":
 		return "Sealed sack"
 	return "Scrap" if book._is_scrap(id.x) else "Trash"
@@ -952,6 +962,7 @@ func _kit() -> void:
 	_label(str(book.gold),p.x+117,p.y+87,126,28,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
 	_icon("journey" if book.voyage.away() else "hold",p+Vector2(269,69),32,GOLD)
 	_label(book.voyage.status(),p.x+297,p.y+75,205,16,IVORY)
+	_button(Rect2(p+Vector2(786,50),Vector2(156,42)),"Character","character")
 	var ring := Rect2(p+Vector2(972,39),Vector2(223,61))
 	var hover := _hit(ring,"map")
 	_icon("keyring",p+Vector2(1004,69),40,BRIGHT if hover else GOLD)
@@ -989,7 +1000,7 @@ func _kit() -> void:
 		var entry: Array = entries[i]
 		var available := true
 		match entry[1]:
-			"station": available = game.level == 0 and not book.voyage.away() and book.levels[3] >= 2
+			"station": available = not _below() and game.level == 0 and not book.voyage.away() and book.levels[3] >= 2
 			"guide": available = not book.voyage.away()
 			"tools":
 				available = _at_warden()
@@ -1001,6 +1012,8 @@ func _kit() -> void:
 			draw_circle(box.position+Vector2(153,8),3.5,BRIGHT)
 	_icon("robot",p+Vector2(72,711),36,GOLD if book.robots else MUTED)
 	_label(game.robots.status() if book.robots else "Salvage robots",p.x+105,p.y+716,335,15,PAPER)
+	if _below():
+		return
 	if book.robots:
 		_button(Rect2(p.x+1014,p.y+688,222,46),"Call here","call_robot")
 	else:
@@ -1278,7 +1291,7 @@ func _hold_offer(at: Vector2, status_at: Vector2) -> void:
 	var mark := "journey" if trip.away() else "warden"
 	_icon(mark,status_at+Vector2(46,39),41,GOLD)
 	_label(trip.status(),status_at.x+86,status_at.y+32,247,20,BRIGHT,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	var detail := "Full hold   ·   3 min to unload"
+	var detail := "Full hold   ·   1 min to unload"
 	if trip.away():
 		detail = "Trading resumes on return"
 	elif box.has_point(pointer) and cost >= 0:
@@ -1308,6 +1321,10 @@ func _offer(at: Vector2, item: String) -> bool:
 			mark = "lamp"
 			if not book.lantern:
 				cost = book.LANTERN_PRICE
+			else:
+				title = "Holy oil   ·   10 min"
+				if book.hours.oil <= book.Hours.FLASK:
+					cost = book.Hours.PRICE
 		"bell":
 			title = "Brass Survey Bell"
 			mark = "survey"
@@ -1321,7 +1338,7 @@ func _offer(at: Vector2, item: String) -> bool:
 			cost = book.robot_cost()
 	var available := false
 	if cost < 0:
-		status = "Owned   ·   Inventory"
+		status = "Oil reserve full" if item == "lantern" else "Owned   ·   Inventory"
 	elif book.voyage.away():
 		status = "Trading paused"
 	elif not _at_warden():
@@ -1331,7 +1348,7 @@ func _offer(at: Vector2, item: String) -> bool:
 	else:
 		status = "Buy from the Warden"
 		available = true
-	var hover := available and _hit(box,"buy_"+item)
+	var hover := available and _hit(box,"buy_oil" if item == "lantern" and book.lantern else "buy_"+item)
 	var ink := BRIGHT if available else GOLD
 	draw_rect(box,Color("362c1d") if hover else Color("1e2020"))
 	draw_rect(box,ink if available else RULE,false)
@@ -1352,9 +1369,9 @@ func _offer_detail(item: String) -> String:
 		"roll":
 			return "%d empty bags   ·   Tie up to %d nearby pieces into one slot." % [book.bags_left,book.SACK_CAPACITY]
 		"robot":
-			return game.robots.status() if book.robots else "Call a robot from Inventory. Approach it and press E to collect its load."
+			return game.robots.status() if book.robots else "Robots haul to the Warden. Open doors along their route, or press E to unload early."
 		"lantern":
-			return "The lantern clips to your belt. It stays lit when you change tools."
+			return "Each flask gives ten minutes of light. Your belt holds twenty minutes." if book.lantern else "The belt lantern comes with ten minutes of holy oil. Middle click to save oil."
 		"bell":
 			return "Mark debris, then grime and broken fittings. Each toll lasts 12 seconds."
 		"kit":
@@ -1547,7 +1564,7 @@ func _confirm_sale() -> void:
 	var label := "Sell one find" if offer.x == 1 else "Sell %d finds" % offer.x
 	_center("%s for %d gold?" % [label,offer.y],size.x*.5,p.y+146,475,21,IVORY,serif)
 	var fills_hold: bool = offer.x == book.voyage.space()
-	_center("This fills the hold. Trading will pause for three minutes." if fills_hold else "Sold finds stay in the journal.",size.x*.5,p.y+180,474,16,PAPER)
+	_center("This fills the hold. Trading will pause for one minute." if fills_hold else "Sold finds stay in the journal.",size.x*.5,p.y+180,474,16,PAPER)
 	_button(Rect2(p.x+38,p.y+223,231,49),"Cancel","cancel")
 	_button(Rect2(p.x+290,p.y+223,231,49),"Confirm sale","confirm",-1,true,true)
 
@@ -1863,6 +1880,9 @@ func _area_list() -> void:
 
 
 func _map() -> void:
+	if _below():
+		game.catacombs.draw_map(self)
+		return
 	var view := _view()
 	zoom = maxf(zoom,_fit())
 	_limit_pan()
@@ -1892,6 +1912,9 @@ func _map() -> void:
 		var source := Rect2((crop.position-sheet.position)/zoom,crop.size/zoom)
 		draw_texture_rect_region(tex,crop,source)
 	_plan_markers(sheet,view)
+	if map_floor == 0 and game.get("catacombs"):
+		for gate_x in [-8.5,8.5]:
+			_plan_pin(sheet,view,Vector2(gate_x,-36.025),"unlocked" if game.catacombs.unlocked() else "key")
 	var pos := _map_point(sheet, game.plan())
 	var drone := _map_point(sheet, game.warden_plan())
 	if map_floor == 0 and not book.voyage.away() and view.grow(-14).has_point(drone):
@@ -1939,7 +1962,7 @@ func _action(action: String, index: int = -1) -> void:
 		return
 	if action == "buy" and book.locked(index):
 		return
-	if action.begins_with("buy_") and action != "buy_hold" and action.trim_prefix("buy_") not in _shop_stock().offers:
+	if action.begins_with("buy_") and action not in ["buy_hold","buy_oil"] and action.trim_prefix("buy_") not in _shop_stock().offers:
 		return
 	if (action.begins_with("buy") or action in ["single","review","confirm","guide","station"]) and game.book.voyage.away():
 		return
@@ -1954,6 +1977,7 @@ func _action(action: String, index: int = -1) -> void:
 		"buy_roll": game.buy_roll()
 		"buy_robot": game.buy_robot()
 		"call_robot": game.call_robot()
+		"buy_oil": game.buy_oil()
 		"buy_lantern": game.buy_lantern()
 		"tool_toggle": book.toggle_wheel_tool(index)
 		"tool_up": book.move_tool(index,-1)

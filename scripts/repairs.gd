@@ -2,7 +2,9 @@ extends Node3D
 ## Every repair is a surface in the world. The local XY plane follows the
 ## stone, lead or joinery, with +Z pointing out toward the player.
 const Levels := preload("res://scripts/levels.gd")
-const COUNT := 12
+const RepairPlan := preload("res://scripts/repair_plan.gd")
+const RepairMeshes := preload("res://scripts/repair_meshes.gd")
+const COUNT := len(RepairPlan.PART_IDS)
 const REACH := 3.0
 # Description, center, outward normal, half size in local metres.
 const SITES := [
@@ -17,9 +19,36 @@ const SITES := [
 	["Nave pew", Vector3(3.28, .73, -3.838), Vector3.BACK, Vector2(1.07, .207)],
 	["Court bench", Vector3(-6.628, .828, 9), Vector3.RIGHT, Vector2(1.16, .054)],
 	["Organ wind chest", Vector3(-26.348, 6.49, -8.25), Vector3.RIGHT, Vector2(.95, .55)],
-	["Choir stall rail", Vector3(-17.2, 5.977, -11.464), Vector3.BACK, Vector2(1.239, .106)]
+	["Choir stall rail", Vector3(-17.2, 5.977, -11.464), Vector3.BACK, Vector2(1.239, .106)],
+	# Front face of the cracked glass, including the original Blender
+	# offsets from the wall. The exterior battens extend beyond the glass.
+	["West passage mirror I", Vector3(-11.525, 2.275, -15.843), Vector3.FORWARD, Vector2(.51, .78)],
+	["West passage mirror II", Vector3(-18.825, 2.275, -15.843), Vector3.FORWARD, Vector2(.51, .78)],
+	["West passage mirror III", Vector3(-16.475, 2.275, -19.157), Vector3.BACK, Vector2(.51, .78)],
+	["West passage mirror IV", Vector3(-9.175, 2.275, -19.157), Vector3.BACK, Vector2(.51, .78)],
+	["East passage mirror I", Vector3(11.525, 2.275, -15.843), Vector3.FORWARD, Vector2(.51, .78)],
+	["East passage mirror II", Vector3(18.825, 2.275, -15.843), Vector3.FORWARD, Vector2(.51, .78)],
+	["East passage mirror III", Vector3(16.475, 2.275, -19.157), Vector3.BACK, Vector2(.51, .78)],
+	["East passage mirror IV", Vector3(9.175, 2.275, -19.157), Vector3.BACK, Vector2(.51, .78)],
+	["Council transom", Vector3(-24.5, 2.91, -13.148), Vector3.FORWARD, Vector2(1.36, 1.4)],
+	["Council looking glass", Vector3(-24.5, 2.85, -21.846), Vector3.BACK, Vector2(1.15, 1.4)],
+	["Drawing room transom", Vector3(24.5, 2.91, -21.852), Vector3.BACK, Vector2(1.36, 1.4)],
+	["Drawing room looking glass", Vector3(28.846, 2.85, -17.5), Vector3.LEFT, Vector2(1.15, 1.4)],
+	["Archive window", Vector3(-18.419, 2.6, -23.95), Vector3.RIGHT, Vector2(1.31, 1.15)],
+	["Baptistry window", Vector3(18.419, 2.6, -23.95), Vector3.LEFT, Vector2(1.31, 1.15)],
+	["Vestry window", Vector3(-9.581, 2.6, -11.05), Vector3.LEFT, Vector2(1.31, 1.15)],
+	["Music room window", Vector3(9.581, 2.6, -11.05), Vector3.RIGHT, Vector2(1.31, 1.15)],
+	["Laundry window", Vector3(-23.4, 2.6, -3.581), Vector3.FORWARD, Vector2(1.31, 1.15)],
+	["Bell chamber window", Vector3(23.4, 2.6, -3.581), Vector3.FORWARD, Vector2(1.31, 1.15)],
+	["Western burial walk", Vector3(-17, .015, 33.25), Vector3.UP, Vector2(2.8, 10.75)],
+	["Central burial walk", Vector3(0, .015, 33.25), Vector3.UP, Vector2(2.8, 10.75)],
+	["Eastern burial walk", Vector3(17, .015, 33.25), Vector3.UP, Vector2(2.8, 10.75)],
+	["Burial crosswalk", Vector3(0, .015, 21), Vector3.UP, Vector2(27, 1.5)],
+	["Archive oak floor", Vector3(-12.787, .004, -21.075), Vector3.UP, Vector2(9, 9)],
+	["Music room walnut floor", Vector3(15.504, .004, -13.175), Vector3.UP, Vector2(9, 9)],
 ]
 var _game
+var _pieces := RepairMeshes.new()
 var _frames: Array[Node3D] = []
 var _finishes := {}
 var _surfaces := {}
@@ -38,7 +67,19 @@ func approach(index: int) -> Vector3:
 	var p := point(index)
 	var normal: Vector3 = SITES[index][2]
 	p.y = Levels.surface(Levels.plan(p)) + .03
-	return p + (Vector3.BACK if normal == Vector3.UP else normal) * 1.46
+	if index == 34:
+		return p + Vector3.FORWARD * 1.46
+	# Stand clear of furniture under the council and drawing room glass.
+	var clearance := 1.46
+	if index in [20, 21]:
+		clearance = 2.5
+	elif index in [22, 27, 28]:
+		clearance = 2.1
+	return p + (Vector3.BACK if normal == Vector3.UP else normal) * clearance
+
+
+func prepare(architecture: Node) -> void:
+	_pieces.prepare(architecture, SITES)
 
 
 func setup(game) -> void:
@@ -55,7 +96,21 @@ func setup(game) -> void:
 		_rng.seed = 473 + i * 137
 		for fixed in [false, true]:
 			var half: Vector2 = SITES[i][3]
-			if i < 4:
+			if i >= 12 and (not fixed or i >= 34):
+				var fragment := MeshInstance3D.new()
+				fragment.name = "Restored" if fixed else "Damaged"
+				fragment.mesh = _pieces.floors[i] if fixed else _pieces.debris[i]
+				fragment.transform = frame.transform.affine_inverse()
+				frame.add_child(fragment)
+				continue
+			if i >= 30:
+				_walk(i)
+			elif i >= 12:
+				var clear := Node3D.new()
+				clear.name = "Restored"
+				frame.add_child(clear)
+				continue
+			elif i < 4:
 				_glazing(i, half, fixed)
 			elif i < 8:
 				_paving(i, half, fixed)
@@ -96,7 +151,13 @@ func focus() -> int:
 		var hit := eye.global_position + ray * depth
 		var local := frame.to_local(hit)
 		var half: Vector2 = SITES[i][3]
-		if absf(local.x) > half.x + .035 or absf(local.y) > maxf(.14, half.y):
+		if i >= 34:
+			if not _pieces.on_plank(i, hit):
+				continue
+		elif i >= 30 and i <= 32 and hit.z >= 18 and hit.z < 19.5:
+			if absf(local.x) > half.x:
+				continue
+		elif absf(local.x) > half.x + .035 or absf(local.y) > maxf(.14, half.y):
 			continue
 		if i < 4 and (Vector2(local.x, local.y) / half).length_squared() > 1.0:
 			continue
@@ -201,6 +262,28 @@ func _paving(i: int, half: Vector2, fixed: bool) -> void:
 			_face("leak", .001, u, v, tip)
 			_face(stone, .002, u.lerp(v, bevel), v.lerp(u, bevel), tip * 1.09)
 			_strip("limestone", .003, tip * .91, tip + (v - u) * .18, .028)
+
+
+func _walk(id: int) -> void:
+	# Use the original runs and coursing. Broad ashlar with pale outer
+	# stones and a slate border replaces the puddles and fractured flags.
+	if id == 33:
+		_courses(-27, 27, 19.5, 22.5, 57, 5, true)
+	else:
+		_courses(-2.8, 2.8, 22.5, 44, 6, 34, false)
+		_courses(-2.8, 2.8, 18, 19.5, 6, 2, false)
+
+
+func _courses(left: float, right: float, near_z: float, far_z: float, cols: int, rows: int, crosswalk: bool) -> void:
+	var pitch := (right - left) / cols
+	var height := (far_z - near_z) / rows
+	for row in rows:
+		var y := point(33 if crosswalk else 30).z - near_z - (row + .5) * height
+		for col in cols:
+			var x := left + pitch * col
+			var border := row == 0 or row == rows - 1 if crosswalk else col == 0 or col == cols - 1
+			var key := "limestone" if border else ("stone3" if (row + col) % 3 else "stone2")
+			_strip(key, -.003, Vector2(x + .007, y), Vector2(x + pitch - .007, y), height - .014)
 
 
 func _plank(wood: String, start: Vector2, end: Vector2, width: float) -> void:

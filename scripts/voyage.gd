@@ -2,7 +2,7 @@ extends RefCounted
 ## The Warden weighs consignments by cargo space. A tied sack uses one bay.
 const CAPACITIES := [60, 100, 160, 240, 360]
 const COSTS := [95, 225, 420, 750]
-const ROUND_TRIP := 180.0
+const ROUND_TRIP := 60.0
 
 var rank := 0
 var load_count := 0

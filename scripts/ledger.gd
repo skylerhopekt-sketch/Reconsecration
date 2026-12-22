@@ -7,12 +7,13 @@ const CONFIG_PATH := "res://assets/temple.json"
 const FINDS_PATH := "res://assets/finds.json"
 const Plan := preload("res://scripts/storage_plan.gd")
 const Catalog := preload("res://scripts/salvage.gd")
+const Hours := preload("res://scripts/hours.gd")
 const Voyage := preload("res://scripts/voyage.gd")
 const Archive := preload("res://scripts/archive.gd")
 const Restoration := preload("res://scripts/restoration.gd")
-const DEFAULT_SAVE := "user://reconsecration-v6.json"
+const DEFAULT_SAVE := "user://reconsecration-v7.json"
 const PILES := 6
-const VERSION := 6
+const VERSION := 7
 const BELL_PRICE := 240
 const LANTERN_PRICE := 15
 const KIT_PRICE := Restoration.KIT_PRICE
@@ -46,6 +47,7 @@ var tools: Array = []
 var finds: Array[Dictionary] = []
 var sold: Array[bool] = []
 var gold: int = 0
+var hours := Hours.new()
 var voyage := Voyage.new()
 var archive := Archive.new()
 var restore: Restoration
@@ -138,6 +140,7 @@ func _read_finds() -> bool:
 func _start() -> void:
 	gold = 0
 	voyage.reset()
+	hours = Hours.new()
 	archive.reset()
 	restore = Restoration.new()
 	trash = 0
@@ -312,13 +315,34 @@ func buy_lantern() -> bool:
 		return false
 	gold -= LANTERN_PRICE
 	lantern = true
+	hours.oil = Hours.FLASK
 	lantern_lit = true
 	save_game()
 	return true
 
 
+func buy_oil() -> bool:
+	if voyage.away() or not lantern or hours.oil > Hours.FLASK or not can_spend(Hours.PRICE):
+		return false
+	gold -= Hours.PRICE
+	hours.bought += 1
+	hours.oil += Hours.FLASK
+	save_game()
+	return true
+
+
+func tick_hours(delta: float) -> bool:
+	var persist := hours.advance(delta, lantern_lit)
+	var dry := lantern_lit and hours.oil <= 0.0
+	if dry:
+		lantern_lit = false
+	if persist:
+		save_game()
+	return dry
+
+
 func toggle_lantern() -> bool:
-	if not lantern:
+	if not lantern or hours.oil <= 0.0:
 		return false
 	lantern_lit = not lantern_lit
 	save_game()
@@ -449,13 +473,39 @@ func wash(index: int) -> bool:
 	return true
 
 
+func _bundle(head: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = [head]
+	if sack_heads.has(head):
+		result.append_array(bins[sack_heads[head]])
+	return result
+
+
+func materials_in(head: Vector2i) -> Array[int]:
+	var counts: Array[int] = [0, 0, 0, 0]
+	if head.x != FRUIT:
+		for id in _bundle(head):
+			var m: int = Catalog.RECLAIM.get(Catalog.kind(id), -1)
+			if m >= 0:
+				counts[m] += 1
+	return counts
+
+
+func salvage_label(head: Vector2i) -> String:
+	var counts := materials_in(head)
+	var labels := PackedStringArray()
+	for m in counts.size():
+		if counts[m] > 0:
+			var name: String = Restoration.MATERIALS[m]
+			labels.append("%d %s" % [counts[m], name] if sack_heads.has(head) else name)
+	return " · ".join(labels)
+
+
 func reclaimable(material: int) -> int:
 	if material < 0 or material >= Restoration.MATERIALS.size():
 		return 0
 	var count := 0
-	for id in cargo:
-		if kind(id) == Restoration.MATERIALS[material]:
-			count += 1
+	for head in cargo:
+		count += materials_in(head)[material]
 	return count
 
 
@@ -463,20 +513,51 @@ func can_reclaim(material: int) -> bool:
 	return restore.unlocked and reclaimable(material) > 0
 
 
+# When the first item is reclaimed, the next survivor represents the sack.
+# Only this head and fully reclaimed pieces carry collection bits.
+func _sort_slot(slot: int, material: int) -> void:
+	var head := cargo[slot]
+	if head.x == FRUIT:
+		return
+	var bin: int = sack_heads.get(head, -1)
+	var keep: Array[Vector2i] = []
+	for id in _bundle(head):
+		var type := Catalog.kind(id)
+		if Catalog.RECLAIM.get(type, -1) != material:
+			keep.append(id)
+			continue
+		if id != head:
+			_remove_stored(bin, id)
+			masks[id.x] |= 1 << id.y
+			left[id.x] -= 1
+		restore.receipts[type] = restore.receipts.get(type, 0) + 1
+		restore.stock[material] += 1
+		restore.reclaimed[material] += 1
+	sack_heads.erase(head)
+	if keep.is_empty():
+		cargo.remove_at(slot)
+		_release_slot(head)
+		return
+	var first := keep[0]
+	if first != head:
+		_remove_stored(bin, first)
+		masks[first.x] |= 1 << first.y
+		left[first.x] -= 1
+		_release_slot(head)
+		cargo[slot] = first
+		if _is_scrap(first.x):
+			scrap += 1
+		else:
+			trash += 1
+	if keep.size() > 1:
+		sack_heads[first] = bin
+
+
 func reclaim(material: int) -> bool:
 	if not can_reclaim(material):
 		return false
-	var count := 0
 	for slot in range(cargo.size() - 1, -1, -1):
-		var id := cargo[slot]
-		# kind() identifies a tied sack as a single item, including a material head.
-		if kind(id) != Restoration.MATERIALS[material]:
-			continue
-		cargo.remove_at(slot)
-		_release_slot(id)
-		count += 1
-	restore.reclaimed[material] += count
-	restore.stock[material] += count
+		_sort_slot(slot, material)
 	_refresh()
 	save_game()
 	return true
@@ -528,7 +609,7 @@ func craft(part: int) -> bool:
 func repair(index: int) -> bool:
 	if not restore.unlocked or index < 0 or index >= restore.fixed.size() or restore.fixed[index]:
 		return false
-	var part := floori(index / float(Restoration.PER_PART))
+	var part: int = Restoration.Plan.PART_IDS[index]
 	if restore.parts[part] == 0:
 		return false
 	restore.parts[part] -= 1
@@ -657,6 +738,27 @@ func _store(bin: int, id: Vector2i) -> void:
 func _remove_stored(bin: int, id: Vector2i) -> void:
 	bins[bin].erase(id)
 	_stored.erase(id)
+
+
+func sell_robot(index: int) -> int:
+	if index < 0 or index >= robots or voyage.away():
+		return 0
+	var bin := ROBOT_BIN + index
+	var count := mini(voyage.space(), bins[bin].size())
+	if count <= 0:
+		return 0
+	var gain := 0
+	for id: Vector2i in bins[bin].slice(0, count):
+		gain += value(id)
+		_remove_stored(bin, id)
+		masks[id.x] |= 1 << id.y
+		left[id.x] -= 1
+	gold += gain
+	_sorting_gold += count * bonus()
+	voyage.accept(count)
+	_refresh()
+	save_game()
+	return gain
 
 
 func vacuum(index: int, id: Vector2i) -> bool:
@@ -953,7 +1055,7 @@ func save_game() -> bool:
 	var state: Dictionary = {
 		"version": VERSION, "gold": gold, "trash": trash, "scrap": scrap, "station": station,
 		"sorting_gold": _sorting_gold,
-		"voyage": voyage.snapshot(),
+		"voyage": voyage.snapshot(), "hours": hours.snapshot(),
 		"archive": archive.snapshot(),
 		"restore": restore.snapshot(),
 		"fruit_time": fruit_time, "harvested": harvested,
@@ -1031,7 +1133,7 @@ func _spent(ranks: Array[int], owns_bell: bool, owns_lantern: bool, bots: int, r
 
 
 func total_earned() -> int:
-	return gold + voyage.spent() + restore.spent() + _spent(levels, bell, lantern, robots, rolls_bought)
+	return gold + hours.bought * Hours.PRICE + voyage.spent() + restore.spent() + _spent(levels, bell, lantern, robots, rolls_bought)
 
 
 func _read_find_ids(ids: Variant, flags: Array[bool]) -> bool:
@@ -1152,6 +1254,7 @@ func _restore(state: Dictionary) -> bool:
 	var new_masks: Array[int] = []
 	var collected := 0
 	var sold_base := 0
+	var available := {}
 	var materials: Array[int] = [0, 0, 0, 0]
 	for i in range(piles.size()):
 		var stock := units(i)
@@ -1164,9 +1267,10 @@ func _restore(state: Dictionary) -> bool:
 			if mask & (1 << slot):
 				var type_name := Catalog.kind(Vector2i(i, slot))
 				sold_base += Catalog.PRICES[type_name]
-				var material := Restoration.MATERIALS.find(type_name)
+				var material: int = Catalog.RECLAIM.get(type_name, -1)
 				if material >= 0:
 					materials[material] += 1
+					available[type_name] = available.get(type_name, 0) + 1
 				count += 1
 		if count != stock - n:
 			return false
@@ -1206,9 +1310,10 @@ func _restore(state: Dictionary) -> bool:
 			continue
 		held_debris += 1
 		sold_base -= Catalog.value(id)
-		var material := Restoration.MATERIALS.find(Catalog.kind(id))
+		var material: int = Catalog.RECLAIM.get(Catalog.kind(id), -1)
 		if material >= 0:
 			materials[material] -= 1
+			available[Catalog.kind(id)] -= 1
 		if _is_scrap(id.x):
 			held_scrap += 1
 	var held_trash := new_cargo.size() - held_scrap
@@ -1269,9 +1374,21 @@ func _restore(state: Dictionary) -> bool:
 	if not workshop.read(state.get("restore"), materials):
 		return false
 	var sold_count := collected - held_debris
-	for material in Restoration.MATERIALS.size():
-		sold_count -= workshop.reclaimed[material]
-		sold_base -= workshop.reclaimed[material] * Catalog.PRICES[Restoration.MATERIALS[material]]
+	# Bottles and panes yield equal glass but have different sale prices.
+	var receipts: Variant = state.restore.get("receipts")
+	if not receipts is Dictionary:
+		return false
+	var totals := [0, 0, 0, 0]
+	for type in receipts:
+		if not available.has(type) or not _within(receipts[type], available[type]):
+			return false
+		var quantity := int(receipts[type])
+		workshop.receipts[type] = quantity
+		totals[Catalog.RECLAIM[type]] += quantity
+		sold_count -= quantity
+		sold_base -= quantity * Catalog.PRICES[type]
+	if totals != workshop.reclaimed:
+		return false
 
 	# Depositing a carried item can lower the meter after an unlock. Washing
 	# and repairs are permanent, so only the cargo portion can fluctuate.
@@ -1317,7 +1434,10 @@ func _restore(state: Dictionary) -> bool:
 		return false
 	if transit.ordering != (workshop.pending.max() > 0):
 		return false
-	var spent := transit.spent() + workshop.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_rolls)
+	var dial := Hours.new()
+	if not dial.read(state.get("hours"), new_lantern, new_lantern_lit):
+		return false
+	var spent := dial.bought * Hours.PRICE + transit.spent() + workshop.spent() + _spent(new_levels, new_bell, new_lantern, new_robots, new_rolls)
 	# Sorting bonuses were earned at the rank held on each sale.
 	var max_bonus := sold_count * int(tools[2]["values"][new_levels[2]])
 	if not _within(state.get("sorting_gold"), max_bonus):
@@ -1329,6 +1449,7 @@ func _restore(state: Dictionary) -> bool:
 		return false
 
 	# Commit only after validating the entire snapshot.
+	hours = dial
 	voyage = transit
 	restore = workshop
 	harvested = picks

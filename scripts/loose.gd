@@ -24,6 +24,7 @@ var _radii := PackedFloat32Array()
 var _types := PackedStringArray()
 var motion := preload("res://scripts/motion.gd").new()
 var _selected: MeshInstance3D
+var _rim := ShaderMaterial.new()
 var _glow := StandardMaterial3D.new()
 # Temporary 2D spatial hash. Each point stores its reserved radius in z.
 var _occupied: Dictionary = {}
@@ -32,6 +33,16 @@ var _occupied: Dictionary = {}
 func setup(game) -> void:
 	_game = game
 	_grid = game.grid
+	_rim.shader = Shader.new()
+	_rim.shader.code = """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, blend_mix, cull_back;
+void fragment() {
+	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	ALBEDO = vec3(0.94, 0.60, 0.21);
+	ALPHA = 0.018 + 0.64 * pow(edge, 2.4);
+}
+"""
 	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
@@ -339,4 +350,4 @@ func highlight(i: int, s: int = -1) -> void:
 		_selected.material_overlay = null
 	_selected = focused
 	if focused:
-		focused.material_overlay = _glow
+		focused.material_overlay = _rim if _game.book.kind(Vector2i(i,s)) in ["Sack","TrashBag"] else _glow

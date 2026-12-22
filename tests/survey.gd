@@ -87,7 +87,7 @@ func settle() -> void:
 			check(false, "Unable to sell survey setup cargo")
 			return
 		if game.book.voyage.away():
-			game.tick_voyage(180.0)
+			game.tick_voyage(60.0)
 			game.warden.tick(.5)
 
 
@@ -106,7 +106,7 @@ func buy_at_halfway() -> void:
 	var total: int = book.total_work()
 	var halfway := ceili(total * .5)
 	for i in range(halfway - 1):
-		while book.left[pile] == 0:
+		while pile in [90, 91] or book.left[pile] == 0:
 			pile += 1
 		book.clean(pile)
 		settle()
@@ -121,7 +121,7 @@ func buy_at_halfway() -> void:
 	game.buy_bell()
 	check(not book.bell and book.gold == gold, "Bell stays locked until halfway")
 	game.open("walk")
-	while book.left[pile] == 0:
+	while pile in [90, 91] or book.left[pile] == 0:
 		pile += 1
 	book.clean(pile)
 	settle()

@@ -147,6 +147,10 @@ static func _split(node: MeshInstance3D, set_name: String, tapers: Array[Taper])
 	for surface in range(source.get_surface_count()):
 		var label := source.surface_get_name(surface)
 		var material := source.surface_get_material(surface)
+		if label == "wax" and material is StandardMaterial3D:
+			material = material.duplicate()
+			material.albedo_color = Color("28242b")
+			material.roughness = .49
 		var arrays := source.surface_get_arrays(surface)
 		if label not in parts:
 			_add(retained, arrays, material, label)
@@ -168,7 +172,11 @@ static func _split(node: MeshInstance3D, set_name: String, tapers: Array[Taper])
 				_add(retained, _part(arrays, grouped[id], Vector3.ZERO), material, label)
 			else:
 				var taper := tapers[id]
-				_add(taper.mesh, _part(arrays, grouped[id], taper.axis), material, label)
+				var finish := material
+				if label == "ash" and taper.type == "Stubs" and material is StandardMaterial3D:
+					finish = material.duplicate()
+					finish.albedo_color = Color("28242b")
+				_add(taper.mesh, _part(arrays, grouped[id], taper.axis), finish, label)
 	return retained
 
 

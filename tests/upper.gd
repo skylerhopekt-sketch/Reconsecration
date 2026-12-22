@@ -160,7 +160,7 @@ func check_sites() -> void:
 func prepare_tools() -> void:
 	# Fund equipment with ground-level scrap so the save passes economy validation.
 	var book: Ledger = game.book
-	for site in range(66, 96):
+	for site in range(48, 96):
 		while not book.robot_unlocked() and book.clean(site) > 0:
 			if book.cargo.size() == book.capacity():
 				book.sell()

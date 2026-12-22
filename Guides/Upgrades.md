@@ -1,8 +1,8 @@
 # The Warden’s ledger
 
-The Warden is the faction’s buyer. His first post is in the nave. The amber visor marks the place to turn in your first load. Start by the left pews for ordinary refuse, or pick up scrap on the right. A candle alone buys the first bag. Prices appear under the reticle and in Inventory.
+The Warden buys for the faction. He turns to watch you from his post in the nave. Aim at his armor and left-click to sell. Press **E** to shop. Start by the left pews for ordinary refuse, or pick up scrap on the right. A candle alone buys the first bag. Prices appear under the reticle and in Inventory.
 
-The shop opens with the bag, lantern, wash kit and Warden cargo hold. Each new branch appears when you meet its requirements. The connecting lines trace your purchases. The diamonds record purchased ranks. A plus beside the price means you have enough gold. Aim at the Warden and open **Esc → Upgrades** and click a seal to buy a rank. The Warden offers the lantern and Survey Bell in person.
+The shop opens with the bag, lantern, wash kit and Warden cargo hold. Each new branch appears when you meet its requirements. The connecting lines trace your purchases. The diamonds record purchased ranks. A plus beside the price means you have enough gold. While aiming at the Warden, you can also open **Esc → Upgrades** and click a seal to buy a rank.
 
 ## First purchases
 
@@ -16,17 +16,32 @@ The shop opens with the bag, lantern, wash kit and Warden cargo hold. Each new b
 
 ## Washing and repairs
 
-The Warden sells the complete wash kit for 60 gold. Workbench access costs 120 gold at the eastern side of the courtyard. Both purchases are permanent and independent. Washing a side room or passage on the ground floor earns four points for its walls and four for its floor. Other marks earn eight each. Each fitted replacement earns sixteen. The [recipe list](../README.md#restoring-the-temple) covers stained glass, paving and woodwork.
+The **wash kit** costs 60 gold at the Warden. The **workbench** costs 120 gold in the east courtyard. Either can come first. Each floor stain, wall face, grave and laundry sink earns four points. Dip the sponge with right click and hold left click to scrub. Each dip lasts three washes. On a shared wall, each room has its own face to clean.
 
-After you unlock the bench, the Warden can fetch lumber, stone, glass and metal. **Order materials** lists the remaining shortages. Each piece costs 45 gold. Combine up to 12 in one three-minute trip. The Warden delivers to the workbench and keeps his existing cargo. Stock up on tools before you send him out. The four lemons by the graveyard gate sell for 15 gold each and grow back in two minutes of active play.
+Each fitted replacement earns sixteen points. The [36 repairs](../README.md#restoring-the-temple) use 22 windows, eight floor tiles and six pieces of woodwork. A single ordinary object can supply a full unit of material.
+
+| Stock | Sources | Total for all repairs |
+| --- | --- | ---: |
+| Lumber | Salvaged lumber | 12 |
+| Stone | Cut stone, font debris | 16 |
+| Glass | Stained glass, old bottles, reading glasses, flower vases | 44 |
+| Metal | Scrap iron, drink cans, food tins, pipes, pans, gears, wrenches, copper wire, valve wheels, iron straps | 36 |
+
+A mixed sack might hold two bottles, a gear and a newspaper. Check the material counts in **Tab**, then choose **Reclaim all** on the Glass row at the workbench. Both bottles become stock and the gear and newspaper stay together. Reclaim Metal and the newspaper occupies the slot by itself. The button sorts every carried slot for the selected material.
+
+After you unlock the bench, **Order materials** at the Warden lists remaining shortages. Each unit costs 45 gold. Order up to 12 at once. Delivery takes **one minute**. The Warden delivers to the workbench and keeps his existing cargo. Buy tools and oil before sending him out. The four lemons by the graveyard gate sell for 15 gold each and grow back in two minutes of active play.
 
 ## Light and sound
 
-A **15-gold lantern** clips to the belt and frees your main hand for the broom or Survey Bell. Middle-click to toggle the flame, or select the belt slot in **Tab → Inventory**. Use the up and down arrows in Inventory to set the scroll order. Set **Wheel** to **Skip** beside any item you prefer to select by hand. The wheel cycles through available items marked **On**. The bag holds your load through every switch.
+You start at **04:30**. A complete day and night last **16 minutes**. A **15-gold lantern** clips to the belt with ten minutes of holy oil. Middle-click or select the belt slot in **Tab → Inventory** to toggle the flame. Only the lit lantern burns oil. When ten minutes or less remain, a **5-gold flask** adds ten minutes. A full reserve lasts twenty minutes. The clock and oil pause while you browse menus.
 
-Temple Reconsecration rises with each piece taken into your hand or bag. At 1,336 of 2,672 restoration points the meter reads **50.00%**. Aim at the stationary Warden and **left-click** to deposit your load. Press **E** to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
+Use the up and down arrows in Inventory to set the scroll order. Set **Wheel** to **Skip** beside any item you prefer to select by hand. The wheel cycles through available items marked **On**. The bag holds your load through every switch.
+
+At 1,746 of 3,492 points the meter reads **50.00%**. Aim at the stationary Warden and **left-click** to deposit your load. Press **E** to browse his stock and buy the **Survey Bell** for 240 gold. The purchase is permanent.
 
 Equip the bell and left-click to mark the nearest accessible item on the floor or in storage. Right-click to silence it. The ring, plan and compass track the same piece for 12 seconds or until pickup. You can ring again after six seconds. If a piece is inside furniture, follow the compass to the marked handle. The bell skips rooms whose keys you still need. The mark moves with the item, even if your broom sends it into a different room. Each piece counts once toward 100%. After the last accessible piece, the bell locates unfinished washing and repairs. Selling rare finds is optional.
+
+The two fixed bells have their own voices. Press **E** at the great bell in the east chamber or the smaller bell on the roof. Use the handheld Survey Bell to track unfinished work.
 
 ## Where to spend the next coin
 
@@ -40,9 +55,11 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 | Warden range | 6 | 3, 3.5, 4.2, 5, 5.8, 6.5 m |
 | Warden hold | 4 | 100, 160, 240, 360 slots for 95, 225, 420 and 750 gold |
 
-**For fewer dump trips**, buy cargo upgrades at his post and tie nearby pieces into one sack. A sale fills the hold in inventory order. Each sack and each journal find uses one slot. The Warden makes a three-minute round trip at capacity. Trade resumes when he docks. Away time is saved on exit.
+**For fewer dump trips**, buy cargo upgrades at his post and tie nearby pieces into one sack. A sale fills the hold in inventory order. Each sack and each journal find uses one slot. At capacity the Warden leaves for one minute. Trade resumes when he docks. Away time is saved on exit.
 
-**For help in a busy room**, buy a floor robot at 25% for 420 gold. The second costs 680. Each robot fills six slots in 48 seconds at best. Call it from Inventory and use **E** to take its cargo. The robot follows open paths to other rooms on the same floor when it runs out of work. Calling a robot starts its pickup interval over. A broom can clear the same patch far faster.
+**For help in a busy room**, buy a floor robot at 25% (873 points) for 420 gold. The second costs 680. Each robot fills six slots in 48 seconds at best. Use **Tab → Call here** to set it to work nearby. Robots sweep their room first and follow open routes on the same floor. A full robot takes its load to the Warden. It also delivers a partial load when it runs out of reachable work.
+
+**For automatic sales**, keep doors open along the route to the Warden and the lift. Robots ride the lift, sell what the Warden can hold and return to work. If he leaves, they wait to sell the rest. You earn gold and cleanup credit when they sell. Press **E** on a robot to take its cargo early and keep useful materials for the bench.
 
 **For a faster sweep**, put gold into the broom. Ranks increase reach, tempo, pushing force and the width of the stroke. At IV the brass-bound broom catches metal along the sides of its arc. The final broom reaches 6.5 m. The stonework still stops a stroke. Switch to your hand to take a single object within 2.5 m.
 
@@ -52,7 +69,7 @@ All five paths can be completed on one save. Numbers show each paid rank from le
 
 **For a stronger return**, take sorting after the straw broom. The first rank raises the price of a bottle from 4 to 5 gold. A 10-slot bag of bottles then pays 50 gold. At full sorting, ten food tins bring 160 gold.
 
-**For a complete collection**, aim at each rare find and press **E**. You can recover it immediately, even in a heap of trash. The journal has room for all 25 finds. Open **Esc → Finds** to see each entry. Selling all 25 brings an extra 2,500 gold. The journal keeps a record of each sale. Investing in sorting early helps fund the tool tree and extra cargo space, even if you keep the entire collection. The upgrade tree remains available after the final delivery.
+**For a complete collection**, aim at each rare find and press **E**. You can recover it immediately, even in a heap of trash. The journal has room for all 25 finds. Open **Esc → Finds** to see each entry. Selling all 25 brings an extra 2,500 gold. The journal keeps a record of each sale. Investing in sorting early helps fund the tool tree and extra cargo space, even if you keep the entire collection. The Grave Robber’s Key opens both mausoleum gates once claimed. Selling it leaves your route to the catacombs open. The upgrade tree remains available after the final delivery.
 
 ## Design references
 

@@ -3,7 +3,7 @@ extends Node3D
 ## east, north and up from the gallery floor. Only the navigation grid shifts.
 const Levels := preload("res://scripts/levels.gd")
 const PARTITION := 13.0
-const WALL_MARKS := {"choir": 18, "archive": 20}
+const Plan := preload("res://scripts/wall_plan.gd")
 const SITES := [
 	Vector2(-10.9, 6.3), Vector2(-11.3, 10.7), Vector2(-17.6, 6.6),
 	Vector2(-18.8, 10.3), Vector2(-23.7, 6.8), Vector2(-24.4, 10.2),
@@ -83,15 +83,24 @@ func _box(material: String, x: float, n: float, y: float, w: float, d: float, h:
 
 
 func _wall_box(material: String, x: float, n: float, y: float, w: float, d: float, h: float) -> void:
-	# Split the long walls and the two faces of the partition at the same
-	# plane. World triplanar UVs continue across it. Collision stays whole.
+	# Split at actual room boundaries, including both faces of the
+	# freestanding organ screen. Collision stays whole throughout.
+	if x == Plan.CHOIR_SCREEN:
+		_box("wall%d_%s" % [Plan.SCREEN_WEST, material], x-w*.25,n,y,w*.5,d,h)
+		_box("wall%d_%s" % [Plan.SCREEN_EAST, material], x+w*.25,n,y,w*.5,d,h)
+		return
+	var choir := Plan.NORTH if n == PARTITION else Plan.SOUTH
+	var archive := Plan.SOUTH if n == PARTITION else Plan.NORTH
+	if n != PARTITION and d > w:
+		choir = Plan.WEST if x < Plan.CHOIR_SCREEN else Plan.EAST
+		archive = choir
 	var south := n - d * .5
 	var north := n + d * .5
 	var cut := clampf(PARTITION, south, north)
 	if south < cut:
-		_box("choir_" + material, x, (south + cut) * .5, y, w, cut - south, h)
+		_box("wall%d_%s" % [Plan.FACES[16][choir], material], x, (south + cut) * .5, y, w, cut - south, h)
 	if cut < north:
-		_box("archive_" + material, x, (cut + north) * .5, y, w, north - cut, h)
+		_box("wall%d_%s" % [Plan.FACES[17][archive], material], x, (cut + north) * .5, y, w, north - cut, h)
 
 
 func _beam(material: String, a: Vector3, b: Vector3, w: float, d: float) -> void:
@@ -126,8 +135,8 @@ func _batch_meshes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 972
 	for key: String in _batches:
-		var room := key.get_slice("_", 0)
-		var material := key.get_slice("_", 1) if room in WALL_MARKS else key
+		var wall := key.begins_with("wall")
+		var material := key.get_slice("_", 1) if wall else key
 		var draw := MultiMeshInstance3D.new()
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -149,15 +158,15 @@ func _batch_meshes() -> void:
 			batch.set_instance_transform(i, _batches[key][i])
 			var tone := rng.randf_range(.64,1.)
 			# Keep the same tint on either side of a split wall.
-			if room in WALL_MARKS and material != "leak":
+			if wall and material != "leak":
 				tone = .9
 			batch.set_instance_color(i,Color(tone,tone,tone))
 		draw.name = key
 		draw.multimesh = batch
 		draw.material_override = finishes[material.trim_prefix("pipe").trim_prefix("gable")]
-		if room in WALL_MARKS:
+		if wall:
 			_walls.append({
-				"mark": WALL_MARKS[room], "draw": draw, "stain": material == "leak",
+				"mark": key.get_slice("_", 0).trim_prefix("wall").to_int(), "draw": draw, "stain": material == "leak",
 				"dirty": draw.material_override, "clean": null
 			})
 		add_child(draw)
@@ -237,8 +246,8 @@ func _shell() -> void:
 	_wall(-26.825,13,1.65,.36)
 	_wall(-17.5,13,9,.36)
 	_wall(-8.92,13,.36,.36)
-	for n in [4.75,11.875]:
-		_wall(-14,n,.34,2.5 if n < 6 else 2.75)
+	for n in [4.75,11.66]:
+		_wall(Plan.CHOIR_SCREEN,n,.34,2.5 if n < 6 else 2.32)
 	for x in [-24,-11]:
 		for side in [-2,2]:
 			_column(x+side,13)
@@ -297,12 +306,12 @@ func _bridge() -> void:
 
 func _gallery() -> void:
 	# A bank of stopped pipes flanks the boarded-up wind chest.
-	_block(-27.01,8.25,1.3,6.76,3.15)
-	_box("walnut",-27.02,8.25,.91,1.27,6.76,1.82)
+	_block(-27.01,8.25,1.3,5.04,3.15)
+	_box("walnut",-27.02,8.25,.91,1.27,5.04,1.82)
 	for y in [.18,1.58,1.79]:
-		_box("brass",-27.02,8.25,y,1.31,6.85,.053)
-	for i in 38:
-		var n := 5.01+i*.175
+		_box("brass",-27.02,8.25,y,1.31,5.1,.053)
+	for i in 28:
+		var n := 5.89+i*.175
 		var length := 1.23+2.38*absf(sin(i*.17))+.22*cos(i*.54)
 		_box("pipesteel",-26.73,n,1.82+length*.5,.156,.156,length)
 		for y in [1.96,2.25,1.80+length]:
@@ -311,6 +320,9 @@ func _gallery() -> void:
 	for s in [-1,1]:
 		var n: float = 8.25+s*3.62
 		for x in [-23.46,-17.2]:
+			# Keep the entire western arch open to the archive aisle.
+			if s > 0 and x < -20:
+				continue
 			_block(x,n,4.86,.79,1.57)
 			_box("walnut",x,n+.32*s,.78,4.85,.15,1.56)
 			_box("oak",x,n,.49,4.82,.68,.1)
@@ -329,9 +341,13 @@ func _gallery() -> void:
 func _archive() -> void:
 	for x in [-21.75,-15.5]:
 		_block(x,19.25,.96,4.5,3.06)
-		_box("walnut",x,19.25,1.46,.17,4.5,2.92)
-		for i in 8:
-			_box("oak",x,19.25,.15+.4*i,.91,4.5,.066)
+		# Boards and backing stop inside each bay. The old full-length
+		# boards shared exposed end faces with the two outside uprights.
+		for bay in 4:
+			var center := 17.6 + 1.1 * bay
+			_box("walnut",x,center,1.46,.17,1.002,2.92)
+			for i in 8:
+				_box("oak",x,center,.15+.4*i,.91,1.002,.066)
 		for k in 5:
 			_box("walnut",x,17.05+1.1*k,1.53,.96,.10,3.06)
 		_box("brass",x,19.25,2.99,.98,4.55,.046)

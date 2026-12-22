@@ -3,10 +3,31 @@ extends RefCounted
 ## Blender/source/debris.py builds the shelter as one object. Its material
 ## slots interleave separate parts, especially the blanket and printed paper.
 const Parts := preload("res://scripts/candles.gd")
+# Original Blender plan coordinates, in metres. The back rail sits .244 m
+# behind the seat axis. The nest is centred on the usable depth of the seat.
+const PEW_X := 3.28
+const PEW_Y := 8.23
+const SEAT := .4965
+const NEST_BASES := [.019, .019, SEAT + .001, .038]  # Nave, sanctuary, pew, vestry
 const TYPES := [
 	"CardboardMat", "SleepingMat", "Pillow", "Bedroll", "Blanket",
 	"Spectacles", "PocketBook", "TinCan", "TinCan", "Bottle", "Newspaper"
 ]
+
+
+# The old bounding box filled the space between the arms with solid oak.
+# Keep the original footprint and trace the four supports separately.
+static func fit_pew(boxes: Array) -> void:
+	for box: Array in boxes:
+		var at: Array = box[0]
+		if not Vector3(at[0],at[1],at[2]).is_equal_approx(Vector3(PEW_X,PEW_Y,.5)):
+			continue
+		box[0] = [PEW_X, PEW_Y, SEAT * .5]
+		box[1] = [2.6, .58, SEAT]
+		boxes.append([[PEW_X,PEW_Y-.244,.761],[2.6,.128,.529]])
+		for side in [-1.0, 1.0]:
+			boxes.append([[PEW_X+1.24*side,PEW_Y,.71225],[.146,.624,.4315]])
+		return
 
 
 static func extract(architecture: Node3D) -> Array[Dictionary]:
@@ -34,21 +55,49 @@ static func extract(architecture: Node3D) -> Array[Dictionary]:
 		var part := _center(groups[i])
 		result.append({"type":TYPES[i],"mesh":part.mesh,
 				"transform":shelter.global_transform.translated_local(part.origin)})
-	# Four instances of one mesh. Preserve the pew's elevated nest and all
-	# four original rotations, including the scattered twigs and eggshells.
+	# Preserve the original rotations and keep the same four inventory IDs.
+	# The vestry and stone nave have slightly different floor finishes.
 	var nest := (nests[0] as MeshInstance3D).mesh as ArrayMesh
 	var surfaces: Array = []
 	for surface in nest.get_surface_count():
 		var data := nest.surface_get_arrays(surface)
 		surfaces.append([data,data[Mesh.ARRAY_INDEX],nest.surface_get_material(surface),
 				nest.surface_get_name(surface)])
-	var bowl := _center(surfaces)
-	for node: MeshInstance3D in nests:
-		result.append({"type":"Nest","mesh":bowl.mesh,
-				"transform":node.global_transform.translated_local(bowl.origin)})
+	var floor_bowl := _center(surfaces)
+	for i in nests.size():
+		var node := nests[i] as MeshInstance3D
+		var pose := node.global_transform
+		var bowl := floor_bowl
+		if NEST_BASES[i] > SEAT:
+			pose.origin.z = -(PEW_Y + .0475)
+			pose.basis = pose.basis.scaled(Vector3.ONE * .92)
+			bowl = _seat_bowl(surfaces, pose.basis)
+		pose = pose.translated_local(bowl.origin)
+		pose.origin.y = NEST_BASES[i]
+		result.append({"type":"Nest","mesh":bowl.mesh,"transform":pose})
 		node.hide()
 	shelter.hide()
 	return result
+
+
+# The floor scatter spans more than a metre. Retain complete twigs,
+# feathers and shells only where the oak underneath can support them.
+static func _seat_bowl(surfaces: Array, basis: Basis) -> Dictionary:
+	var kept: Array = []
+	for surface: Array in surfaces:
+		var vertices: PackedVector3Array = surface[0][Mesh.ARRAY_VERTEX]
+		var faces := PackedInt32Array()
+		for island: PackedInt32Array in Parts._groups(surface[0]):
+			var supported := true
+			for index in island:
+				if absf((basis * vertices[index]).z) > .226:
+					supported = false
+					break
+			if supported:
+				faces.append_array(island)
+		if not faces.is_empty():
+			kept.append([surface[0],faces,surface[2],surface[3]])
+	return _center(kept)
 
 
 # Reconstruct the blanket's authored wrinkle grid in local XZ. Its striped

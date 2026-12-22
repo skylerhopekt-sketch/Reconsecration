@@ -26,4 +26,7 @@ func draw(canvas: Control, id: String, at: Vector2, diameter: float, faded := fa
 	var rect := Rect2((at - Vector2.ONE * diameter * .5).round(), Vector2.ONE * diameter)
 	var src: Rect2 = cells[id]
 	canvas.draw_texture_rect_region(SHEET, Rect2(rect.position + Vector2(1,2),rect.size), src, Color("050608bd"))
-	canvas.draw_texture_rect_region(SHEET, rect, src, Color("d4d8dcf4") if faded else Color.WHITE)
+	var tint := Color("d4d8dcf4") if faded else Color.WHITE
+	if id in ["Candle","Stubs"]:
+		tint *= Color("4c5266")
+	canvas.draw_texture_rect_region(SHEET, rect, src, tint)

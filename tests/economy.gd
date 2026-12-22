@@ -97,7 +97,7 @@ func run_checks(path: String) -> void:
 	check(not game.load_game(), "fresh save")
 	check(game.rooms.size() == 19 and game.tools.size() == 4 and game.left.size() == 114, "configuration")
 	check(game.total_pieces() == 2288, "all three floors count toward reconsecration")
-	check(game.total_work() == 2672 and game.work_done() == 0 and not game.finished_work(), "combined restoration meter")
+	check(game.total_work() == 3492 and game.work_done() == 0 and not game.finished_work(), "combined restoration meter")
 	check(game.remaining(16) == 192 and game.remaining(17) == 192 and game.remaining(18) == 156,
 			"second floor and roof add 540 pieces")
 	var total_base := check_catalog(game)
@@ -494,7 +494,7 @@ func check_voyage(path: String) -> void:
 	game.voyage.accept(2)
 	check(game.voyage.away() and not game.voyage.tick(17.5) and game.save_game(), "full Warden departs")
 	var resumed := Ledger.new(path)
-	check(resumed.load_game() and resumed.voyage.away() and resumed.voyage.seconds == 162.5, "remaining trip time persists")
+	check(resumed.load_game() and resumed.voyage.away() and resumed.voyage.seconds == 42.5, "remaining trip time persists")
 	check(resumed.total_earned() == earned + quoted and resumed.cargo == [items[2]], "earnings and cargo persist")
 	var before := resumed.gold
 	check(resumed.sell() == 0 and resumed.sell_find(find) == 0 and resumed.sell_finds() == 0, "sales wait for return")
@@ -505,7 +505,7 @@ func check_voyage(path: String) -> void:
 		var bad := state.duplicate(true)
 		bad["voyage"][field] = 0
 		check(write_fixture(path, bad) and not resumed.load_game() and resumed.voyage.away(), "reject invalid trip")
-	check(resumed.voyage.tick(162.5) and resumed.voyage.space() == 100, "return after three minutes")
+	check(resumed.voyage.tick(42.5) and resumed.voyage.space() == 100, "return after one minutes")
 	check(resumed.sell(100) > 0 and resumed.sell_find(find) > 0 and resumed.buy_roll(), "trade resumes on return")
 	resumed.reset()
 	check(game.load_game() and game.voyage.rank == 0 and game.voyage.space() == 60, "reset trip and capacity")
@@ -640,12 +640,12 @@ func check_restoration(path: String) -> void:
 	check(game.unlock_bench() and not game.unlock_bench() and game.restore.unlocked and not game.restore.kit
 			and game.gold == balance - 120, "bench unlocks independently during the trip and charges once")
 	check(not game.order_materials([1,0,0,0]), "Warden on a dump trip cannot take supply orders")
-	game.voyage.tick(180)
+	game.voyage.tick(60)
 	balance -= 180
 	check(game.take_kit() and not game.take_kit() and game.equipped == Ledger.WASH and game.gold == balance,
 			"returned Warden sells and equips the kit once")
 	var before := game.work_done()
-	check(game.wash(0) and not game.wash(0) and game.work_done() == before + 8, "wash once for eight points")
+	check(game.wash(0) and not game.wash(0) and game.work_done() == before + 4, "wash once for four points")
 	check(game.equip(Ledger.HAND) and not game.wash(1), "washing requires equipped kit")
 	var points := game.work_done()
 	check(game.reclaim(2) and not game.reclaim(2) and game.restore.stock == [0, 0, 2, 0],
@@ -690,15 +690,15 @@ func check_order(book: Ledger, path: String) -> void:
 	book.voyage.accept(3)
 	var gold := book.gold
 	var stock := book.restore.stock.duplicate()
-	for invalid in [[], [0,0,0,0], [0,0,0,1,0], [-1,2,0,0], [1.5,0,0,0], [1,"1",0,0], [8,0,0,0], [5,5,0,3]]:
+	for invalid in [[], [0,0,0,0], [0,0,0,1,0], [-1,2,0,0], [1.5,0,0,0], [1,"1",0,0], [12,0,0,0], [5,5,0,3]]:
 		check(not book.order_materials(invalid) and not book.voyage.away() and book.gold == gold, "invalid order %s" % [invalid])
 	var batch := [2,0,1,0]
-	check(book.order_materials(batch) and book.voyage.ordering and book.voyage.seconds == 180
+	check(book.order_materials(batch) and book.voyage.ordering and book.voyage.seconds == 60
 			and book.gold == gold - 135 and book.restore.pending == batch and book.restore.stock == stock,
 			"pay once for mixed order without receiving inventory early")
 	check(not book.order_materials(batch) and not book.receive_order() and not book.buy_roll(),
 			"orders and purchases wait for the Warden to return")
-	check(not book.voyage.tick(179.0) and book.save_game(), "save with one second left")
+	check(not book.voyage.tick(59.0) and book.save_game(), "save with one second left")
 	var saved := Ledger.new(path)
 	check(saved.load_game() and saved.voyage.ordering and saved.voyage.load_count == 3 and saved.voyage.seconds == 1
 			and saved.restore.pending == batch and saved.restore.stock == stock and saved.gold == gold - 135,
@@ -773,7 +773,7 @@ func check_fruit_income(path: String) -> void:
 	check(book.load_game() and book.gold == 0 and not book.take_kit() and not book.unlock_bench(),
 			"all proceeds spent before paying for restoration")
 	var earned := book.total_earned()
-	for harvest in 30:
+	for harvest in 84:
 		if harvest > 0:
 			book.tick_fruit(120.0)
 		for branch in 4:
@@ -790,8 +790,8 @@ func check_fruit_income(path: String) -> void:
 			check(book.unlock_bench() and book.gold == 0, "next two harvests pay for the bench")
 			check(not book.order_materials([1,0,0,0]) and book.restore.stock.max() == 0 and not book.voyage.away(),
 					"empty wallet buys no materials")
-	check(book.load_game() and book.harvested == 120 and book.gold == Restoration.MATERIAL_COST
-			and book.total_earned() == earned + 1800, "thirty harvests cover the complete restoration budget")
+	check(book.load_game() and book.harvested == 336 and book.gold == Restoration.MATERIAL_COST
+			and book.total_earned() == earned + Restoration.COST, "Eighty-four harvests cover the complete restoration budget")
 	check(Restoration.apply_work(book) and book.gold == 0 and book.restore.bought == Restoration.SUPPLIES
 			and book.completed and book.progress_text() == "100.00%", "all repairs paid for by lemon sales alone")
 	book.tick_fruit(120.0)

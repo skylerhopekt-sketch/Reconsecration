@@ -186,7 +186,7 @@ func prepare_galleries() -> void:
 				if book.stored(Vector2i(pile, slot)) < 0 and book.clean(pile, slot):
 					game.sell()
 					if book.voyage.away():
-						game.tick_voyage(180.0)
+						game.tick_voyage(60.0)
 						game.warden.tick(.5)
 	game.buy(1)
 	game.buy(1)

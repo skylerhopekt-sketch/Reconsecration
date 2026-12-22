@@ -121,7 +121,7 @@ func reject_remote() -> void:
 
 func finish_voyage() -> void:
 	var trip := game.book.voyage
-	check(trip.load_count == trip.capacity() and trip.seconds == 180.0, "Full hold starts a three-minute trip")
+	check(trip.load_count == trip.capacity() and trip.seconds == 60.0, "Full hold starts a one-minute trip")
 	if voyages == 0:
 		check(trip.rank > 0, "First hold upgrade purchased before the first departure")
 	voyages += 1
@@ -129,7 +129,7 @@ func finish_voyage() -> void:
 	var balance := game.book.gold
 	game.warden.tick(.5)
 	check(game.warden.moving and not game._in_range(), "Departed Warden cannot accept another load")
-	game.tick_voyage(180.0)
+	game.tick_voyage(60.0)
 	game.warden.tick(.5)
 	await physics_frame
 	check(not trip.away() and trip.load_count == 0 and game.book.cargo == cargo and game.book.gold == balance,
@@ -457,7 +457,7 @@ func run() -> void:
 		check(book.found_count() == 25 and book.finds_value() == 2500, "Incorrect finds tally")
 		check(not book.finished_work() and book.work_done() == total, "Restoration remains after the final pickup")
 		check(Restoration.finish(book) and book.finished_work() and book.progress_text() == "100.00%",
-				"Wash and repair the temple with three Warden orders")
+				"Wash and repair the temple with Warden orders")
 		check(not book.completed and book.price() > 0, "One delivery remains")
 		reject_remote()
 		check(not book.completed and game.mode == "walk", "Remote handover cannot settle the final load")

@@ -1,7 +1,7 @@
 extends Node3D
 ## Floor sweepers prefer local work, then search the rest of the storey.
-## Each robot follows one visible loose item at
-## a time and deposits it into its own unpaid bin. Only the player can unload.
+## A bin remains unpaid until the player unloads it or the machine makes
+## a physical delivery to the Warden. Deliveries preserve the last work site.
 
 const Levels := preload("res://scripts/levels.gd")
 const Ledger := preload("res://scripts/ledger.gd")
@@ -10,6 +10,8 @@ const INTERVAL := 8.0
 const REACH := .32
 const SEPARATION := .49
 const EMPTY := Vector2i(-1, -1)
+const DOCK := .6
+enum Job { SWEEP, DELIVER, RETURN }
 
 
 class Unit:
@@ -22,6 +24,8 @@ class Unit:
 	var goal := EMPTY
 	var route := PackedVector2Array()
 	var next := 0
+	var job := Job.SWEEP
+	var resume_at := Vector2.ZERO
 	var cooldown := INTERVAL
 	var retry := 0.0
 
@@ -34,6 +38,8 @@ class Unit:
 
 var _game
 var _units: Array[Unit] = []
+var _passenger: Unit
+var _landing := Vector2.ZERO
 var _nav: AStarGrid2D
 var _blocked: Array[Vector2i] = []
 
@@ -70,6 +76,7 @@ func setup(game) -> void:
 
 
 func reset() -> void:
+	_cancel_ride()
 	for i in range(_units.size()):
 		_units[i].body.visible = i < _game.book.robots
 		if _units[i].body.visible:
@@ -81,9 +88,15 @@ func _load_count(index: int) -> int:
 
 
 func activity(i: int) -> String:
+	var unit := _units[i]
+	if unit == _passenger:
+		return "Lift"
+	if unit.job != Job.SWEEP:
+		if unit.retry > 0.0 or (unit.job == Job.DELIVER and _game.warden.moving):
+			return "Waiting"
+		return "Hauling" if unit.job == Job.DELIVER else "Returning"
 	if _load_count(i) >= Ledger.ROBOT_CAPACITY:
 		return "Full"
-	var unit := _units[i]
 	if unit.goal == EMPTY:
 		return "Idle" if unit.retry > .6 else "Scanning"
 	if unit.next >= unit.route.size():
@@ -115,7 +128,7 @@ func focus() -> int:
 	var best := .98
 	var result := -1
 	for i in range(_game.book.robots):
-		if Levels.layer(_units[i].p) != _game.level:
+		if _units[i] == _passenger or Levels.layer(_units[i].p) != _game.level:
 			continue
 		var d := point(i) - eyes.global_position
 		var score := -eyes.global_basis.z.dot(d.normalized())
@@ -127,6 +140,8 @@ func focus() -> int:
 
 func _free(unit: Unit, p: Vector2) -> bool:
 	if not _game.loose._clear(p):
+		return false
+	if _passenger and _passenger != unit and _landing.distance_squared_to(p) < SEPARATION * SEPARATION:
 		return false
 	for other in _units:
 		if other != unit and other.body.visible and other.p.distance_squared_to(p) < SEPARATION * SEPARATION:
@@ -142,10 +157,14 @@ func _place(unit: Unit) -> void:
 
 func _station(index: int, at: Vector2, area: int) -> void:
 	var unit := _units[index]
+	if unit == _passenger:
+		_cancel_ride()
+	unit.job = Job.SWEEP
 	unit.body.show()
 	unit.area = area
 	unit.p = at
-	unit.release(0.0)
+	# A brief stop on recall leaves time to take items by hand.
+	unit.release(2.0 if _load_count(index) >= Ledger.ROBOT_CAPACITY else 0.0)
 	unit.cooldown = INTERVAL
 	_place(unit)
 	_signal_lamp(unit, _load_count(index) >= Ledger.ROBOT_CAPACITY)
@@ -233,6 +252,8 @@ func _prepare_routes(unit: Unit) -> void:
 	for door in _game.doors._barriers:
 		var half := Vector2(_game.doors.HALF_WIDTH,.33)
 		_obstacle(door.center, half if door.across_x else Vector2(half.y,half.x))
+	if _passenger and _passenger != unit:
+		_obstacle(_landing, Vector2.ONE * (SEPARATION+.04), true)
 	for other in _units:
 		if other != unit and other.body.visible:
 			_obstacle(other.p, Vector2.ONE * (SEPARATION+.04), true)
@@ -298,13 +319,9 @@ func _search(unit: Unit) -> void:
 	unit.release(1.8)
 
 
-func _advance(unit: Unit, dt: float) -> void:
-	var piece = _game.loose.motion._all.get(unit.goal)
-	if not _eligible(unit, piece) or unit.route[-1].distance_to(piece.p) > REACH:
-		unit.release(.2)
-		return
+func _move(unit: Unit, destination: Vector2, stop: float, dt: float) -> bool:
 	var budget := dt * SPEED
-	while budget > 0.0 and unit.next < unit.route.size() and unit.p.distance_to(piece.p) > .16:
+	while budget > 0.0 and unit.next < unit.route.size() and unit.p.distance_to(destination) > stop:
 		var next := unit.route[unit.next]
 		var direction := next - unit.p
 		var updated := unit.p.move_toward(next, budget)
@@ -312,7 +329,7 @@ func _advance(unit: Unit, dt: float) -> void:
 			# The other unit or a moving door has changed the route.
 			_place(unit)
 			unit.release(.6)
-			return
+			return false
 		if direction.length_squared() > .00001:
 			var angle := atan2(-direction.x, direction.y)
 			unit.body.rotation.y = lerp_angle(unit.body.rotation.y, angle, 1.0 - exp(-dt*9))
@@ -321,6 +338,16 @@ func _advance(unit: Unit, dt: float) -> void:
 		if unit.p == next:
 			unit.next += 1
 	_place(unit)
+	return true
+
+
+func _advance(unit: Unit, dt: float) -> void:
+	var piece = _game.loose.motion._all.get(unit.goal)
+	if not _eligible(unit, piece) or unit.route[-1].distance_to(piece.p) > REACH:
+		unit.release(.2)
+		return
+	if not _move(unit, piece.p, .16, dt):
+		return
 	if unit.p.distance_to(piece.p) <= REACH:
 		if unit.p.distance_to(piece.p) <= .16:
 			unit.next = unit.route.size()
@@ -344,19 +371,132 @@ func _signal_lamp(unit: Unit, full: bool) -> void:
 		unit.lamp.light_color = tint
 
 
+func _at_post(unit: Unit) -> bool:
+	if _game.warden.moving or _game.book.voyage.away() or unit.p.distance_to(_game.warden_plan()) > DOCK:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(unit.body.global_position + .18 * Vector3.UP,
+			_game.warden.global_position, 1, [_game.player.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _handoff(unit: Unit, index: int) -> void:
+	var sites := {}
+	for id: Vector2i in _game.book.bins[Ledger.ROBOT_BIN + index]:
+		sites[id.x] = true
+	var gold: int = _game.book.sell_robot(index)
+	unit.release(.5)
+	if gold <= 0:
+		return
+	for site in sites:
+		_game.size_pile(site, false)
+	_game.warden.paid()
+	_game.play("sell")
+	if _game.book.voyage.away():
+		_game._depart(gold)
+	else:
+		_game.notify("Robot %d   ·   +%d gold" % [index + 1, gold])
+	_game._guide()
+	if _load_count(index) == 0:
+		unit.job = Job.RETURN
+
+
+func _stop(level: int, index: int) -> Vector2:
+	# Leave a lane clear for a second sweeper waiting for the same car.
+	var side := Vector2.UP if level == 0 else Vector2.RIGHT
+	return Levels.STOPS[level] + side * (.5 if index == 1 else -.5)
+
+
+func _cancel_ride() -> void:
+	if _passenger:
+		_game.lift.cancel_freight()
+		_passenger = null
+
+
+func _board(unit: Unit, index: int, to: int) -> void:
+	var exit := _stop(to, index)
+	unit.release(.35)
+	if _passenger or not _free(unit, exit):
+		return
+	_landing = exit
+	_passenger = unit
+	_game.lift.start_freight(Levels.layer(unit.p), to, unit.body, Levels.point(exit, .015))
+
+
+func ride(delta: float) -> bool:
+	if not _passenger:
+		return false
+	if _game.lift.step_freight(delta):
+		_passenger.p = _landing
+		_place(_passenger)
+		_passenger.release(0)
+		_passenger = null
+	return true
+
+
+func _travel(unit: Unit, index: int, delta: float) -> void:
+	var selling := unit.job == Job.DELIVER
+	if selling:
+		if _load_count(index) == 0:
+			# The player took the last item in transit.
+			unit.job = Job.RETURN
+			unit.release(0)
+			return
+		if _game.warden.moving or _game.book.voyage.away():
+			unit.release(.3)
+			return
+		if _at_post(unit):
+			_handoff(unit, index)
+			return
+	var target: Vector2 = _game.warden_plan() if selling else unit.resume_at
+	var here := Levels.layer(unit.p)
+	var there := Levels.layer(target)
+	if here != there:
+		target = _stop(here, index)
+		if unit.p.distance_to(target) < .21:
+			_board(unit, index, there)
+			return
+	elif not selling and unit.p.distance_to(target) < DOCK:
+		unit.job = Job.SWEEP
+		unit.release(0)
+		return
+
+	# Cache the route while the post is stationary. A closing door or
+	# another sweeper makes _move release it for a fresh attempt.
+	if unit.next >= unit.route.size():
+		_prepare_routes(unit)
+		var start := _start_cell(unit)
+		var end: Vector2i = _game._nearest_cell(target)
+		_nav.set_point_solid(start, false)
+		unit.route = _nav.get_point_path(start, end)
+		unit.next = 0
+		if unit.route.is_empty():
+			unit.release(1.25)
+			return
+	_move(unit, target, .1, delta)
+
+
 func tick(delta: float) -> void:
+	var riding := _passenger
+	ride(delta)
 	for i in range(_game.book.robots):
 		var unit := _units[i]
-		var full := _load_count(i) >= Ledger.ROBOT_CAPACITY
 		unit.cooldown = maxf(0, unit.cooldown - delta)
-		if full:
-			if unit.goal != EMPTY:
-				unit.release(0.0)
-		else:
-			unit.retry = maxf(0, unit.retry - delta)
-			if unit.goal == EMPTY and unit.retry <= 0.0:
-				_search(unit)
-			if unit.goal != EMPTY:
+		unit.retry = maxf(0, unit.retry - delta)
+		if unit == riding:
+			continue
+		if unit.retry <= 0.0:
+			if unit.job == Job.SWEEP:
+				var count := _load_count(i)
+				if count < Ledger.ROBOT_CAPACITY and unit.goal == EMPTY:
+					_search(unit)
+				# Also deliver a partial load once this floor runs out of work.
+				if count >= Ledger.ROBOT_CAPACITY or (count > 0 and unit.goal == EMPTY):
+					unit.resume_at = unit.p
+					unit.job = Job.DELIVER
+					unit.release(0)
+			if unit.job != Job.SWEEP:
+				_travel(unit, i, delta)
+			elif unit.goal != EMPTY:
 				_advance(unit, delta)
 		if unit.goal != EMPTY:
 			unit.brushes[0].rotate_y(delta * 10.0)

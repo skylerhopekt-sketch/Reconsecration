@@ -51,7 +51,6 @@ var grid := AStarGrid2D.new()
 var level := 0
 var target := -1
 var target_slot := 0
-var note_time := 4.0
 var toast := "The last pile"
 var selected := 0
 var document_id := ""
@@ -272,6 +271,8 @@ func _check_shop(branches: Array, offers: Array, orders := false) -> void:
 	}
 	if orders:
 		expected.append("orders")
+	if "lantern" in offers and book.lantern and book.hours.oil <= book.Hours.FLASK and book.can_spend(book.Hours.PRICE):
+		expected.append("buy_oil")
 	for index in branches:
 		if book.can_spend(book.cost(index)):
 			expected.append("buy%d" % index)
@@ -535,7 +536,7 @@ func _inventory() -> void:
 	assert(book.wrap(ids,Vector3.ZERO))
 	assert(book.clean(2,0) == 1 and book.price() == worth)
 	await _show_page("kit")
-	assert(hud._category(ids[0]) == "Sealed sack")
+	assert(hud._category(ids[0]) == (book.salvage_label(ids[0]) if book.salvage_label(ids[0]) else "Sealed sack"))
 	await _show_page("storage")
 	assert(_clickable("deposit",0))
 	book.reset()

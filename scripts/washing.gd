@@ -3,6 +3,8 @@ extends Node3D
 ## mark is the actual altar drawing left in the scene after candle extraction.
 const Levels := preload("res://scripts/levels.gd")
 const Candles := preload("res://scripts/candles.gd")
+const Plan := preload("res://scripts/wall_plan.gd")
+const Extra := preload("res://scripts/extra_wash.gd")
 const REACH := 3.2
 const SPILL := 0
 const RUNOFF := 1
@@ -10,7 +12,7 @@ const TRACKS := 2
 const DROPPINGS := 3
 # Label, world centre, outward normal, extent, stain shape and pigment.
 # Coordinates include the thickness of the inlaid floors and carpet runners.
-const MARKS := [
+const SURFACES := [
 	["Ritual circle · chalk, ash and wax", Vector3(0,.013,-24.25), Vector3.UP, Vector2(3.94,3.94), SPILL, ""],
 	["Dried blood", Vector3(0,.009,-15.3), Vector3.UP, Vector2(2.3,1.6), SPILL, "561f15"],
 	["Smoke streaks", Vector3(-7.941,1.66,-4.24), Vector3.RIGHT, Vector2(.95,1.93), RUNOFF, "261e19"],
@@ -45,8 +47,48 @@ const MARKS := [
 	["Roof seepage", Vector3(17.54,2.15,-6.554), Vector3.FORWARD, Vector2(.97,1.36), RUNOFF, "553c23"],
 	["Bell grease", Vector3(23.4,2.5,-12.496), Vector3.BACK, Vector2(1.38,.79), RUNOFF, "302820"],
 	["Algae streaks", Vector3(18.496,2.21,-26.92), Vector3.LEFT, Vector2(1.52,1.57), RUNOFF, "29351f"],
+	# End walls of the nave, then the unmarked sides of each gallery.
+	["Salt bloom", Vector3(6.57,2.12,-29.916), Vector3.BACK, Vector2(1.62,1.34), RUNOFF, "b7ad91"],
+	["Rain under the lintel", Vector3(-3.38,2.2,-.005), Vector3.FORWARD, Vector2(1.41,1.27), RUNOFF, "372d23"],
+	["Smoke trails", Vector3(-17.1,2.13,-15.754), Vector3.FORWARD, Vector2(.44,1.32), RUNOFF, "342922"],
+	["Rust streak", Vector3(-28.996,2.08,-19.53), Vector3.RIGHT, Vector2(.32,1.14), RUNOFF, "743a20"],
+	["Dried wax", Vector3(-20.5,2.17,-21.996), Vector3.BACK, Vector2(.19,1.32), RUNOFF, "957b49"],
+	["Lamp oil", Vector3(-20.5,2.08,-13.004), Vector3.FORWARD, Vector2(.19,1.24), RUNOFF, "302017"],
+	["Mildew", Vector3(-18.496,2.1,-21.4), Vector3.RIGHT, Vector2(.59,1.24), RUNOFF, "383621"],
+	["Ink drips", Vector3(-9.895,2.19,-28.446), Vector3.BACK, Vector2(.12,1.33), RUNOFF, "20192c"],
+	["Soot", Vector3(-11.48,2.15,-19.454), Vector3.FORWARD, Vector2(1.44,1.32), RUNOFF, "242222"],
+	["Tallow streaks", Vector3(-18.496,2.12,-11.23), Vector3.RIGHT, Vector2(.59,1.25), RUNOFF, "b39661"],
+	["Damp plaster", Vector3(-11.63,2.04,-15.546), Vector3.BACK, Vector2(1.31,1.09), RUNOFF, "4b4131"],
+	["Water damage", Vector3(-17.35,2.2,-6.554), Vector3.FORWARD, Vector2(1.29,1.23), RUNOFF, "614126"],
+	["Verdigris", Vector3(-27.896,2.5,-11.90), Vector3.RIGHT, Vector2(.23,.73), RUNOFF, "274137"],
+	["Limescale", Vector3(-20.05,2.5,-12.496), Vector3.BACK, Vector2(1.26,.76), RUNOFF, "bfb99f"],
+	["Boiler soot", Vector3(-20.65,2.5,-3.504), Vector3.FORWARD, Vector2(.31,.69), RUNOFF, "322b23"],
+	["Soot streaks", Vector3(12.15,2.2,-19.246), Vector3.BACK, Vector2(.44,1.26), RUNOFF, "372c25"],
+	["Tobacco stains", Vector3(20.004,2.15,-19.35), Vector3.RIGHT, Vector2(.43,1.31), RUNOFF, "5b3a22"],
+	["Damp plaster", Vector3(20.5,2.14,-21.996), Vector3.BACK, Vector2(.19,1.25), RUNOFF, "443c31"],
+	["Dried wax", Vector3(20.5,2.15,-13.004), Vector3.FORWARD, Vector2(.19,1.32), RUNOFF, "957b49"],
+	["Rain streaks", Vector3(9.504,2.16,-13.25), Vector3.RIGHT, Vector2(.54,1.36), RUNOFF, "553c23"],
+	["Mold", Vector3(18.496,2.1,-14.63), Vector3.LEFT, Vector2(.78,1.28), RUNOFF, "3a392a"],
+	["Candle smoke", Vector3(16.88,2.16,-15.546), Vector3.BACK, Vector2(1.72,1.31), RUNOFF, "291f1a"],
+	["Rust runoff", Vector3(18.904,2.5,-5.78), Vector3.RIGHT, Vector2(1.43,.73), RUNOFF, "834329"],
+	["Mineral crust", Vector3(27.896,2.5,-11.75), Vector3.LEFT, Vector2(.57,.72), RUNOFF, "b0a184"],
+	["Bearing grease", Vector3(20.98,2.5,-3.504), Vector3.FORWARD, Vector2(1.2,.71), RUNOFF, "302820"],
+	["Algae bloom", Vector3(9.504,2.16,-26.95), Vector3.RIGHT, Vector2(1.63,1.33), RUNOFF, "2c3921"],
+	["Rain streaks", Vector3(16.88,2.18,-28.446), Vector3.BACK, Vector2(.32,1.28), RUNOFF, "483722"],
+	["Limescale", Vector3(11.13,2.14,-19.454), Vector3.FORWARD, Vector2(1.57,1.35), RUNOFF, "b5ac94"],
+	# Upper choir, stacks and the two faces of the organ screen.
+	["Organ soot", Vector3(-27.598,7.63,-11.45), Vector3.RIGHT, Vector2(.82,1.72), RUNOFF, "26201b"],
+	["Lamp oil", Vector3(-21.18,7.64,-12.81), Vector3.BACK, Vector2(.71,1.74), RUNOFF, "553824"],
+	["Mildew", Vector3(-12.37,7.75,-3.87), Vector3.FORWARD, Vector2(1.46,1.52), RUNOFF, "372f21"],
+	["Roof seepage", Vector3(-27.598,7.7,-15.31), Vector3.RIGHT, Vector2(1.32,1.74), RUNOFF, "554126"],
+	["Smoke streaks", Vector3(-8.902,7.7,-22.83), Vector3.LEFT, Vector2(1.67,1.66), RUNOFF, "261e19"],
+	["Dried ink", Vector3(-18.29,7.59,-25.63), Vector3.BACK, Vector2(1.32,1.95), RUNOFF, "201828"],
+	["Lampblack", Vector3(-14.18,7.71,-5.6), Vector3.LEFT, Vector2(.37,1.73), RUNOFF, "201c16"],
+	["Rust streaks", Vector3(-13.82,7.69,-5.2), Vector3.RIGHT, Vector2(.88,1.79), RUNOFF, "793e25"],
 ]
-const COUNT := preload("res://scripts/restoration.gd").GRIME
+const EXTRA_START := len(SURFACES)
+const MARKS := SURFACES + Extra.MARKS
+const COUNT := len(MARKS)
 # The same weathered texture as the masonry, broken up at different scales
 # to make pooling rims, individual drops and worn boot treads. Scrubbing
 # removes the edges first and cuts a moving swath across the residue.
@@ -114,7 +156,8 @@ void fragment() {
 
 var _game
 var _walls := preload("res://scripts/ground_walls.gd").new()
-var _marks: Array[MeshInstance3D] = []
+var _marks: Array[Node3D] = []
+var _extra := Extra.new()
 
 
 func setup(game) -> void:
@@ -129,7 +172,7 @@ func setup(game) -> void:
 	var shader := Shader.new()
 	shader.code = STAIN
 	var texture := load("res://assets/temple_leak.jpg")
-	for i in range(1, COUNT):
+	for i in range(1, EXTRA_START):
 		var mark := MeshInstance3D.new()
 		var quad := QuadMesh.new()
 		quad.size = MARKS[i][3]
@@ -151,6 +194,16 @@ func setup(game) -> void:
 		else:
 			mark.basis = Basis(Vector3.UP.cross(normal),Vector3.UP,normal)
 		_marks.append(mark)
+	add_child(_extra)
+	_extra.setup(game, EXTRA_START)
+	# Graves and sinks carry their grime directly on the model. Their
+	# survey anchors still expose the same position and visibility API.
+	for i in range(EXTRA_START, COUNT):
+		var anchor := Marker3D.new()
+		anchor.name = "Mark%02d" % i
+		add_child(anchor)
+		anchor.global_position = point(i)
+		_marks.append(anchor)
 	refresh()
 
 
@@ -167,12 +220,19 @@ func label(index: int) -> String:
 
 
 func approach(index: int) -> Vector3:
+	if index >= EXTRA_START:
+		return _extra.approach(index)
 	var p := point(index)
 	var normal: Vector3 = MARKS[index][2]
 	if normal == Vector3.UP:
 		# Look along narrow galleries and across the wider rooms.
 		normal = Vector3.RIGHT if index in [4,9] else Vector3.BACK
 	var feet := p + normal*1.36
+	# Aim past the council seats, archive bookcase and wash copper.
+	match index:
+		37: feet.z = -19.12
+		41: feet.x = -10.
+		46: feet = Vector3(-25.45,0,-10.92)
 	feet.y = Levels.surface(Levels.plan(p)) + .03
 	return feet
 
@@ -182,7 +242,7 @@ func focus() -> int:
 	var ray := -eyes.global_basis.z
 	var best := REACH
 	var found := -1
-	for i in COUNT:
+	for i in EXTRA_START:
 		if _game.book.restore.washed[i] or Levels.layer(Levels.plan(point(i))) != _game.level:
 			continue
 		var normal: Vector3 = MARKS[i][2]
@@ -208,7 +268,7 @@ func focus() -> int:
 		if _game._visible_from_here(hit):
 			found = i
 			best = distance
-	return found
+	return found if found >= 0 else _extra.focus()
 
 
 # The bell points to the heaviest runoff, but a player with the sponge
@@ -231,27 +291,25 @@ func wall_focus() -> int:
 	if not shape or not shape.shape is BoxShape3D:
 		return -1
 	var size: Vector3 = shape.shape.size
-	if size.y < 3.75 or minf(size.x,size.z) > .48:
+	if size.y < 3.75 or minf(size.x,size.z) > .55:
 		return -1
 	var point_inside: Vector3 = hit.position + hit.normal * .12
 	if point_inside.y < Levels.HEIGHTS[_game.level] + .7:
 		return -1
 	var room: int = _game.area_at(Levels.plan(point_inside))
-	var mark := -1
-	if room == 16 or room == 17:
-		mark = 18 if room == 16 else 20
-	elif room == 0 or room == 15:
-		if absf(hit.normal.x) < .99 or absf(absf(hit.position.x) - 7.95) > .03:
-			return -1
-		mark = 2 if hit.position.x < 0 else 3
-	elif room >= 1 and room <= 10:
-		mark = _game.book.restore.SIDE_WALL + room - 1
-	return mark if mark >= 0 and not _game.book.restore.washed[mark] else -1
+	var mark := Plan.target(room, hit.position, hit.normal)
+	if mark < 0 or _game.book.restore.washed[mark]:
+		return -1
+	# Reject narrow ends of slabs, columns and unrelated hulls, even
+	# where they face in the same direction as a dirty wall.
+	var center: Vector3 = MARKS[mark][1]
+	return mark if absf((hit.position - center).dot(hit.normal)) < .06 else -1
 
 
 func refresh() -> void:
 	_walls.refresh(_game.book.restore.washed)
 	_game.upper.refresh_finishes(_game.book.restore.washed)
+	_extra.refresh(_game.book.restore.washed)
 	for i in COUNT:
 		_marks[i].visible = not _game.book.restore.washed[i]
 		scrub(i, 0.)
@@ -259,7 +317,11 @@ func refresh() -> void:
 
 func scrub(index: int, ratio: float) -> void:
 	var amount := clampf(ratio,0.,1.)
+	if index >= EXTRA_START:
+		_extra.scrub(index, amount)
+		return
+	var mark := _marks[index] as MeshInstance3D
 	if index == 0:
-		_marks[0].transparency = amount
+		mark.transparency = amount
 	else:
-		_marks[index].material_override.set_shader_parameter("clean",amount)
+		mark.material_override.set_shader_parameter("clean",amount)

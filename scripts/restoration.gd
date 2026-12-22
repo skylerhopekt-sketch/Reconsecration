@@ -9,22 +9,19 @@ const PRICE := 45
 const ORDER_LIMIT := 12
 const KIT_PRICE := 60
 const BENCH_PRICE := 120
-const PER_PART := 4
-const REPAIRS := 12
-# The ten side rooms each divide their original wash credit between
-# a floor and a wall. Existing milestones stay at the same point totals.
-const SIDE_FLOOR := 4
+const Plan := preload("res://scripts/repair_plan.gd")
+const REPAIRS := len(Plan.PART_IDS)
 const SIDE_WALL := 24
-const SIDE_ROOMS := 10
-const GRIME := SIDE_WALL + SIDE_ROOMS
-const WASH_POINTS := 8
+const GRIME := preload("res://scripts/washing.gd").COUNT
+const WASH_POINTS := 4
 const REPAIR_POINTS := 16
-const TOTAL := (GRIME - SIDE_ROOMS) * WASH_POINTS + REPAIRS * REPAIR_POINTS
+const TOTAL := GRIME * WASH_POINTS + REPAIRS * REPAIR_POINTS
 
 var kit := false
 var unlocked := false
 var stock: Array[int] = [0, 0, 0, 0]
 var parts: Array[int] = [0, 0, 0]
+var receipts: Dictionary[String, int] = {}
 var reclaimed: Array[int] = [0, 0, 0, 0]
 var bought: Array[int] = [0, 0, 0, 0]
 var pending: Array[int] = [0, 0, 0, 0]
@@ -37,10 +34,12 @@ func _init() -> void:
 	fixed.resize(REPAIRS)
 
 
-func wash_points(index: int) -> int:
-	if index >= SIDE_WALL or (index >= SIDE_FLOOR and index < SIDE_FLOOR + SIDE_ROOMS):
-		return WASH_POINTS >> 1
+func wash_points(_index: int) -> int:
 	return WASH_POINTS
+
+
+func required(part: int) -> int:
+	return Plan.COUNTS[part]
 
 
 func points() -> int:
@@ -60,8 +59,8 @@ func spent() -> int:
 
 func _made(part: int) -> int:
 	var count := parts[part]
-	for i in range(part * PER_PART, (part + 1) * PER_PART):
-		if fixed[i]:
+	for i in REPAIRS:
+		if fixed[i] and Plan.PART_IDS[i] == part:
 			count += 1
 	return count
 
@@ -71,12 +70,12 @@ func needed(material: int) -> int:
 		return 0
 	var missing := -stock[material] - pending[material]
 	for part in PARTS.size():
-		missing += (PER_PART - _made(part)) * RECIPES[part][material]
+		missing += (required(part) - _made(part)) * RECIPES[part][material]
 	return maxi(missing, 0)
 
 
 func can_craft(part: int) -> bool:
-	if not unlocked or part < 0 or part >= PARTS.size() or _made(part) >= PER_PART:
+	if not unlocked or part < 0 or part >= PARTS.size() or _made(part) >= required(part):
 		return false
 	for material in MATERIALS.size():
 		if stock[material] < RECIPES[part][material]:
@@ -87,7 +86,7 @@ func can_craft(part: int) -> bool:
 func snapshot() -> Dictionary:
 	return {
 		"kit": kit, "unlocked": unlocked, "washed": washed, "fixed": fixed, "parts": parts,
-		"stock": stock, "reclaimed": reclaimed, "bought": bought, "pending": pending
+		"receipts": receipts, "stock": stock, "reclaimed": reclaimed, "bought": bought, "pending": pending
 	}
 
 
@@ -119,16 +118,14 @@ func read(data: Variant, collected: Array[int]) -> bool:
 	kit = data.kit
 	unlocked = data.unlocked
 	var marks: Variant = data.get("washed")
-	if marks is Array and marks.size() == SIDE_WALL:
-		marks = marks + marks.slice(SIDE_FLOOR, SIDE_FLOOR + SIDE_ROOMS)
 	if not _flags(marks, washed) or not _flags(data.get("fixed"), fixed):
 		return false
 	if not kit and washed.has(true):
 		return false
 	var max_salvage: int = collected.max()
-	if not _counts(data.get("parts"), parts, PER_PART) or not _counts(data.get("stock"), stock, max_salvage + REPAIRS):
+	if not _counts(data.get("parts"), parts, REPAIRS) or not _counts(data.get("stock"), stock, max_salvage + 2 * REPAIRS):
 		return false
-	if not _counts(data.get("reclaimed"), reclaimed, max_salvage) or not _counts(data.get("bought"), bought, REPAIRS):
+	if not _counts(data.get("reclaimed"), reclaimed, max_salvage) or not _counts(data.get("bought"), bought, 2 * REPAIRS):
 		return false
 	if not _counts(data.get("pending"), pending, ORDER_LIMIT):
 		return false
@@ -138,17 +135,17 @@ func read(data: Variant, collected: Array[int]) -> bool:
 		if pending[material] > bought[material] or in_transit > ORDER_LIMIT:
 			return false
 		var consumed := 0
-		var required := 0
+		var demand := 0
 		for part in PARTS.size():
 			var made := _made(part)
-			if made > PER_PART:
+			if made > required(part):
 				return false
 			consumed += made * RECIPES[part][material]
-			required += PER_PART * RECIPES[part][material]
+			demand += required(part) * RECIPES[part][material]
 		var supplied := bought[material]
 		if not unlocked and (reclaimed[material] > 0 or supplied > 0):
 			return false
-		if reclaimed[material] > collected[material] or supplied > required:
+		if reclaimed[material] > collected[material] or supplied > demand:
 			return false
 		if stock[material] + consumed + pending[material] != reclaimed[material] + supplied:
 			return false

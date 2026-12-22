@@ -1,8 +1,11 @@
 extends SceneTree
 ## Run the workbench through real input, then approach the original altar
-## drawing and every repair with the player's actual camera.
+## drawing and the original repair circuit with the player's actual camera.
+## wall_faces, extra_wash and new_repairs exercise the additional sites.
 const Scene := preload("res://temple.tscn")
 const Levels := preload("res://scripts/levels.gd")
+const WASH_ROUTE := 34
+const REPAIR_ROUTE := 12
 var game
 var errors := 0
 var path := "user://restoration-%d.json" % Time.get_ticks_usec()
@@ -86,8 +89,18 @@ func wall_state() -> void:
 		# Rag and leak also occur in furniture and broken lath.
 		# Only the independently batched wall patches should disappear.
 		var removed := indices(original) - indices(mesh)
-		var expected_faces := 4488 if mark in [2,3] else 4512 if mark in [24,28,29,32] else 5640
-		check(removed == (expected_faces * 3 if washed[mark] else 0), "Wall overlays %d" % mark)
+		if not washed[mark]:
+			check(mesh == original and removed == 0, "Unwashed wall %d" % mark)
+		elif mark in [2, 3]:
+			check(removed == 4488 * 3, "Single nave wall %d" % mark)
+		else:
+			# Each side room has a separate mark per face. Only the
+			# selected face loses its overlay during the first circuit.
+			var patches := 2 if mark in [24, 25, 29] else 1
+			check(removed == patches * 1128 * 3, "Partial wall overlays %d" % mark)
+			var finish: String = {28: "stone3", 32: "limestone", 33: "ivory"}.get(mark, "plaster")
+			check(mesh.surface_find_by_name(finish) >= 0 and mesh.surface_find_by_name(finish + " clean") >= 0,
+					"Dirty and clean wall finishes %d" % mark)
 		var replacement := false
 		for surface in mesh.get_surface_count():
 			var key := mesh.surface_get_name(surface)
@@ -172,10 +185,10 @@ func run() -> void:
 		check(game.mode == "walk" and book.voyage.away() and book.voyage.ordering and book.restore.pending == shipment and book.restore.stock == stock, "Dispatch Warden before stock arrives")
 		var transit = game.Ledger.new(path)
 		check(transit.load_game() and transit.restore.pending == shipment and transit.voyage.ordering and transit.gold == book.gold, "Paid order survives reload")
-		game.tick_voyage(180.0)
+		game.tick_voyage(60.0)
 		await ticks(8)
 		check(not book.voyage.away() and book.restore.pending.max() == 0,"Warden returns")
-		game.tick_voyage(180.0)
+		game.tick_voyage(60.0)
 		for i in 4:
 			check(book.restore.stock[i] == stock[i] + shipment[i], "Exactly one delivery")
 	await stand(bench.approach(),bench.point())
@@ -191,7 +204,7 @@ func run() -> void:
 	# Three metres along the nave from the named stain, still in reach of the stone.
 	await stand(Vector3(-6.45,.03,-7.25),Vector3(-7.95,1.65,-7.25))
 	check(game.focus_kind == "wash" and game.focus_index == 2, "Sponge reaches unmarked dirty stone")
-	for i in wash.COUNT:
+	for i in WASH_ROUTE:
 		await stand(wash.approach(i),wash.point(i))
 		check(game.focus_kind == "wash" and game.focus_index == i,"Focus on mark %d" % i)
 		if game.suds == 0:
@@ -214,15 +227,17 @@ func run() -> void:
 		check(book.restore.washed[i] and not wash._marks[i].visible and book.work_done() == work + book.restore.wash_points(i),"Scrub mark %d" % i)
 		if i in [2,3,18,20,24,26,29,33]:
 			wall_state()
-	check(book.restore.points() == 192, "Wall and floor washing retain the original milestones")
+	check(book.restore.points() == WASH_ROUTE * book.restore.WASH_POINTS, "Four points per wash")
+	check(book.restore.washed.count(false) == wash.COUNT - WASH_ROUTE, "Other wash targets remain")
 	var repairs = game.repairs
-	for i in 12:
+	for i in REPAIR_ROUTE:
 		await stand(repairs.approach(i),repairs.point(i))
 		check(game.focus_kind == "repair" and game.focus_index == i,"Aim at repair %d" % i)
 		var work: int = book.work_done()
 		await key()
 		check(book.restore.fixed[i] and repairs._frames[i].get_child(1).visible and book.work_done() == work+16,"Fit repair %d" % i)
 	check(book.restore.parts == [0,0,0], "All parts fitted once")
+	check(book.restore.fixed.count(false) == repairs.COUNT - REPAIR_ROUTE, "Other repairs remain")
 	var loaded = game.Ledger.new(path)
 	check(loaded.load_game() and loaded.restore.snapshot() == book.restore.snapshot(), "Restoration survives a reload")
 	game.restart()

@@ -77,7 +77,7 @@ func steady() -> void:
 	for clean in [false,true]:
 		game.book.restore.washed.fill(clean)
 		game.washing.refresh()
-		for i in game.washing.COUNT:
+		for i in game.washing.EXTRA_START:
 			if game.washing.MARKS[i][2] == Vector3.UP:
 				continue
 			await face(i)
@@ -86,7 +86,7 @@ func steady() -> void:
 				await probe.sampled
 				check(game.eyes.global_transform.is_equal_approx(initial),"Idle camera at wall %d" % i)
 			count += 1
-	check(count == 28, "Every wall before and after cleaning")
+	check(count == 100, "Every wall before and after cleaning")
 	game.restart()
 	check(game.eyes.position == game._eye_mount, "Reset discards movement history")
 	print("Idle views | ",count," wall states")

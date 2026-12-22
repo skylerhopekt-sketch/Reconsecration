@@ -1,11 +1,12 @@
 extends Node3D
 ## Freight lift in the west court. The cage is only accessible during a ride.
-## Each landing is a dead end for navigation, loose salvage and robots.
+## Machines use the same cage. A passenger call takes the next free ride.
 
 const Levels := preload("res://scripts/levels.gd")
 const CENTER := Vector3(-10, 0, 9)
 const BOARD := .84
 const EXIT := .85
+const FREIGHT_BOARD := 3.95
 const IRON := 0
 const BRASS := 1
 const OAK := 2
@@ -23,6 +24,9 @@ var _travel := 0.0
 var _start: Vector3
 var _yaw: float
 var _pitch: float
+var _freight: Node3D
+var _exit: Vector3
+var _queued := -1
 
 
 func setup(game) -> void:
@@ -60,20 +64,75 @@ func under_reticle() -> bool:
 	return _game._visible_from_here(hit)
 
 
-func start(destination: int) -> void:
-	_from = _game.level
-	_to = destination
-	_start = _game.player.position
-	_yaw = _game.player.rotation.y
-	_pitch = _game.eyes.rotation.x
-	_game.player.velocity = Vector3.ZERO
+func _call_car(from: int, to: int) -> void:
+	_from = from
+	_to = to
 	_clock = 0.0
 	_travel = .98 + absf(Levels.HEIGHTS[_to] - Levels.HEIGHTS[_from]) / 11.0
 	_car.position.y = Levels.HEIGHTS[_from]
+
+
+func start(destination: int) -> void:
+	_game.player.velocity = Vector3.ZERO
+	if _freight:
+		_queued = destination
+		return
+	_call_car(_game.level, destination)
+	_start = _game.player.position
+	_yaw = _game.player.rotation.y
+	_pitch = _game.eyes.rotation.x
 	_game.play("door", -6, .82)
 
 
+func start_freight(from: int, to: int, body: Node3D, exit: Vector3) -> void:
+	_call_car(from, to)
+	_freight = body
+	_start = body.global_position
+	_yaw = body.rotation.y
+	_exit = exit
+
+
+func cancel_freight() -> void:
+	_freight = null
+	_gates[_from].position.y = 0.0
+	_gates[_to].position.y = 0.0
+
+
+func _move_cage(board: float, exit: float) -> Vector3:
+	var arrival := board + _travel
+	var elapsed := _clock - arrival
+	var lift := .45 if _freight else 2.36
+	_gates[_from].position.y = lift * (smoothstep(0, .29, _clock) - smoothstep(board - .24, board, _clock))
+	_gates[_to].position.y = lift * (smoothstep(-.10, .22, elapsed) - smoothstep(exit - .20, exit, elapsed))
+	var progress := smoothstep(board, arrival, _clock)
+	_car.position.y = lerpf(Levels.HEIGHTS[_from], Levels.HEIGHTS[_to], progress)
+	return CENTER + Vector3.UP * _car.position.y
+
+
+func step_freight(delta: float) -> bool:
+	_clock += delta
+	var elapsed := _clock - FREIGHT_BOARD - _travel
+	var center := _move_cage(FREIGHT_BOARD, FREIGHT_BOARD) + Vector3.UP * .015
+	var aboard := clampf((_clock - .21) / (FREIGHT_BOARD - .21), 0, 1)
+	var depart := clampf((elapsed - .16) / (FREIGHT_BOARD - .16), 0, 1)
+	_freight.global_position = _start.lerp(center, aboard).lerp(_exit, depart)
+	var inward := PI * .5 if _from == 0 else PI
+	var outward := -PI * .5 if _to == 0 else 0.0
+	var yaw := lerp_angle(_yaw, inward, smoothstep(0, .56, _clock))
+	_freight.rotation.y = lerp_angle(yaw, outward, smoothstep(-_travel, 0, elapsed))
+	if elapsed < FREIGHT_BOARD:
+		return false
+	cancel_freight()
+	return true
+
+
 func step(delta: float) -> bool:
+	if _queued >= 0:
+		_game.robots.ride(delta)
+		if not _freight:
+			start(_queued)
+			_queued = -1
+		return false
 	var before := _clock
 	_clock += delta
 	var arrival := BOARD + _travel
@@ -81,13 +140,9 @@ func step(delta: float) -> bool:
 		_game.play("creak", -7, .78)
 	if before < arrival and _clock >= arrival:
 		_game.play("door", -6, .93)
-	# Slide each grille up past eye level before crossing its threshold.
-	_gates[_from].position.y = 2.36 * (smoothstep(0, .29, _clock) - smoothstep(.60, BOARD, _clock))
 	var elapsed := _clock - arrival
-	_gates[_to].position.y = 2.36 * (smoothstep(-.10, .22, elapsed) - smoothstep(.65, EXIT, elapsed))
 	var progress := smoothstep(BOARD, arrival, _clock)
-	_car.position.y = lerpf(Levels.HEIGHTS[_from], Levels.HEIGHTS[_to], progress)
-	var center := CENTER + Vector3.UP * (_car.position.y + .03)
+	var center := _move_cage(BOARD, EXIT) + Vector3.UP * .03
 	var entry := Levels.point(Levels.STOPS[_from], .03)
 	var exit := Levels.point(Levels.STOPS[_to], .03)
 	var aboard := smoothstep(.21, BOARD, _clock)

@@ -51,9 +51,9 @@ jobs:
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import
           timeout 90 "$engine" --headless --fixed-fps 120 --script res://tests/wall_stability.gd
-          for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore; do
+          for check in economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs; do
             set -o pipefail
-            timeout 180 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
+            timeout 360 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
           done
       - name: Export the Windows game and package the source
@@ -62,13 +62,13 @@ jobs:
           exe="$RUNNER_TEMP/Reconsecration.exe"
           "$RUNNER_TEMP/engine/godot" --headless --export-release 'Windows Desktop' "$exe"
           python3 Distribution/assemble.py "$exe"
-      - name: Capture both new floors, the workbench and menus
+      - name: Capture the exorcist, catacombs, temple and menus
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/screens"
-          if timeout 480 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
+          if timeout 780 xvfb-run -a -s "-screen 0 1600x900x24" "$RUNNER_TEMP/engine/godot" \
               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
               --resolution 1440x810 --fixed-fps 60 --script res://tests/controls.gd \
               -- --screens "$RUNNER_TEMP/screens"; then

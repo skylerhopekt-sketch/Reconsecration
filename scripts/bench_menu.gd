@@ -11,7 +11,7 @@ func _locked(hud) -> void:
 	var price: int = hud.book.BENCH_PRICE
 	var gold: int = hud.book.gold
 	var affordable := gold >= price
-	hud._center("Reclaim loose materials and craft windows, floor tiles and woodwork.",mid,at.y+125,658,17,hud.PAPER)
+	hud._center("Reclaim loose or bagged materials and craft windows, floor tiles and woodwork.",mid,at.y+125,658,17,hud.PAPER)
 	var example := Rect2(at+Vector2(53,153),Vector2(634,157))
 	hud.draw_rect(example,Color("192327"))
 	hud.draw_rect(example,hud.RULE,false)
@@ -66,7 +66,7 @@ func _wash_kit(hud, at: Vector2) -> void:
 func _materials(hud, at: Vector2) -> void:
 	var restoration = hud.book.restore
 	hud._label("Materials",at.x,at.y,162,24,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
-	hud._label("Reclaim loose pieces or order from the Warden.",at.x+151,at.y,415,15,hud.PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
+	hud._label("Includes materials inside tied sacks.",at.x+151,at.y,415,15,hud.PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
 	hud._rule(at.x,at.y+15,566)
 	hud._label("Material",at.x+10,at.y+43,127,15,hud.GOLD)
 	hud._center("Carried",at.x+187,at.y+43,64,14,hud.GOLD)
@@ -95,17 +95,14 @@ func _materials(hud, at: Vector2) -> void:
 
 func _parts(hud, at: Vector2) -> void:
 	var restoration = hud.book.restore
-	var required: int = restoration.PER_PART
 	hud._label("Replacement parts",at.x,at.y,283,24,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
 	hud._label("Craft from stock",at.x+290,at.y,234,15,hud.PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
 	hud._rule(at.x,at.y+15,524)
 	for i in restoration.PARTS.size():
 		var row := at+Vector2(0,80+123*i)
 		var ready: int = restoration.parts[i]
-		var installed := 0
-		for j in required:
-			if restoration.fixed[i*required+j]:
-				installed += 1
+		var required: int = restoration.required(i)
+		var installed: int = restoration._made(i) - ready
 		var craftable: bool = restoration.can_craft(i)
 		hud._icon(PART_IMAGES[i],row+Vector2(46,0),89)
 		hud._label(restoration.PARTS[i],row.x+106,row.y-23,160,21,hud.IVORY,HORIZONTAL_ALIGNMENT_LEFT,hud.serif)
@@ -122,8 +119,8 @@ func _parts(hud, at: Vector2) -> void:
 			hud._icon(name,Vector2(material_x,row.y+5),33)
 			hud._label("%d %s" % [cost,name],material_x+21,row.y+10,94,15,hud.VERDIGRIS if enough else hud.PAPER)
 			material_x += 158
-		for j in required:
-			hud._diamond(row+Vector2(111+j*16,38),4.8,hud.VERDIGRIS if j < installed else Color("5e594c"))
+		hud.draw_rect(Rect2(row+Vector2(106,36),Vector2(60,4)), Color("5e594c"))
+		hud.draw_rect(Rect2(row+Vector2(106,36),Vector2(60.0*installed/required,4)), hud.VERDIGRIS)
 		hud._label("%d of %d fitted" % [installed,required],row.x+178,row.y+43,198,14,hud.MUTED)
 		var action := "Complete" if installed == required else "All ready" if installed+ready >= required else "Craft one"
 		hud._button(Rect2(row+Vector2(398,-22),Vector2(126,44)),action,"craft",i,craftable,craftable)

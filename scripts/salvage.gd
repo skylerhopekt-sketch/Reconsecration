@@ -13,6 +13,13 @@ const PRICES := {
 	"WiltedBouquet": 38, "FontDebris": 39,
 	"Lumber":40, "Stone":30, "Glass":35, "Metal":36
 }
+# Stock indices follow Restoration.MATERIALS. One piece yields one unit.
+const RECLAIM := {
+	"Lumber":0, "Stone":1, "FontDebris":1,
+	"Glass":2, "Bottle":2, "Spectacles":2, "FlowerVase":2,
+	"Metal":3, "TinCan":3, "SodaCan":3, "Pipe":3, "Pan":3, "Gear":3, "Wrench":3,
+	"CopperCoil":3, "Handwheel":3, "IronStrap":3
+}
 const TITLES := {
 	"Candle":"Candle", "Stubs":"Spent tapers", "Nest":"Bird’s nest",
 	"CardboardMat":"Cardboard mat", "SleepingMat":"Sleeping mat",

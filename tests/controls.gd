@@ -310,6 +310,11 @@ func shop_progression() -> void:
 	for action in ["buy_robot", "buy_bell", "buy_hold", "buy_roll", "buy_kit", "buy_lantern", "orders"]:
 		check(action_box(action).has_area(), "Available shop action " + action)
 	await capture("Reconsecration-Shop-Full.png")
+	await click("buy_lantern")
+	check(action_box("buy_oil").has_area(), "Holy oil appears once the lantern is owned")
+	var prior: int = book.gold
+	await click("buy_oil")
+	check(book.gold == prior - 5 and not action_box("buy_oil").has_area(), "One flask fills the reserve")
 
 
 func run() -> void:
@@ -430,6 +435,14 @@ func run() -> void:
 	await key(KEY_TAB)
 	check(game.mode == "kit", "Tab opens equipment")
 	await check_tool_order()
+	await click("character")
+	await process_frame
+	await process_frame
+	check(game.mode == "character" and game.effigies._figure != null, "Inspect the exorcist from Inventory")
+	await capture("Reconsecration-Exorcist.png")
+	await key(KEY_ESCAPE)
+	await process_frame
+	check(game.mode == "kit", "Return to Inventory from character")
 	await click("documents")
 	check(game.mode == "documents" and game.hud.reader.records.is_empty(), "Empty journal from inventory")
 	await capture("Reconsecration-Journal.png")
@@ -458,6 +471,24 @@ func run() -> void:
 		game.washing.refresh()
 		await process_frame
 		await capture("Reconsecration-Wall-After.png")
+		game.restart()
+		game.open("walk")
+		game.book.hours.time = 7.3
+		await look_from(Vector3(2,.03,10),Vector3(0,4.2,0))
+		await capture("Reconsecration-Dawn.png")
+		game.book.hours.time = 12.0
+		await look_from(Vector3(0,.03,22),Vector3(-8.5,1.7,36))
+		await capture("Reconsecration-Graves.png")
+		game.book.claim_find(game.catacombs._key)
+		await look_from(Vector3(-8.5,.03,35.45),Vector3(-8.5,1.62,36.025))
+		game.catacombs.interact(0)
+		for step in 53:
+			await physics_frame
+		check(game.catacombs.inside(), "Enter a mausoleum for the burial gallery")
+		if game.catacombs.inside():
+			game.catacombs._hall.set_gas(true)
+			await look_from(Vector3(-8.5,-12.97,47.2),Vector3(-8.5,-11.7,58.2))
+			await capture("Reconsecration-Catacombs.png")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))

@@ -8,6 +8,7 @@ const START := Vector2(1.40, 4.20)
 const HEIGHT := 1.43
 const SPEED := 6.0
 const CLIMB := 3.0
+const TURN_SPEED := PI
 const ROUND_TRIP := preload("res://scripts/voyage.gd").ROUND_TRIP
 
 var _game
@@ -94,11 +95,29 @@ func _post(room: int) -> Vector2:
 
 
 func _take_post() -> void:
+	_frame.rotation.y = 0.0
 	var room: int = _game.book.station
 	var seat := _post(room)
-	global_position = Vector3(seat.x, HEIGHT, -seat.y)
 	var face: Vector2 = (Vector2(0, 2) if room == 0 else _game.points[room * 6]) - seat
-	rotation = Vector3(0, atan2(face.x, -face.y), 0)
+	# Rebuild the exact rest basis. Carrying over the in-flight scale
+	# accumulates rounding error over repeated departures and arrivals.
+	var heading := Basis(Vector3.UP, atan2(face.x, -face.y))
+	global_transform = Transform3D(heading, Vector3(seat.x, HEIGHT, -seat.y))
+
+
+# Turn the armour, its targeting meshes and its lights together. The post
+# remains fixed so watching someone walk past never moves the trading point.
+func _watch(delta: float) -> void:
+	if _game.level != 0:
+		return
+	var offset := to_local(_game.player.global_position)
+	if Vector2(offset.x, offset.z).length_squared() > .01:
+		_frame.rotation.y = rotate_toward(_frame.rotation.y, atan2(offset.x, offset.z), TURN_SPEED * delta)
+
+
+func _begin_flight() -> void:
+	rotation.y += _frame.rotation.y
+	_frame.rotation.y = 0.0
 
 
 func dispatch(room: int) -> bool:
@@ -108,6 +127,7 @@ func dispatch(room: int) -> bool:
 	var route := _grid.get_point_path(_game._nearest_cell(here), _game._nearest_cell(_post(room)))
 	if route.is_empty() or not _game.book.assign_station(room):
 		return false
+	_begin_flight()
 	_route = route
 	_next = 0
 	return true
@@ -205,6 +225,7 @@ func _airway() -> PackedVector2Array:
 
 
 func _depart() -> void:
+	_begin_flight()
 	_dump = true
 	_inbound = false
 	_home_yaw = rotation.y
@@ -220,7 +241,7 @@ func _dump_pose(delta: float, restored: bool = false) -> void:
 		hide()
 		return
 	# Sample the ledger's clock directly so pausing, saving and reloading
-	# do not alter the three-minute round trip. Reverse the same air lane.
+	# do not alter the one-minute round trip. Reverse the same air lane.
 	var remaining: float = _game.book.voyage.seconds
 	if not _inbound and (restored or remaining <= ROUND_TRIP*.5):
 		_inbound = true
@@ -287,5 +308,7 @@ func tick(delta: float) -> void:
 		return
 	if moving:
 		_advance(delta)
+	else:
+		_watch(delta)
 	_visor.light_energy = .095 + 2.6 * _flash * _flash
 	_jets.light_energy = .98 if moving else .67

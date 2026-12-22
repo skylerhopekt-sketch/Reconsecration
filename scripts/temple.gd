@@ -85,6 +85,9 @@ var orchard := preload("res://scripts/orchard.gd").new()
 var basket: Array[int] = [0,0,0,0]
 var workbench := preload("res://scripts/workbench.gd").new()
 var upper := Upper.new()
+var effigies := preload("res://scripts/effigies.gd").new()
+var catacombs := preload("res://scripts/catacombs.gd").new()
+var bells := preload("res://scripts/bells.gd").new()
 var washing := preload("res://scripts/washing.gd").new()
 var repairs := preload("res://scripts/repairs.gd").new()
 var scrub_id := -1
@@ -152,6 +155,7 @@ func _geometry() -> void:
 	var solids := Node3D.new()
 	solids.name = "Boundaries"
 	add_child(solids)
+	preload("res://scripts/camp.gd").fit_pew(layout["boxes"])
 	for pair: Array in layout["boxes"]:
 		var at := world(pair[0])
 		var dimensions := world(pair[1]).abs()
@@ -320,6 +324,8 @@ func buy_robot() -> void:
 
 
 func call_robot() -> void:
+	if catacombs.inside():
+		return
 	if not book.robots:
 		return
 	next_robot %= book.robots
@@ -356,6 +362,13 @@ func buy_hold() -> void:
 		book.save_game()
 		sales = "Cargo hold   ·   %d slots" % book.voyage.capacity()
 		play("ignite")
+	hud.queue_redraw()
+
+
+func buy_oil() -> void:
+	if targeting_warden() and book.buy_oil():
+		sales = "Holy oil   ·   %s remaining" % book.hours.reserve()
+		play("sell")
 	hud.queue_redraw()
 
 
@@ -472,6 +485,30 @@ func _guide() -> void:
 			guide_distance += path[i - 1].distance_to(path[i])
 
 
+var moon := DirectionalLight3D.new()
+var _sky_colors: ProceduralSkyMaterial
+var _daylight := 0.0
+var _last_sky := -1
+
+
+func _sunlight() -> void:
+	var t := book.hours.time
+	# The long axis of the nave catches the last light of the day.
+	var phase := (t - 6.0) * TAU / 24.0
+	var elevation := sin(phase)
+	_daylight = smoothstep(-.24, .42, elevation)
+	var ember := 1.0 - smoothstep(.0, .32, absf(elevation))
+	moon.rotation_degrees = Vector3(-21.0 - 42.0 * _daylight, 34.0 - 74.0 * cos(phase), 0)
+	moon.light_color = Color("adc8ff").lerp(Color("fff0d3"), _daylight).lerp(Color("ffac78"), ember)
+	moon.light_energy = .74 + _daylight * 1.18
+	sky_world.fog_light_color = Color("7489ab").lerp(Color("c1cace"), _daylight).lerp(Color("dc9272"), ember)
+	sky_world.fog_light_energy = .48 + .34 * _daylight
+	_sky_colors.sky_top_color = Color("172745").lerp(Color("5179a0"), _daylight)
+	_sky_colors.sky_horizon_color = Color("8495b3").lerp(Color("d9e2e7"), _daylight).lerp(Color("f89965"), ember)
+	_sky_colors.ground_horizon_color = _sky_colors.sky_horizon_color.darkened(.12)
+	_last_sky = floori(t * 60.0)
+
+
 func _lighting() -> void:
 	var sky := Sky.new()
 	var colors := ProceduralSkyMaterial.new()
@@ -502,7 +539,7 @@ func _lighting() -> void:
 	sky_world.fog_light_energy = .48
 	eyes.environment = sky_world
 	eyes.far = 240.0
-	var moon := DirectionalLight3D.new()
+	_sky_colors = colors
 	moon.name = "December"
 	moon.rotation_degrees = Vector3(-31.0, 34.0, 0.0)
 	moon.light_color = Color("adc8ff")
@@ -510,6 +547,7 @@ func _lighting() -> void:
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 69.0
 	add_child(moon)
+	_sunlight()
 	for light: Array in layout["lights"]:
 		if light[0] == "Candles" or str(light[0]).begins_with("Taper "):
 			continue # Lit candles carry their own light.
@@ -577,7 +615,7 @@ func play(key: String, db: float = -2.0, pitch: float = 1.0) -> void:
 
 
 func _exit_tree() -> void:
-	if book and (book.voyage.away() or book.fruit_time.max() > 0.0):
+	if book and mode != "front":
 		book.save_game()
 	if is_instance_valid(loose):
 		loose.motion.flush()
@@ -610,7 +648,6 @@ var level := 0
 var area := 0
 var target := -1
 var guide_angle := 0.0
-var note_time := 6.0
 var toast := ""
 var toast_time := 0.0
 var pickup := -1
@@ -654,10 +691,13 @@ func _ready() -> void:
 	storage.setup(self)
 	add_child(loose)
 	loose.setup(self)
+	repairs.prepare(get_node("Architecture"))
 	for site in [washing, repairs]:
 		add_child(site)
 		site.setup(self)
 		site.refresh()
+	add_child(bells)
+	bells.setup(self)
 	workbench.refresh()
 	_make_pulse()
 	eyes.add_child(gear)
@@ -681,6 +721,10 @@ func _ready() -> void:
 	if book.hand.x >= 0:
 		_lift(book.hand.x, book.hand.y, false, true)
 	_lighting()
+	add_child(effigies)
+	effigies.setup(self)
+	add_child(catacombs)
+	catacombs.setup(self)
 	_audio()
 	hud.game = self
 	eyes.rotation.x = -.085
@@ -776,7 +820,9 @@ func quit_game() -> void:
 
 
 func restart() -> void:
+	catacombs.reset()
 	book.reset()
+	_sunlight()
 	basket.fill(0)
 	orchard.refresh()
 	washing.refresh()
@@ -818,7 +864,6 @@ func restart() -> void:
 	selected = 0
 	toast = ""
 	area = 0
-	note_time = 6.0
 	marker.visible = false
 	open("walk")
 	_guide()
@@ -873,6 +918,8 @@ func toggle_lantern() -> void:
 		play("ignite" if book.lantern_lit else "creak", -8, 1.12)
 		if mode != "walk":
 			open("walk")
+	elif book.lantern:
+		notify("Out of holy oil   ·   Buy a flask from the Warden", 2.5)
 	else:
 		notify("Lantern available from the Warden   ·   %d gold" % book.LANTERN_PRICE, 1.25)
 
@@ -892,6 +939,8 @@ func toggle_guide() -> void:
 
 
 func order_station() -> void:
+	if catacombs.inside():
+		return
 	if mode != "walk":
 		open("walk")
 	station_order = true
@@ -1005,6 +1054,7 @@ func bench_action(action: String, i: int = -1) -> void:
 			var count := book.reclaimable(i)
 			if not book.reclaim(i):
 				return
+			loose.reset()
 			if book.hand.x < 0:
 				_clear_hand()
 			_sync_gear()
@@ -1044,7 +1094,7 @@ func place_order() -> void:
 	delivery_requested = false
 	focus_kind = ""
 	open("walk")
-	notify("Warden dispatched   ·   Delivery to the bench in 3 minutes", 4)
+	notify("Warden dispatched   ·   Delivery to the bench in 1 minute", 4)
 	play("door", -5, .75)
 
 
@@ -1108,6 +1158,14 @@ func _focus_interaction() -> void:
 	if lift.under_reticle():
 		focus_kind = "lift"
 		return
+	focus_index = catacombs.focus()
+	if focus_index >= 0:
+		focus_kind = "catacombs"
+		return
+	focus_index = bells.focus()
+	if focus_index >= 0:
+		focus_kind = "bell"
+		return
 	if level > 0:
 		_work_focus()
 		return
@@ -1140,6 +1198,10 @@ func _focus_interaction() -> void:
 
 func interact() -> void:
 	match focus_kind:
+		"catacombs":
+			catacombs.interact(focus_index)
+		"bell":
+			bells.ring(focus_index)
 		"bench":
 			open("bench")
 		"wash":
@@ -1153,7 +1215,7 @@ func interact() -> void:
 				play("tin2", -3, .79)
 				_restored("Restored   ·   " + repairs.label(focus_index))
 			else:
-				notify("Craft %s at the east courtyard workbench" % book.restore.PARTS[floori(focus_index / 4.0)].to_lower())
+				notify("Craft %s at the east courtyard workbench" % book.restore.PARTS[book.restore.Plan.PART_IDS[focus_index]].to_lower())
 		"lift":
 			open("lift")
 		"document":
@@ -1268,6 +1330,10 @@ func prompt() -> String:
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"catacombs":
+			return catacombs.label(focus_index)
+		"bell":
+			return "Ring   ·   " + bells.label(focus_index)
 		"lemon":
 			var remaining := ceili(book.fruit_time[focus_index])
 			if remaining > 0:
@@ -1282,7 +1348,7 @@ func prompt() -> String:
 				return "Dip sponge   ·   Right click"
 			return "Scrub   ·   " + washing.label(focus_index)
 		"repair":
-			var part := floori(focus_index / 4.0)
+			var part: int = book.restore.Plan.PART_IDS[focus_index]
 			return repairs.label(focus_index) + ("   ·   Install " if book.restore.parts[part] else "   ·   Needs ") + book.restore.PARTS[part].to_lower()
 		"lift":
 			return "Freight lift   ·   " + Levels.NAMES[level]
@@ -1310,7 +1376,10 @@ func prompt() -> String:
 	if warden.moving and guide_warden:
 		return "Warden in transit   ·   %s" % book.rooms[book.station]["name"]
 	if target >= 0 and target_slot >= 0:
-		return "%s   ·   %d gold" % [loose.label(target, target_slot), book.value(Vector2i(target,target_slot))]
+		var id := Vector2i(target, target_slot)
+		var stock := book.salvage_label(id)
+		var details := "   ·   " + stock if not stock.is_empty() else ""
+		return "%s%s   ·   %d gold" % [loose.label(target, target_slot), details, book.value(id)]
 	if ping_time > 0.0:
 		var destination := Levels.layer(Levels.plan(ping_point()))
 		if destination != level:
@@ -1471,7 +1540,6 @@ func _gather(hits: Array[Vector2i], brushing: bool) -> int:
 				play("ignite")
 	if count == 0:
 		return 0
-	note_time = 0.0
 	gear.fill_ratio(float(book.trash + book.scrap) / book.capacity())
 	play("scrub%d" % randi_range(1, 3), -2, randf_range(.92, 1.09))
 	if book.finished_work():
@@ -1534,7 +1602,7 @@ func _depart(gain: int) -> void:
 	dropoff = false
 	guide_warden = false
 	delivery_requested = false
-	notify("+%d gold   ·   Hold full   ·   Warden due back in 3 minutes" % gain, 4)
+	notify("+%d gold   ·   Hold full   ·   Warden due back in 1 minute" % gain, 4)
 	play("door", -5.0, .75)
 
 
@@ -1758,11 +1826,16 @@ func _physics_process(delta: float) -> void:
 		if mode != "walk":
 			doors.tick(delta)
 			warden.tick(delta)
+	if mode in ["walk", "ride"]:
+		if book.tick_hours(delta):
+			_sync_gear()
+			notify("The lantern has burned through its holy oil", 3.0)
+		if floori(book.hours.time * 60.0) != _last_sky:
+			_sunlight()
 	if mode == "ride":
 		if lift.step(delta):
 			_show("walk")
 			area = area_at(plan())
-			note_time = 6.0
 			last_goal = -1
 			_guide()
 		return
@@ -1789,6 +1862,8 @@ func _physics_process(delta: float) -> void:
 	jump_requested = false
 	var old := plan()
 	player.move_and_slide()
+	if catacombs.tick(delta):
+		return
 	if player.position.y < Levels.HEIGHTS[level] - 2.0:
 		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)
 		_last_feet = player.position
@@ -1801,7 +1876,6 @@ func _physics_process(delta: float) -> void:
 	var current := area_at(here)
 	if current != area:
 		area = current
-		note_time = 6.0
 		if area in [1, 6, 11] and randf() < .28:
 			play("creak", -12)
 	if player.is_on_floor():
@@ -1864,7 +1938,6 @@ func _process(delta: float) -> void:
 			var flicker := 1.0 + .021 * sin(8.5 * t) + .014 * sin(17.4 * t + sin(3.5 * t))
 			lamp.light_energy = 4.6 * flicker
 			lantern_glow.light_energy = 1.15 * flicker
-		note_time = maxf(0.0, note_time - delta)
 		toast_time -= delta
 		pickup_time -= delta
 		if toast_time <= 0:
@@ -1875,11 +1948,11 @@ func _process(delta: float) -> void:
 			marker_fade = maxf(0.0, marker_fade - delta)
 			marker.light_energy = 3.5 * marker_fade
 			marker.visible = marker_fade > 0
-		exterior = move_toward(exterior, 1.0 if level == 2 else smoothstep(-2.0, 2.0, player.position.z), delta * .68)
+		exterior = move_toward(exterior, 0.0 if catacombs.inside() else (1.0 if level == 2 else smoothstep(-2.0, 2.0, player.position.z)), delta * .68)
 		var restored := float(book.restore.washed.count(true) + book.restore.fixed.count(true)) / (washing.COUNT + repairs.COUNT)
 		sky_world.fog_density = lerpf(.0032, .0085, exterior) * (1.0 - .34 * restored)
-		sky_world.ambient_light_color = Color("a2b8de").lerp(Color("fce4bc"),restored)
-		sky_world.ambient_light_energy = lerpf(.36, .53, exterior) + .21 * restored
+		sky_world.ambient_light_color = Color("a2b8de").lerp(Color("e2e7f3"), _daylight).lerp(Color("fce4bc"),restored)
+		sky_world.ambient_light_energy = lerpf(.36, .53, exterior) + .21 * restored + .28 * _daylight
 	if not voices.is_empty():
 		ambience.volume_db = -80.0 if muted else linear_to_db(maxf(.0001, 1.0 - exterior)) - 2.0
 		yard.volume_db = -80.0 if muted else linear_to_db(maxf(.0001, exterior)) - 2.0
