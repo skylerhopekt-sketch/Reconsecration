@@ -264,7 +264,7 @@ func _check_shop(branches: Array, offers: Array, orders := false) -> void:
 			"Unexpected Warden stock at %d work points: %s" % [book.work_done(), stock])
 	# The ledger unlocks a card independently of the current gold balance.
 	# Compare the entire set of live buttons to catch leftover or duplicate hits.
-	var expected: Array[String] = []
+	var expected: Array[String] = ["pouch"]
 	var prices := {
 		"hold":book.voyage.cost(), "roll":book.ROLL_PRICE, "robot":book.robot_cost(),
 		"lantern":-1 if book.lantern else book.LANTERN_PRICE,

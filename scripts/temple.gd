@@ -868,7 +868,7 @@ func open(page: String) -> void:
 		return
 	if page == "fleet" and book.robots == 0:
 		return
-	if page in ["tools", "orders", "fleet", "provisions"]:
+	if page in ["tools", "orders", "fleet"]:
 		if robots.held >= 0:
 			notify("Set down the robot first")
 			return
@@ -1084,7 +1084,7 @@ func toggle_lantern() -> void:
 		if mode != "walk":
 			open("walk")
 	elif book.lantern:
-		notify("Out of holy oil   ·   Buy a flask from the Warden", 2.5)
+		notify("Out of lamp oil   ·   Buy a flask from the Warden", 2.5)
 	else:
 		notify("Lantern available from the Warden   ·   %d gold" % book.LANTERN_PRICE, 1.25)
 
@@ -2129,7 +2129,7 @@ func _physics_process(delta: float) -> void:
 		var ripe_olives := book.rites.olive_time.count(0.0)
 		if book.tick_hours(delta):
 			_sync_gear()
-			notify("Consecrated oil spent   ·   The ward has faded" if ward else "The lantern has burned through its holy oil", 3.0)
+			notify("Consecrated oil spent   ·   The ward has faded" if ward else "The lantern has burned through its lamp oil", 3.0)
 		if book.rites.olive_time.count(0.0) != ripe_olives:
 			olive.refresh()
 		if floori(book.hours.time * 60.0) != _last_sky:

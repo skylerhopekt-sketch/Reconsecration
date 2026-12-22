@@ -1375,7 +1375,7 @@ func _offer(at: Vector2, item: String) -> bool:
 			if not book.lantern:
 				cost = book.LANTERN_PRICE
 			else:
-				title = "Holy oil   ·   10 min"
+				title = "Lamp oil   ·   10 min"
 				if book.hours.oil <= book.Hours.FLASK:
 					cost = book.Hours.PRICE
 		"bell":
@@ -1424,7 +1424,7 @@ func _offer_detail(item: String) -> String:
 		"robot":
 			return game.robots.status() if book.robots else "Robots haul to the Warden. Open doors along their route, or use RMB to unload early."
 		"lantern":
-			return "Each flask gives ten minutes of light. The lantern holds twenty minutes." if book.lantern else "The lantern comes with ten minutes of holy oil. Middle click to save oil."
+			return "Each flask gives ten minutes of light. The lantern holds twenty minutes." if book.lantern else "The lantern comes with ten minutes of lamp oil. Middle click to save oil."
 		"bell":
 			return "Mark debris, then grime and broken fittings. Each toll lasts 12 seconds."
 		"kit":

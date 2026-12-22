@@ -1,6 +1,6 @@
 extends "res://scripts/orchard.gd"
 ## Split trunk, long silver blades and six low clusters on independent timers.
-const SITE := Vector3(19,0,9)
+const SITE := preload("res://scripts/courtyard.gd").OLIVE
 const TIPS := [
 	Vector3(-1.94,1.64,-.22),Vector3(-1.36,1.31,1.22),Vector3(.37,1.84,1.87),
 	Vector3(1.86,1.41,.68),Vector3(1.38,1.65,-1.34),Vector3(-.51,1.43,-1.88)

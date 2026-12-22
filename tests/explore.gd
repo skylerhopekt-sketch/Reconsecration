@@ -60,7 +60,7 @@ func observe() -> void:
 	var here := game.plan()
 	var ds := prev.distance_to(here)
 	distance += ds
-	if ds > .085 or absf(game.player.position.y - Levels.HEIGHTS[game.level]) > .15:
+	if ds > .085 or absf(game.player.position.y - Levels.surface(here)) > .15:
 		error = "Discontinuity or fall near %s, displacement %.4f, height %.4f" % [prev,ds,game.player.position.y]
 	if not game.player.is_on_floor():
 		error = "Lost floor contact near %s" % here
@@ -175,14 +175,26 @@ func run() -> void:
 			error = "Failed to open doorway %d for the traversal" % index
 	if game.mode == "front":
 		game.hud._action("walk")
-	# The capsule starts three centimetres above the stone.
+	# The capsule starts three centimetres above the trailer deck.
 	for settle_frame in range(14):
 		await physics_frame
 	prev = game.plan()
-	if prev.distance_to(Vector2(0, 2)) > .01:
+	var office := Levels.plan(Temple.START)
+	if prev.distance_to(office) > .01:
 		error = "Unexpected spawn %s" % prev
 	observe()
 	print("START | ", prev, " | capsule ", game.player.get_node("Body").shape.radius, " m radius | delta ", game.get_physics_process_delta_time())
+	# Traverse the open door and both slope transitions in each direction
+	# with normal player physics, before starting the full salvage route.
+	var foot := Vector2(-15.5, -9)
+	if error.is_empty():
+		await follow(foot)
+		if error.is_empty() and (game.plan().distance_to(foot) > .35 or absf(game.player.position.y) > .03):
+			error = "Failed to descend the office steps"
+	if error.is_empty():
+		await follow(office)
+		if error.is_empty() and (game.plan().distance_to(office) > .35 or absf(game.player.position.y - Levels.Courtyard.FLOOR) > .03):
+			error = "Failed to return to the office deck"
 	for i in range(Levels.CRYPT_PILE):
 		if not error.is_empty():
 			break

@@ -434,9 +434,12 @@ func run() -> void:
 	check(book.locked(0) and not book.locked(1) and book.locked(2) and book.locked(3), "Shop prerequisites")
 	check(game.points.size() == 132 and game.find_models.size() == 25, "Missing placements")
 	check(game.eyes.far > 160 and game.eyes.environment != null, "Missing sky or distant hills")
-	check(game.player.is_on_floor(), "No floor at the entrance")
+	check(game.player.is_on_floor() and game.player.position.distance_to(Temple.START) < .12,
+			"Begin on the trailer office floor")
+	check(game.area == 11 and book.station == 11 and game.area_at(game.warden_plan()) == 11,
+			"Player and Warden both start in the courtyard")
 	aim(game.loose.spot(0, 0))
-	check(game.collect(0) == 0, "Out-of-reach cleanup from the entrance")
+	check(game.collect(0) == 0, "Nave cleanup stays out of reach from the office")
 	await recover_before_cleanup()
 	await open_doors()
 	target_stack()

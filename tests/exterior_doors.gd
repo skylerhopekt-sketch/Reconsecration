@@ -117,6 +117,9 @@ func check_robot(index: int) -> void:
 
 
 func check_warden() -> void:
+	# Stage the flight from the nave so it crosses the south doors.
+	game.book.station = 0
+	game.warden.reset()
 	var doors = game.doors
 	var door = doors._doors[doors.SOUTH]
 	var trip = game.book.voyage

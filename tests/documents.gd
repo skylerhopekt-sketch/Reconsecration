@@ -38,6 +38,7 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	game.player.position = Vector3(0,.03,-2)
 	await settle()
 	var archive = game.book.archive
 	var fixtures := [

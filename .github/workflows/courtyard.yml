@@ -19,8 +19,10 @@ jobs:
           engine="$RUNNER_TEMP/engine/godot"
           "$engine" --headless --editor --import 2>&1 | tee "$RUNNER_TEMP/import.log"
           if grep -E '^SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/import.log"; then exit 1; fi
-          for check in consecration shrine_menu hud economy orchard controls field warden_aim jump robots survey explore playtest; do
+          failed=0
+          for check in courtyard consecration shrine_menu economy finds hud controls warden_aim jump upper orchard restoration field motion survey doors storage hauling robots documents smoke finds_ui explore playtest wall_faces nests extra_wash new_repairs catacombs exterior_doors crypt_wings throw robot_upgrades field_arms crypt_robots broom_pose hand_pickup; do
             echo "Checking $check"
-            timeout 240 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log"
-            if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then exit 1; fi
+            timeout 135 "$engine" --headless --script "res://tests/$check.gd" 2>&1 | tee "$RUNNER_TEMP/check.log" || failed=1
+            if grep -E 'SCRIPT ERROR:|^ERROR:' "$RUNNER_TEMP/check.log"; then failed=1; fi
           done
+          exit "$failed"

@@ -2,7 +2,7 @@ extends SceneTree
 ## Context actions, kit, purchases, compass and fixed station checks.
 const Scene = preload("res://temple.tscn")
 const CEMETERY := Vector3(1.4, .02, 25.75)
-const POST := Vector3(.25, .02, -3.75)
+const POST := Vector3(-14.15,.02,9.45)
 var game
 var slot := "user://field-%d.json" % Time.get_ticks_usec()
 var failures := 0
@@ -101,9 +101,9 @@ func first_pickup() -> void:
 	await press(KEY_M)
 	check(game.mode == "walk" and not game.muted, "M returns to play")
 	await order()
-	check(book.station == 0 and not game.warden.moving, "Dispatch requires Warden II")
+	check(book.station == 11 and not game.warden.moving, "Dispatch requires Warden II")
 	await press(KEY_X)
-	check(game.guide_warden and game.guide_distance > 25, "Find the station with an empty hand")
+	check(game.guide_warden and game.guide_distance > 20, "Find the station with an empty hand")
 	await press(KEY_X)
 	check(not game.guide_warden and game.guide_distance == 0, "X switches off the Warden guide")
 	await click(MOUSE_BUTTON_LEFT)
@@ -115,7 +115,7 @@ func first_pickup() -> void:
 			and snapshot.price() == price, "Independent progress and quote survived reload")
 	check(game.guide_warden and not game.near_warden(), "Guidance after hand pickup")
 	await press(KEY_X)
-	check(game.guide_warden and game.guide_distance > 25, "A full hand always points home")
+	check(game.guide_warden and game.guide_distance > 20, "A full hand always points home")
 	game.sell()
 	check(book.gold == 0 and book.trash == 1, "Remote sale rejected")
 	game.player.position = POST
@@ -189,7 +189,7 @@ func lantern() -> void:
 # Return to the assigned post for purchases. The inventory shortcut lets
 # the player shop with cargo, leaving the exact test load in the bag.
 func visit_shop(tools: Array[int]) -> void:
-	if game.book.station == 0:
+	if game.book.station == 11:
 		game.player.position = POST
 	else:
 		var anchor: Vector2 = game.points[game.book.station * game.book.PILES]
@@ -278,7 +278,7 @@ func check_departure() -> void:
 			"No sale, shop or hold upgrade while away")
 	await cemetery()
 	await order()
-	check(book.station == 0 and trip.away() and not game.guide_warden, "Dispatch and Warden guidance wait for return")
+	check(book.station == 11 and trip.away() and not game.guide_warden, "Dispatch and Warden guidance wait for return")
 	game.tick_voyage(60.0)
 	game.warden.tick(.5)
 	game.player.position = POST
@@ -296,7 +296,7 @@ func run() -> void:
 	root.add_child(game)
 	game.open("walk")
 	var station: Transform3D = game.warden.global_transform
-	check(game.area_at(game.warden_plan()) == 0, "Warden stationed in the nave")
+	check(game.area_at(game.warden_plan()) == 11, "Warden stationed in the courtyard")
 	await ticks(5)
 	var book = game.book
 	await first_pickup()
@@ -308,7 +308,7 @@ func run() -> void:
 	await equipment()
 	await visit_shop([3, 3])
 	await press(KEY_R)
-	check(book.station == 0 and not game.warden.moving, "R leaves the unlocked Warden at his post")
+	check(book.station == 11 and not game.warden.moving, "R leaves the unlocked Warden at his post")
 	await press(KEY_X)
 	check(game.guide_warden and not game.near_warden() and book.trash == 6, "Rank II directs the player home")
 	check(game.warden.global_transform == station, "X must leave the station fixed")
@@ -343,9 +343,9 @@ func run() -> void:
 	check(book.price() == price and price > 0 and book.gold == gold_before, "Rank VI requires a return trip")
 	game.player.position = POST
 	await ticks(2)
-	await dispatch(0)
+	await dispatch(11)
 	var returned: Transform3D = game.warden.global_transform
-	check(returned.origin.is_equal_approx(station.origin), "Warden returned to the original nave post")
+	check(returned.origin.is_equal_approx(station.origin), "Warden returned to the original courtyard post")
 	face_warden()
 	await ticks(5)
 	check(game.near_warden() and book.price() == price and book.gold == gold_before, "Rank VI waits for manual delivery")
@@ -356,7 +356,7 @@ func run() -> void:
 	for i in range(1, 17):
 		var room := i % 16
 		var anchor: Vector2 = game.points[room * 6]
-		game.player.position = Vector3(anchor.x, .02, -anchor.y)
+		game.player.position = POST if room == 11 else Vector3(anchor.x, .02, -anchor.y)
 		await physics_frame
 		await dispatch(room)
 		check(game._in_range(), "Can deliver at post %d" % room)
@@ -373,7 +373,7 @@ func run() -> void:
 	check(book.opened.count(true) == 0 and book.keys_held.count(true) == 0, "Restart locks the side rooms")
 	check(game.loose.piece(73, 0).visible and book.equipped == 0 and book.capacity() == 1, "Fresh inventory")
 	check(not book.lantern and not game.lamp.visible, "Lantern reset")
-	check(game.warden.global_transform.is_equal_approx(station) and book.station == 0, "Nave station after restart")
+	check(game.warden.global_transform.is_equal_approx(station) and book.station == 11, "Courtyard station after restart")
 	check(not game.guide_warden and game.guide_distance == 0, "Guide off after restart")
 	game.queue_free()
 	await process_frame

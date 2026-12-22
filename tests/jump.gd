@@ -65,7 +65,8 @@ func menus() -> void:
 func jump(moving: bool) -> float:
 	var origin: Vector3 = game.player.position
 	var highest := origin.y
-	check(game.player.is_on_floor(), "Jump begins on the nave floor")
+	check(game.player.is_on_floor(), "Jump begins on the office deck")
+	var forward: Vector3 = -game.player.basis.z
 	if moving:
 		key(KEY_W, true)
 	# A quick tap must survive to the next physics tick. Holding the key
@@ -94,7 +95,7 @@ func jump(moving: bool) -> float:
 		previous_y = game.player.velocity.y
 		if previous_y < 0 and not descended:
 			descended = true
-			advance = origin.z - game.player.position.z
+			advance = forward.dot(game.player.position - origin)
 			if not moving:
 				tap(KEY_SPACE)
 	key(KEY_W, false)
@@ -125,7 +126,8 @@ func run() -> void:
 	check(absf(first-second) < .03, "Standing and moving use the same jump height")
 	# Travel back to the regular post. Space and E while facing away must
 	# never open upgrades, even with the Warden just behind the player.
-	game.player.position = Vector3(.25, .03, -3.75)
+	game.player.position = game.warden.position + Vector3(-1.15, 0, .45)
+	game.player.position.y = .03
 	game.player.rotation.y = PI * .5
 	await ticks(10)
 	check(game.plan().distance_to(game.warden_plan()) < game.book.warden_radius(), "Inside trading range")

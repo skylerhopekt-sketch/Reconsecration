@@ -43,6 +43,11 @@ func face(index: int) -> void:
 
 
 func walk() -> void:
+	# The interpolation measurement needs a straight, level stretch of
+	# nave, clear of the slope outside the new office.
+	game.player.position = Vector3(0, .03, -2)
+	game.player.rotation = Vector3.ZERO
+	game.player.velocity = Vector3.ZERO
 	var key := InputEventKey.new()
 	key.keycode = KEY_W
 	key.physical_keycode = KEY_W
