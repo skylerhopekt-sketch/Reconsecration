@@ -51,6 +51,11 @@ func route_start(destination: Vector2) -> Vector2i:
 	var start := game._nearest_cell(game.plan())
 	var floor_id := Levels.layer(destination)
 	var below := Levels.below(destination)
+	if game.cellar.inside() and not Levels.cellar(destination):
+		var ladder := game._nearest_cell(game.cellar.EXIT_PLAN)
+		check(not game.grid.get_point_path(start, ladder).is_empty(), "Reach the ladder from %s" % game.plan())
+		stand(game.cellar.HATCH_PLAN)
+		start = game._nearest_cell(game.plan())
 	if game.level != floor_id:
 		var stop := game._nearest_cell(Levels.STOPS[game.level])
 		check(not game.grid.get_point_path(start, stop).is_empty(), "Cannot reach lift from %s" % game.plan())
@@ -65,6 +70,11 @@ func route_start(destination: Vector2) -> Vector2i:
 		game.catacombs._gate = gate
 		game.catacombs._cross()
 		game.catacombs._gate = -1
+		start = game._nearest_cell(game.plan())
+	if Levels.cellar(destination) and not game.cellar.inside():
+		var hatch := game._nearest_cell(game.cellar.HATCH_PLAN)
+		check(not game.grid.get_point_path(start, hatch).is_empty(), "Reach the Nave hatch")
+		stand(game.cellar.EXIT_PLAN)
 		start = game._nearest_cell(game.plan())
 	return start
 
@@ -458,6 +468,7 @@ func run() -> void:
 	for frame in range(12):
 		await physics_frame
 	var book := game.book
+	book.sleep()
 	var total := 0
 	var original := 0
 	for index in range(book.left.size()):
@@ -466,7 +477,7 @@ func run() -> void:
 	check(total > original and total == book.total_pieces() and book.total_left() == total
 			and book.capacity() == 1, "Starting inventory includes the added clutter")
 	check(book.locked(0) and not book.locked(1) and book.locked(2) and book.locked(3), "Shop prerequisites")
-	check(game.points.size() == 132 and game.find_models.size() == 25, "Missing placements")
+	check(game.points.size() == 144 and game.find_models.size() == 25, "Missing placements")
 	check(game.eyes.far > 160 and game.eyes.environment != null, "Missing sky or distant hills")
 	check(game.player.is_on_floor() and game.player.position.distance_to(Temple.START) < .12,
 			"Begin on the trailer office floor")
@@ -479,7 +490,7 @@ func run() -> void:
 	target_stack()
 	# Clear one cluster in every room before finishing any area. Start in
 	# the Sanctuary and end in the eastern cemetery with the nave in between.
-	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 16, 17, 18, 19, 20, 21, 14]
+	var route := [15, 13, 3, 8, 0, 6, 11, 9, 5, 10, 1, 2, 4, 12, 7, 16, 17, 18, 19, 20, 21, 22, 23, 14]
 	for cluster: int in [0, 5, 2, 1, 3, 4]:
 		for room: int in route:
 			var pile := room * book.PILES + cluster
@@ -497,7 +508,7 @@ func run() -> void:
 		if cluster == 0:
 			var midway := Temple.Ledger.new(slot)
 			check(midway.load_game() and midway.masks == book.masks and midway.left == book.left,
-					"Mixed partial progress in all 22 areas failed to reload")
+					"Mixed partial progress in all 24 areas failed to reload")
 	check(count == total and positions.size() == count and book.total_left() == 0, "Incomplete walkthrough")
 	check(extra == total - original and elevated > 0, "All added items and elevated clutter were targeted in place")
 	check(prices.size() == Temple.Ledger.Catalog.PRICES.size(), "Every catalogued item type was priced")
@@ -532,6 +543,6 @@ func run() -> void:
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if errors == 0:
-		print("PASS | 22 areas, 132 piles | %d pieces, %d new, %d elevated | %d kinds | %d Warden sales for %d gold | %d partial, %d trips | 25 finds | upgrades, restoration, save and restart" %
+		print("PASS | 24 areas, 144 piles | %d pieces, %d new, %d elevated | %d kinds | %d Warden sales for %d gold | %d partial, %d trips | 25 finds | upgrades, restoration, save and restart" %
 				[total, extra, elevated, prices.size(), handovers, receipts, partial_sales, voyages])
 	quit(0 if errors == 0 else 1)

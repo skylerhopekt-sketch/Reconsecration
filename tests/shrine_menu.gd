@@ -107,6 +107,9 @@ func _oil() -> void:
 	await key(KEY_LEFT)
 	check(menu.prayer == 0,"Keyboard turns the journal page")
 	await key(KEY_ESCAPE)
+	game.book.pyre.trees[0] = 3
+	game.book.pyre.inherited[0] = true
+	game.olive.refresh()
 	for i in 3:
 		check(game.book.pick_olive(i),"Harvest an olive")
 	check(game.book.press_oil(),"Press one flask for the rite")

@@ -106,8 +106,14 @@ func check_work() -> void:
 
 func run() -> void:
 	await resume()
+	game.book.sleep()
+	game._sunlight()
 	remaining = game.book.total_left()
 	check(game.book.fruit_time.size() == 4 and game.book.equipped == Ledger.HAND, "Four branches and an empty hand")
+	check(not game.orchard.fruit(0).visible and not game.orchard._green[0].visible, "The bound lemon tree is bare")
+	game.book.pyre.trees[1] = 3
+	game.book.pyre.inherited[1] = true
+	game.orchard.refresh()
 	var gate: Vector2i = game._nearest_cell(Vector2(0,-15))
 	for i in 4:
 		await branch(i)

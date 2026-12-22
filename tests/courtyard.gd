@@ -51,6 +51,10 @@ func test_morning(book: Ledger) -> void:
 	check(game.focus_kind == "bed","Bed is reachable")
 	await key(KEY_E)
 	check(book.hours.clock() == "07:00" and game.moon.light_energy > 1 and game.player.is_on_floor(),"Wake on the deck in daylight")
+	check(not game.olive.fruit(0).visible and not game.olive._green[0].visible,"The bound olive tree is bare")
+	book.pyre.trees[0] = 3
+	book.pyre.inherited[0] = true
+	game.olive.refresh()
 	for i in game.olive.TIPS.size():
 		await aim(game.olive.approach(i),game.olive.point(i))
 		check(game.focus_kind == "olive" and game.focus_index == i,"Reach branch %d" % i)
@@ -132,7 +136,7 @@ func test_watch(book: Ledger) -> void:
 	check(not book.ward_lit and not game.lamp.visible and not game.spirits.protects(game.eyes.global_position),"No protection after burnout")
 	game.restart()
 	await settle()
-	check(book.rites.known == ["lord"] and game.olive.fruit(0).visible and game.devotionals.models[0].visible,"Clean restart")
+	check(book.rites.known == ["lord"] and not game.olive.fruit(0).visible and game.devotionals.models[0].visible,"Clean restart")
 
 
 func run() -> void:

@@ -74,7 +74,7 @@ func needed(material: int) -> int:
 	if material < 0 or material >= MATERIALS.size():
 		return 0
 	var missing := -stock[material] - pending[material]
-	if material == Pyre.LUMBER and pyre.informed and pyre.stage == Pyre.Stage.EMPTY:
+	if material == Pyre.LUMBER and pyre.informed and not pyre.donated_wood and pyre.stage == Pyre.Stage.EMPTY:
 		missing += 1
 	for part in PARTS.size():
 		missing += (required(part) - _made(part)) * RECIPES[part][material]
@@ -146,8 +146,9 @@ func read(data: Variant, collected: Array[int]) -> bool:
 		in_transit += pending[material]
 		if pending[material] > bought[material] or in_transit > ORDER_LIMIT:
 			return false
-		var consumed := int(material == Pyre.LUMBER and pyre.stage > Pyre.Stage.EMPTY)
-		var demand := int(material == Pyre.LUMBER and pyre.informed)
+		var provision := material == Pyre.LUMBER and pyre.informed and not pyre.donated_wood
+		var consumed := int(provision and pyre.stage > Pyre.Stage.EMPTY)
+		var demand := int(provision)
 		for part in PARTS.size():
 			var made := _made(part)
 			if made > required(part):

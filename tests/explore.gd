@@ -174,6 +174,9 @@ func run() -> void:
 	game = Scene.instantiate() as Temple
 	game.save_path = "user://explore-%d.json" % Time.get_ticks_usec()
 	root.add_child(game)
+	# Walk the full route in daylight, including the graveyard and roof.
+	game.book.hours.time = 7.0
+	game._sunlight()
 	# The locked sequence is tested independently. Here the player should
 	# be able to cross every threshold while the furniture stays solid.
 	# Traverse the Sanctuary after the automatic conversation. The first

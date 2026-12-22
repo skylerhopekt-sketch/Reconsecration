@@ -89,7 +89,7 @@ const MAIN_ITEMS := [
 const AREAS := [
 	"nave", "hall", "council", "archive", "vestry", "laundry", "hall", "drawing",
 	"music", "bell", "font", "court", "graves", "graves", "graves", "altar",
-	"music", "archive", "bell", "altar", "graves", "font"
+	"music", "archive", "bell", "altar", "graves", "font", "hall", "graves"
 ]
 const GLYPHS := {
 	"shrine":"altar","prayers":"journal","pouch":"bag","field_kit":"kit","ward":"lamp","offering":"altar","offerings":"altar","firepit":"lamp",
@@ -333,7 +333,7 @@ func _beacon() -> void:
 func _bell_marker() -> void:
 	var camera: Camera3D = game.eyes
 	var point: Vector3 = game.ping_point()
-	if Levels.layer(Levels.plan(point)) != game.level or Levels.below(Levels.plan(point)) != _below():
+	if Levels.layer(Levels.plan(point)) != game.level or Levels.below(Levels.plan(point)) != _below() or Levels.cellar(Levels.plan(point)) != _cellar():
 		return
 	point += Vector3.UP*.32
 	if camera.is_position_behind(point):
@@ -366,12 +366,17 @@ func _compass(to_warden: bool) -> void:
 	var destination := 0 if to_warden else Levels.layer(Levels.plan(game.ping_point()))
 	var caption := "%.1f m" % game.guide_distance
 	var target_below := not to_warden and Levels.below(Levels.plan(game.ping_point()))
-	if _below() and not target_below:
+	var target_cellar := not to_warden and Levels.cellar(Levels.plan(game.ping_point()))
+	if _cellar() and not target_cellar:
+		caption += "   ·   Climb to the Nave"
+	elif _below() and not target_below:
 		caption += "   ·   Exit to graveyard"
 	elif destination != game.level:
 		caption += "   ·   Lift to " + Levels.NAMES[destination].to_lower()
 	elif target_below and not _below():
 		caption += "   ·   Mausoleum"
+	elif target_cellar and not _cellar():
+		caption += "   ·   Nave hatch"
 	_label(caption,point.x+28,point.y+5,285,15,PAPER)
 
 
@@ -437,6 +442,10 @@ func _draw() -> void:
 	_inspect_item()
 
 
+func _cellar() -> bool:
+	return game.get("cellar") != null and game.cellar.inside()
+
+
 func _below() -> bool:
 	return game.get("catacombs") != null and game.catacombs.inside()
 
@@ -500,7 +509,7 @@ func _walk() -> void:
 		_label(book.voyage.status(),right-276,84,241,15,BRIGHT if away else PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
 	if game.pickup >= 0:
 		_discovery(right, game.pickup)
-	if not _below() and game.level == 0 and not away and beacon_visible and (load_count > 0 or to_warden) and not handover:
+	if not _below() and not _cellar() and game.level == 0 and not away and beacon_visible and (load_count > 0 or to_warden) and not handover:
 		_beacon()
 	if game.ping_time > 0:
 		_bell_marker()
@@ -1205,7 +1214,10 @@ func _pouch() -> void:
 	var cotton_offer: bool = at_shop and book.informed("cotton") and not book.nile.cotton
 	if cotton_offer:
 		_button(Rect2(p.x+361,p.y+601,248,49),"Cotton balls   ·   %d gold" % book.nile.COTTON_PRICE,"buy_cotton",-1,book.can_spend(book.nile.COTTON_PRICE),true)
-	_label(game.sales if game.sales else hint,p.x+49,p.y+633,300 if cotton_offer else 563,17,GOLD)
+	if at_shop and book.needs_bundle():
+		_button(Rect2(p.x+46,p.y+601,301,49),"Request fire supplies","fire_bundle")
+	else:
+		_label(game.sales if game.sales else hint,p.x+49,p.y+633,300 if cotton_offer else 563,17,GOLD)
 	_button(Rect2(p.x+623,p.y+601,207,49),"Back","back")
 
 
@@ -1255,7 +1267,7 @@ func _kit() -> void:
 		var entry: Array = entries[i]
 		var available := true
 		match entry[1]:
-			"station": available = not _below() and game.level == 0 and not book.voyage.away() and book.levels[3] >= 2
+			"station": available = not _below() and not _cellar() and game.level == 0 and not book.voyage.away() and book.levels[3] >= 2
 			"guide": available = not book.voyage.away()
 			"tools":
 				available = _at_warden()
@@ -2210,6 +2222,9 @@ func _area_list() -> void:
 
 
 func _map() -> void:
+	if _cellar():
+		game.cellar.draw_map(self)
+		return
 	if _below():
 		game.catacombs.draw_map(self)
 		return
@@ -2244,6 +2259,8 @@ func _map() -> void:
 			var source := Rect2((crop.position-sheet.position)/zoom,crop.size/zoom)
 			draw_texture_rect_region(tex,crop,source)
 	_plan_markers(sheet,view)
+	if map_floor == 0 and game.get("cellar"):
+		_plan_pin(sheet,view,game.cellar.HATCH_PLAN,"gate")
 	if map_floor == 0 and game.get("catacombs"):
 		for gate_x in [-8.5,8.5]:
 			_plan_pin(sheet,view,Vector2(gate_x,-36.025),"unlocked" if game.catacombs.unlocked() else "key")
@@ -2288,6 +2305,11 @@ func _map() -> void:
 
 
 func _action(action: String, index: int = -1) -> void:
+	if action == "fire_bundle" and page == "pouch" and _at_warden():
+		if book.emergency_bundle():
+			game.sales = "Supplies set aside for the fire."
+			queue_redraw()
+		return
 	if action.begins_with("pyre_") and page == "firepit":
 		game.firepit.action(action)
 		queue_redraw()

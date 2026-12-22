@@ -296,6 +296,9 @@ func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
 	root.add_child(game)
+	# The shop and cemetery sequence needs uninterrupted outdoor work.
+	game.book.hours.time = 7.0
+	game._sunlight()
 	game.open("walk")
 	var station: Transform3D = game.warden.global_transform
 	check(game.area_at(game.warden_plan()) == 11, "Warden stationed in the courtyard")

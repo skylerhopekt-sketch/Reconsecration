@@ -119,5 +119,25 @@
         0
       ]
     }
+  },
+  {
+    "id": "witch_jars",
+    "kind": "document",
+    "title": "Witchcraft Jars",
+    "byline": "",
+    "date": "",
+    "body": "Baneful Magic\n\nCurses placed underground at the root of trees to hijack trees ability to clean and renew their environment.\n\nTrees with this affliction broadcast that curse throughout the environment, essentially multiplying and boosting that curse.\n\nTrees with this affliction will not produce fruit or healthy oxygen.\n\nBurn the jars in a blessed fire and bless the trees with the archangel Michael prayer to free them.",
+    "placement": {
+      "position": [
+        6.27,
+        0.064,
+        -9.04
+      ],
+      "rotation": [
+        0,
+        -14,
+        0
+      ]
+    }
   }
 ]

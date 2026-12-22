@@ -111,6 +111,8 @@ func _fits(p: Vector2, radius: float) -> bool:
 
 
 func _clear(p: Vector2) -> bool:
+	if Levels.cellar(p):
+		return Levels.cellar_clear(p)
 	if Levels.below(p):
 		return CryptPlan.clear(p)
 	var cell := Vector2i((p / _grid.cell_size).round())
@@ -253,7 +255,7 @@ func nearest(p: Vector2) -> Vector2i:
 			var distance := p.distance_squared_to(at)
 			# Prioritize this floor, then the lift. Survey across the burial
 			# gates only after every accessible surface room is clear.
-			if Levels.below(at) != Levels.below(p):
+			if Levels.below(at) != Levels.below(p) or Levels.cellar(at) != Levels.cellar(p):
 				distance += 20000.0
 			elif Levels.layer(p) != Levels.layer(at):
 				distance = 10000.0 + at.distance_squared_to(Levels.STOPS[Levels.layer(at)])

@@ -11,6 +11,7 @@ const SEPARATION := .49
 const EMPTY := Vector2i(-1, -1)
 const DOCK := .6
 enum Job { SWEEP, DELIVER, RETURN }
+enum Grid { MAIN, CRYPT, CELLAR }
 
 
 class Unit:
@@ -40,7 +41,7 @@ var _units: Array[Unit] = []
 var _passenger: Unit
 var _landing := Vector2.ZERO
 var _nav: AStarGrid2D
-var _grids: Dictionary[bool, AStarGrid2D] = {}
+var _grids: Dictionary[int, AStarGrid2D] = {}
 var _blocked: Array[Vector2i] = []
 var held := -1
 var carried := MeshInstance3D.new()
@@ -155,6 +156,12 @@ func pick_up(index: int) -> bool:
 	return true
 
 
+func _grid_for(p: Vector2) -> int:
+	if Levels.cellar(p):
+		return Grid.CELLAR
+	return Grid.CRYPT if Levels.below(p) else Grid.MAIN
+
+
 func _placement() -> Vector2:
 	if held < 0:
 		return Vector2.INF
@@ -168,7 +175,7 @@ func _placement() -> Vector2:
 	if hit.is_empty() or hit.normal.y < .96:
 		return Vector2.INF
 	var p := Levels.plan(hit.position)
-	if Levels.below(p) != _game.catacombs.inside():
+	if _grid_for(p) != _grid_for(_game.plan()):
 		return Vector2.INF
 	if Levels.layer(p) != _game.level or absf(hit.position.y - Levels.surface(p)) > .12:
 		return Vector2.INF
@@ -231,7 +238,7 @@ func status() -> String:
 
 func in_threshold(door) -> bool:
 	for i in _game.book.robots:
-		if i == held or Levels.below(_units[i].p):
+		if i == held or _grid_for(_units[i].p) != Grid.MAIN:
 			continue
 		var gap: Vector2 = door.offsets(_units[i].p)
 		if gap.x < door.half_width and gap.y < .4:
@@ -252,7 +259,7 @@ func focus() -> int:
 	for i in range(_game.book.robots):
 		if i == held or _units[i] == _passenger or Levels.layer(_units[i].p) != _game.level:
 			continue
-		if Levels.below(_units[i].p) != _game.catacombs.inside():
+		if _grid_for(_units[i].p) != _grid_for(_game.plan()):
 			continue
 		var d := point(i) - eyes.global_position
 		var score := -eyes.global_basis.z.dot(d.normalized())
@@ -299,7 +306,7 @@ func deploy(index: int) -> bool:
 	if index < 0 or index >= _game.book.robots or index == held:
 		return false
 	var here: Vector2 = _game.plan()
-	if Levels.below(here):
+	if _grid_for(here) != Grid.MAIN:
 		return false
 	var unit := _units[index]
 	var previous := unit.area
@@ -332,7 +339,7 @@ func deploy(index: int) -> bool:
 func _eligible(unit: Unit, piece) -> bool:
 	if not piece or not piece.mesh.visible or Levels.layer(piece.p) != Levels.layer(unit.p):
 		return false
-	if Levels.below(piece.p) != Levels.below(unit.p):
+	if _grid_for(piece.p) != _grid_for(unit.p):
 		return false
 	if piece.mesh.position.y - Levels.surface(piece.p) > .08:
 		return false
@@ -362,11 +369,11 @@ func _start_cell(unit: Unit) -> Vector2i:
 
 
 func _cell(p: Vector2) -> Vector2i:
-	if not Levels.below(p):
+	if _grid_for(p) == Grid.MAIN:
 		return _game._nearest_cell(p)
-	# A piece against a tomb can round onto the first solid cell.
+	# A piece against a tomb or cave wall can round onto a solid cell.
 	var base := Vector2i((p / _nav.cell_size).round())
-	if not _nav.is_point_solid(base):
+	if _nav.is_in_boundsv(base) and not _nav.is_point_solid(base):
 		return base
 	var best := base
 	var distance := REACH
@@ -386,15 +393,18 @@ func _prepare_routes(unit: Unit) -> void:
 	for cell in _blocked:
 		_nav.set_point_solid(cell, false)
 	_blocked.clear()
-	var below := Levels.below(unit.p)
+	var floor_grid := _grid_for(unit.p)
 	var grid: AStarGrid2D = _game.grid
-	if not _grids.has(below):
+	if not _grids.has(floor_grid):
 		_nav = AStarGrid2D.new()
 		_nav.region = grid.region
 		_nav.cell_size = grid.cell_size
-		if below:
-			var start := Vector2(-CryptPlan.LONG_WALL,-CryptPlan.SOUTH-CryptPlan.OFFSET)
-			var end := Vector2(CryptPlan.LONG_WALL,-36.-CryptPlan.OFFSET)
+		if floor_grid != Grid.MAIN:
+			var start := Levels.CELLAR_BOUNDS.position
+			var end := Levels.CELLAR_BOUNDS.end
+			if floor_grid == Grid.CRYPT:
+				start = Vector2(-CryptPlan.LONG_WALL,-CryptPlan.SOUTH-CryptPlan.OFFSET)
+				end = Vector2(CryptPlan.LONG_WALL,-36.-CryptPlan.OFFSET)
 			var first := Vector2i((start/grid.cell_size).floor())
 			_nav.region = Rect2i(first, Vector2i((end/grid.cell_size).ceil())-first+Vector2i.ONE)
 		_nav.diagonal_mode = grid.diagonal_mode
@@ -404,13 +414,17 @@ func _prepare_routes(unit: Unit) -> void:
 		for x in range(_nav.region.position.x,_nav.region.end.x):
 			for y in range(_nav.region.position.y,_nav.region.end.y):
 				var cell := Vector2i(x,y)
-				var blocked := not CryptPlan.clear(Vector2(cell)*grid.cell_size) if below else grid.is_point_solid(cell)
+				var blocked: bool
+				match floor_grid:
+					Grid.CRYPT: blocked = not CryptPlan.clear(Vector2(cell)*grid.cell_size)
+					Grid.CELLAR: blocked = not Levels.cellar_clear(Vector2(cell)*grid.cell_size)
+					_: blocked = grid.is_point_solid(cell)
 				if blocked:
 					_nav.set_point_solid(cell)
-		_grids[below] = _nav
-	_nav = _grids[below]
+		_grids[floor_grid] = _nav
+	_nav = _grids[floor_grid]
 	for door in _game.doors._barriers:
-		if below or door.exterior:
+		if floor_grid != Grid.MAIN or door.exterior:
 			continue # Unkeyed gates admit a sweeper on approach.
 		var half := Vector2(door.half_width,.33)
 		_obstacle(door.center, half if door.across_x else Vector2(half.y,half.x))
@@ -466,8 +480,8 @@ func _search(unit: Unit) -> void:
 			var room: int = _game.area_at(piece.p)
 			if cut_off.has(room) or not _free(unit, piece.p):
 				continue
-			var end := _cell(piece.p) if Levels.below(piece.p) else Vector2i((piece.p / _nav.cell_size).round())
-			if _nav.is_point_solid(end):
+			var end := _cell(piece.p) if _grid_for(piece.p) != Grid.MAIN else Vector2i((piece.p / _nav.cell_size).round())
+			if not _nav.is_in_boundsv(end) or _nav.is_point_solid(end):
 				continue
 			var path := _nav.get_point_path(start, end)
 			if path.is_empty():
@@ -487,7 +501,7 @@ func _move(unit: Unit, destination: Vector2, stop: float, dt: float) -> bool:
 		var next := unit.route[unit.next]
 		var direction := next - unit.p
 		var updated := unit.p.move_toward(next, budget)
-		if not Levels.below(updated) and not _game.doors.robot_passage(updated):
+		if _grid_for(updated) == Grid.MAIN and not _game.doors.robot_passage(updated):
 			_place(unit)
 			return false
 		if not _free(unit, updated):
@@ -604,11 +618,19 @@ func _mausoleum(unit: Unit, index: int, below: bool) -> Vector2:
 	return Vector2(gate + (-.5 if index == 0 else .5), -37.5-CryptPlan.OFFSET if below else -35.5)
 
 
+func _hatch(index: int, cellar: bool) -> Vector2:
+	# Separate arrival lanes let two loaded units cross in opposite directions.
+	var landing: Vector2 = _game.cellar.EXIT_PLAN if cellar else _game.cellar.HATCH_PLAN
+	return landing + Vector2(.4 if index == 1 else -.4, 0)
+
+
 func _cross_gate(unit: Unit, exit: Vector2) -> void:
-	# Only the sealed section of the crypt uses a transition. The full
-	# flight of stairs and both approaches are travelled on the grid.
+	# Only the short passage between grids uses a transition. The cellar
+	# hatch is public. The mausoleum still requires the Grave Robber’s Key.
 	unit.release(_game.catacombs.CROSSING)
-	if not _game.catacombs.unlocked() or not _free(unit, exit):
+	if (Levels.below(unit.p) or Levels.below(exit)) and not _game.catacombs.unlocked():
+		return
+	if not _free(unit, exit):
 		return
 	unit.p = exit
 	_place(unit)
@@ -633,7 +655,13 @@ func _travel(unit: Unit, index: int, delta: float) -> void:
 	var here := Levels.layer(unit.p)
 	var there := Levels.layer(target)
 	var below := Levels.below(unit.p)
-	if below != Levels.below(target):
+	var cellar := Levels.cellar(unit.p)
+	if cellar != Levels.cellar(target):
+		target = _hatch(index, cellar)
+		if unit.p.distance_to(target) < .21:
+			_cross_gate(unit, _hatch(index, not cellar))
+			return
+	elif below != Levels.below(target):
 		target = _mausoleum(unit, index, below)
 		if unit.p.distance_to(target) < .21:
 			_cross_gate(unit, _mausoleum(unit, index, not below))

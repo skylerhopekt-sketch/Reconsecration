@@ -21,7 +21,10 @@ func _initialize() -> void:
 	var legacy := snapshot()
 	legacy.rites.erase("nile")
 	check(book._restore(legacy) and not book.nile.cotton and not book.nile.released, "Migrate a pre-cistern v8 game")
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
 	check(book.pick_lemon(0) and book.sell() == Ledger.LEMON_PRICE, "One renewable lemon funds all three purchases")
+	check(book.pick_lemon(1) and book.sell() == Ledger.LEMON_PRICE and book.buy_lantern(), "A second lemon funds the lantern")
 	check(not book.buy_cotton() and not book.fill_bowl(), "Both branches require their own page")
 	check(not book.learn_prayer("oil_blessing") and not book.learn_prayer("water_blessing"), "A fresh book lacks both recipes")
 	check(book.accept_covenant() and not book.buy_cotton(), "The pact leaves a page to pick up")
@@ -30,6 +33,8 @@ func _initialize() -> void:
 	check(not book.informed("anoint") and not book.fill_bowl() and not book.informed("funeral"), "The recipes and Ruqyah are separate discoveries")
 	check(not book.buy_cotton() and not book.toggle_ears(), "One pair only, plain cotton gives no protection")
 	check(book.load_game() and book.rites.spent() == book.nile.COTTON_PRICE, "Reload the cotton receipt")
+	book.pyre.trees[0] = 3
+	book.pyre.inherited[0] = true
 	for i in 6:
 		check(book.pick_olive(i), "Gather olives for two flasks")
 	check(book.press_oil() and book.press_oil(), "Press the two flasks")
@@ -57,19 +62,26 @@ func _initialize() -> void:
 	check(not book.consecrate("water", ["lord"]) and not book.fill_bowl(), "One vessel changes identity")
 	check(not book.pour_bowl() and book.load_game(), "The whole mixture needs a fresh mark")
 	check(book.consecrate("bowl", ["lord"]) and not book.drain_cistern(), "The basin must first be purified")
+	check(book.consecrate("supply:olive_oil:1", ["lord"]) and book.toggle_ward(),
+			"The remaining flask lights the ward")
+	check(book.rites.ward_fuel == 240.0 and book.rites.count("olive_oil") == 0 and book.nile.anointed,
+			"One four-minute flask and a separate flask for the cotton")
 	check(book.toggle_ears() and not book.pour_bowl(), "Cover both ears before pouring")
 	check(book.toggle_ears() and book.pour_bowl() and not book.pour_bowl(), "Pour once")
 	check(book.load_game() and book.nile.purified and not book.rites.marks.has("bowl"), "Basin and spent bowl persist")
 	check(not book.haul_bag() and book.drain_cistern() and not book.drain_cistern(), "Drain once before hauling")
 	check(book.haul_bag() and not book.haul_bag(), "Raise a single bag")
+	book.tick_hours(32.0)
 	check(book.load_game() and book.nile.hauling and not book.toggle_ears(), "Keep protection while hauling across saves")
+	check(book.ward_lit and book.rites.ward_fuel == 208.0, "Save the remaining burn time with the body in hand")
 	check(book.drop_bag() and not book.place_bag() and book.haul_bag(), "Return the bag to the accessible basin")
 	check(book.place_bag() and book.nile.hauled and not book.drop_bag(), "Lay the bag on the bier")
 	check(not book.learn_prayer("ruqyah") and not book.funeral_rites() and book.load_game() and book.nile.hauled, "The body waits until the Ruqyah prayers are found")
 	check(book.archive.discover("nile_funeral") and book.learn_prayer("ruqyah") and book.funeral_rites(), "Ruqyah releases El Naddaha")
 	check(book.load_game() and book.nile.released and not book.funeral_rites(), "Release persists and cannot repeat")
 	check(not book.knots_untied() and book.work_done() == 0, "Cistern progress is independent of cleanup")
-	check(book.total_earned() == Ledger.LEMON_PRICE and book.rites.spent() == 9, "Exact receipts after consumption")
+	check(book.total_earned() == 2 * Ledger.LEMON_PRICE and book.rites.spent() == 9 and book.rites.burned == 1,
+			"Exact receipts after anointing and lighting one ward")
 
 	var damaged := snapshot()
 	damaged.rites.nile.stage = 1.5
@@ -90,11 +102,15 @@ func _initialize() -> void:
 	check(not book._restore(damaged), "Require a flask receipt for anointing")
 	book.reset()
 	check(not book.nile.ears and not book.nile.released and not book.informed("cotton"), "Reset all binding progress")
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
 	check(book.pick_lemon(0) and book.sell() == Ledger.LEMON_PRICE and book.buy_lantern() and book.gold == 0, "Exhaust gold")
 	check(book.accept_covenant() and book.archive.discover("nile_cotton") and not book.buy_cotton(), "The Warden still requires payment")
 	check(book.archive.discover("nile_funeral") and book.archive.discover("nile_oil") and book.save_game() and book.load_game(), "Find Ruqyah before the recipes")
 	check(book.informed("funeral") and book.rites.known.has("ruqyah") and not book.funeral_rites() and not book.fill_bowl(), "A prayer alone cannot bypass the cistern")
 	check(book.pick_lemon(1) and book.sell() == Ledger.LEMON_PRICE and book.buy_cotton(), "Recover from zero on orchard income")
+	book.pyre.trees[0] = 3
+	book.pyre.inherited[0] = true
 	for i in 6:
 		check(book.pick_olive(i), "Strip the tree")
 	for i in 2:

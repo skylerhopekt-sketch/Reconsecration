@@ -122,6 +122,7 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	check(light_ward(game), "Light the ward before carrying the sweeper below")
 	await ticks(5)
 	await crossing()
 	if failures == 0:

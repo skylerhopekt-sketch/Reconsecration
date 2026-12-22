@@ -99,6 +99,7 @@ var basket: Array[int] = [0,0,0,0]
 var workbench := preload("res://scripts/workbench.gd").new()
 var upper := Upper.new()
 var effigies := preload("res://scripts/effigies.gd").new()
+var cellar := preload("res://scripts/cellar.gd").new()
 var catacombs := preload("res://scripts/catacombs.gd").new()
 var naddaha := preload("res://scripts/naddaha.gd").new()
 var coyote := preload("res://scripts/coyote.gd").new()
@@ -126,7 +127,7 @@ var marker_fade := 0.0
 
 
 func plan() -> Vector2:
-	if catacombs.inside():
+	if catacombs.inside() or cellar.inside():
 		return Levels.plan(player.position)
 	return Vector2(player.position.x + level * Levels.STRIDE, -player.position.z)
 
@@ -140,6 +141,8 @@ func world(p: Array) -> Vector3:
 
 
 func area_at(p: Vector2) -> int:
+	if Levels.cellar(p):
+		return Levels.CELLAR_ROOM + int(-p.y-Levels.VAULT_OFFSET >= 5.)
 	if Levels.below(p):
 		return Levels.CRYPT_ROOM + CryptPlan.zone(p)
 	match Levels.layer(p):
@@ -317,7 +320,7 @@ func _ping_label() -> String:
 	var bin := book.stored(ping_id)
 	if bin >= Ledger.ROBOT_BIN:
 		return "Salvage robot %d" % (bin - Ledger.ROBOT_BIN + 1)
-	if bin < 0 and loose.spot(ping_id.x,ping_id.y).y < -5.0:
+	if bin < 0 and Levels.below(Levels.plan(loose.spot(ping_id.x,ping_id.y))):
 		return "Catacombs   ·   " + loose.label(ping_id.x, ping_id.y)
 	return storage.label(bin) if bin >= 0 else loose.label(ping_id.x, ping_id.y)
 
@@ -343,7 +346,7 @@ func _tick_ping(dt: float) -> void:
 		return
 	var t := fmod((PING_SECONDS - ping_time) / 1.35, 1.0)
 	var destination := Levels.plan(ping_point())
-	if book.stored(ping_id) >= 0 or Levels.layer(destination) != level or Levels.below(destination) != catacombs.inside():
+	if book.stored(ping_id) >= 0 or Levels.layer(destination) != level or Levels.below(destination) != catacombs.inside() or Levels.cellar(destination) != cellar.inside():
 		pulse.hide() # The sight marker tracks the handle, even as the drawer slides.
 		return
 	pulse.position = loose.piece(ping_id.x, ping_id.y).position + Vector3.UP * .027
@@ -526,7 +529,7 @@ func ring_bell() -> void:
 	if id == NO_PING:
 		id = _nearest_work(plan())
 	if id == NO_PING:
-		if not catacombs.unlocked() and book.left.slice(Levels.CRYPT_PILE).max() > 0:
+		if not catacombs.unlocked() and book.left.slice(Levels.CRYPT_PILE,Levels.CELLAR_ROOM*6).max() > 0:
 			notify("Recover the Grave Robber’s Key to enter the mausoleums")
 			return
 		notify(key_hint() if book.total_left() > 0 else "The temple is clean   ·   Deliver the last load")
@@ -565,9 +568,13 @@ func _guide() -> void:
 		path.clear()
 		last_goal = -1
 		return
-	if catacombs.inside() != Levels.below(destination):
+	if cellar.inside() and not Levels.cellar(destination):
+		destination = cellar.EXIT_PLAN
+	elif catacombs.inside() != Levels.below(destination):
 		var gate_x := -8.5 if (p.x + destination.x) <= 0 else 8.5
 		destination = Vector2(gate_x, -37.42 - Levels.VAULT_OFFSET if catacombs.inside() else -35.45)
+	elif Levels.cellar(destination) and not cellar.inside():
+		destination = cellar.HATCH_PLAN
 	if Levels.layer(destination) != level:
 		destination = Levels.STOPS[level]
 	var cell := _nearest_cell(p)
@@ -802,6 +809,8 @@ func _ready() -> void:
 	_append_storey(Roof.SITES, 2)
 	for site: Vector2 in CryptPlan.SITES:
 		layout.piles.append([site.x,site.y - Levels.VAULT_OFFSET,.019])
+	for site: Vector2 in cellar.SITES:
+		layout.piles.append([site.x,-site.y-Levels.VAULT_OFFSET,.019])
 	for i in range(Levels.GROUND_ROOMS, book.rooms.size()):
 		layout.order.append(book.rooms[i].id)
 	if layout["piles"].size() != book.left.size():
@@ -837,6 +846,8 @@ func _ready() -> void:
 	firepit.setup(self)
 	add_child(sanshi)
 	sanshi.setup(self)
+	add_child(cellar)
+	cellar.setup(self)
 	add_child(loose)
 	loose.setup(self)
 	add_child(white_candles)
@@ -1041,6 +1052,8 @@ func _wake_after_death(message: String) -> void:
 		book.drop_bag()
 	_end_ping()
 	catacombs.reset()
+	cellar.reset()
+	spirits.reset()
 	naddaha.reset()
 	level = 0
 	_spawn()
@@ -1056,6 +1069,7 @@ func _wake_after_death(message: String) -> void:
 
 func restart() -> void:
 	catacombs.reset()
+	cellar.reset()
 	book.reset()
 	naddaha.reset()
 	coyote.reset()
@@ -1243,7 +1257,7 @@ func toggle_guide() -> void:
 
 
 func order_station() -> void:
-	if catacombs.inside():
+	if catacombs.inside() or cellar.inside():
 		return
 	if mode != "walk":
 		open("walk")
@@ -1350,6 +1364,8 @@ func _completion() -> String:
 		return "Restoration complete   ·   Blood still stains the great bell"
 	if not book.nile.released:
 		return "Restoration complete   ·   The cistern binding remains"
+	if not book.tree_free(0) or not book.tree_free(1):
+		return "Restoration complete   ·   The roots still bear a curse"
 	if not book.sanshi.complete():
 		return "Restoration complete   ·   %d Sanshi still bound" % book.sanshi.cleared.count(false)
 	return "Temple reconsecrated   ·   100%"
@@ -1526,6 +1542,15 @@ func _focus_interaction() -> void:
 	if not focus_paper.is_empty():
 		focus_kind = "document"
 		return
+	if level == 0 and not catacombs.inside():
+		focus_kind = cellar.focus()
+		if focus_kind:
+			return
+		if cellar.inside():
+			focus_index = robots.focus()
+			if focus_index >= 0:
+				focus_kind = "robot"
+			return
 	if level == 0 and firepit.focus():
 		focus_kind = "firepit"
 		return
@@ -1624,12 +1649,15 @@ func _harvest() -> void:
 
 
 func interact() -> void:
-	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs"]:
+	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs","hatch","ladder"]:
 		notify("Set down the robot first")
 		return
 	if focus_kind in ["door","catacombs","lift","storage","bench","bell","warden","document","bed","press","shrine"]:
 		gear.action("turn" if focus_kind in ["door","catacombs"] else "open")
 	match focus_kind:
+		"hatch","ladder","tree","jar":
+			gear.action("turn")
+			cellar.interact(focus_kind)
 		"firepit":
 			firepit.interact()
 		"sanshi","paper","ink":
@@ -1804,11 +1832,13 @@ func _unload_robot() -> void:
 
 
 func prompt() -> String:
-	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs"]:
+	if robots.held >= 0 and focus_kind not in ["door","lift","catacombs","hatch","ladder"]:
 		return "LMB   ·   Set down robot" if robots.can_place() else "Robot in hand   ·   Aim at clear floor"
 	if not book.save_ok:
 		return "Save unavailable   ·   Keep this session open"
 	match focus_kind:
+		"hatch","ladder","tree","jar":
+			return cellar.label(focus_kind)
 		"firepit":
 			return firepit.label()
 		"sanshi","paper","ink":
@@ -2477,7 +2507,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if death_token.tick(delta) or sanshi.tick(delta) or coyote.tick(delta):
 		return
-	if not catacombs.inside() and player.position.y < Levels.HEIGHTS[level] - 2.0:
+	if not catacombs.inside() and not cellar.inside() and player.position.y < Levels.HEIGHTS[level] - 2.0:
 		player.position = START if level == 0 else Levels.point(Levels.STOPS[level], .03)
 		_last_feet = player.position
 		player.velocity = Vector3.ZERO
@@ -2485,7 +2515,8 @@ func _physics_process(delta: float) -> void:
 	doors.tick(delta)
 	loose.motion.step(old if player.is_on_floor() else here, here, delta)
 	robots.tick(delta)
-	spirits.tick(delta,_daylight)
+	if spirits.tick(delta,_daylight):
+		return
 	_tick_ping(delta)
 	var current := area_at(here)
 	if current != area:
@@ -2505,7 +2536,7 @@ func _physics_process(delta: float) -> void:
 			notify("Station permit   ·   Requires Warden II")
 		elif warden.moving:
 			notify("Warden in transit")
-		elif level != 0:
+		elif level != 0 or cellar.inside() or catacombs.inside():
 			notify("The Warden takes ground floor posts only")
 		elif area == book.station:
 			notify("Warden already stationed here")
@@ -2563,7 +2594,7 @@ func _process(delta: float) -> void:
 			marker_fade = maxf(0.0, marker_fade - delta)
 			marker.light_energy = 3.5 * marker_fade
 			marker.visible = marker_fade > 0
-		exterior = move_toward(exterior, 0.0 if catacombs.inside() else (1.0 if level == 2 else smoothstep(-2.0, 2.0, player.position.z)), delta * .68)
+		exterior = move_toward(exterior, 0.0 if catacombs.inside() or cellar.inside() else (1.0 if level == 2 else smoothstep(-2.0, 2.0, player.position.z)), delta * .68)
 		_ambient()
 	if not voices.is_empty():
 		ambience.volume_db = -80.0 if muted else linear_to_db(maxf(.0001, 1.0 - exterior)) - 2.0

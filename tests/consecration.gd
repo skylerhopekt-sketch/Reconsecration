@@ -25,6 +25,9 @@ func _initialize() -> void:
 	old.station = 0
 	check(book._restore(old) and book.station == 11 and book.rites.known == ["lord"], "Migrate an original v8 save")
 	check(not book.toggle_ward() and not book.press_oil(), "No lantern and no olives")
+	check(not book.pick_olive(0), "A cursed tree bears no olives")
+	book.pyre.trees[0] = 3
+	book.pyre.inherited[0] = true
 	check(not book.pick_olive(-1) and not book.pick_olive(6), "Bounds on the tree")
 	check(book.pick_olive(0) and not book.pick_olive(0), "Pick a single fruit")
 	check(book.sleep() == 100.0 and book.hours.clock() == "07:00" and book.sleep() == 0.0, "Sleep until dawn")

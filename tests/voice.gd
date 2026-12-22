@@ -20,15 +20,17 @@ func _listen() -> void:
 	var voice = game.naddaha
 	await walk(8.5,47.1)
 	await walk(20.2,47.1)
-	game.player.rotation.y = PI
+	# Face away so the distant figure can stand outside the cone. Her voice
+	# crosses the rim even while the chapel spirits are held at bay.
+	game.player.rotation.y = 0.
 	game.eyes.rotation.x = -.15
 	await ticks(24)
-	check(voice._spirit.visible and voice._exposure > 0. and not voice.compelled(), "Ordinary light reveals the singer")
+	check(game.book.ward_lit and voice._spirit.visible and voice._exposure > 0. and not voice.compelled(),
+			"The singer appears beyond the ward")
 	check(voice._song.stream is AudioStreamWAV and voice._song.stream.get_length() >= 5., "Generated song is loaded")
 	await walk(20.2,46.05)
 	check(voice._exposure == 0. and not voice._song.playing, "Retreat breaks the call")
 
-	await press(KEY_G)
 	await walk(20.2,47.5)
 	await ticks(8)
 	check(game.book.ward_lit and not voice._spirit.visible, "The ward excludes El Naddaha from the beam")
@@ -45,8 +47,7 @@ func _listen() -> void:
 	await ticks(460)
 	check(not voice.compelled() and not voice._song.playing and voice._plunge == 0., "Cotton breaks the spell")
 	check(game.catacombs.inside() and stopped.distance_to(game.player.position) < .05, "Safe at the rail")
-	await press(KEY_G)
-	check(voice._spirit.visible, "The figure returns beyond an extinguished ward")
+	check(game.book.ward_lit and game.book.rites.burned == 1, "The same ward protects the whole visit")
 
 	var gold: int = game.book.gold
 	check(game.book.toggle_ears(), "Remove ear protection")
@@ -74,6 +75,8 @@ func run() -> void:
 	root.add_child(game)
 	game.open("walk")
 	_prepare(game.book)
+	await press(KEY_G)
+	check(game.book.ward_lit and game.book.rites.ward_flasks() == 0, "The second flask lights the ward")
 	game.player.position = Vector3(8.5,.03,35.45)
 	game.player.rotation.y = PI
 	game.eyes.rotation.x = 0.

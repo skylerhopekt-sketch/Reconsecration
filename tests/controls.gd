@@ -3,6 +3,7 @@ extends SceneTree
 ## -- --screens DIR can additionally capture the menus and searchable furniture.
 
 const Scene := preload("res://temple.tscn")
+const CryptTest := preload("res://tests/catacombs.gd")
 var game
 var slot := "user://controls-%d.json" % Time.get_ticks_usec()
 var errors := 0
@@ -276,6 +277,7 @@ func shop_progression() -> void:
 	# Start a separate progression in the disposable profile after the tour.
 	game.restart()
 	var book = game.book
+	book.sleep()
 	book.gold = 680
 	await face_warden()
 	await key(KEY_E)
@@ -343,6 +345,7 @@ func run() -> void:
 	await capture("Reconsecration-Title.png")
 	check_portraits()
 	game.open("walk")
+	game.book.sleep()
 	await process_frame
 	await process_frame
 	await key(KEY_ESCAPE)
@@ -505,6 +508,8 @@ func run() -> void:
 		await look_from(Vector3(0,.03,22),Vector3(-8.5,1.7,36))
 		await capture("Reconsecration-Graves.png")
 		game.book.claim_find(game.catacombs._key)
+		check(game.book.claim_find(0) and game.book.sell_find(0) == 45 and CryptTest.light_ward(game),
+				"Light a consecrated flask for the underground captures")
 		await look_from(Vector3(-8.5,.03,35.45),Vector3(-8.5,1.62,36.025))
 		game.catacombs.interact(0)
 		for step in 53:

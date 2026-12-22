@@ -43,6 +43,8 @@ func run() -> void:
 	game.save_path = path
 	root.add_child(game)
 	game.open("walk")
+	game.book.sleep()
+	game._sunlight()
 	game.set_physics_process(false)
 	game.set_process(false)
 	var gear = game.gear
@@ -51,6 +53,9 @@ func run() -> void:
 	var shape := hand.mesh as ArrayMesh
 	check(shape.get_blend_shape_name(0)=="Grasp" and shape.get_blend_shape_name(1)=="Cup","Distinct grips")
 	gear.stride(0.,1.)
+	game.book.pyre.trees[1] = 3
+	game.book.pyre.inherited[1] = true
+	game.orchard.refresh()
 	pick(1,2.40)
 	var lemon: MeshInstance3D = game.carried
 	var start := lemon.global_position

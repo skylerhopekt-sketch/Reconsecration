@@ -40,6 +40,22 @@ func press(code: Key, frames := 3) -> void:
 	await ticks(frames)
 
 
+# Navigation tests fund a real flask. El Naddaha's route exercises the
+# workbench, both oil blessings and the G key separately.
+static func light_ward(world) -> bool:
+	var book: Ledger = world.book
+	if not book.lantern and not book.buy_lantern():
+		return false
+	if book.rites.ward_fuel <= 0.0 and book.rites.ward_flasks() == 0:
+		if not book.buy_supply("olive_oil"):
+			return false
+		if not book.consecrate("supply:olive_oil:%d" % book.rites.count("olive_oil"), ["lord"]):
+			return false
+	if not book.ward_lit:
+		world.toggle_ward()
+	return book.ward_lit and book.rites.ward_fuel > 0.0
+
+
 func walk(x: float, z: float) -> void:
 	var goal := Vector2(x,z)
 	var pos: Vector2 = Vector2(game.player.position.x,game.player.position.z)
@@ -63,6 +79,7 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	game.book.sleep()
 	var crypt = game.catacombs
 	game.player.position = Vector3(-8.5,.03,35.45)
 	game.player.rotation.y = 0
@@ -90,6 +107,7 @@ func run() -> void:
 	check(game.book.sell_find(index) > 0 and crypt.unlocked(), "Selling the key retains access")
 	var restored := Ledger.new(slot)
 	check(restored.load_game() and restored.sold[index] and restored.discovered(index), "Save keeps discovery after sale")
+	check(light_ward(game), "The sale funds a lantern and one consecrated flask")
 	game.player.position = Vector3(-8.5,.03,35.45)
 	game.player.rotation.y = PI
 	game.eyes.rotation.x = 0.
@@ -101,6 +119,9 @@ func run() -> void:
 		check(absf(game.player.position.y + 13) < .03, "Descend west stairs")
 		await press(KEY_M)
 		check(game.mode == "map", "Underground map")
+		var fuel: float = game.book.rites.ward_fuel
+		await ticks(15)
+		check(game.book.ward_lit and game.book.rites.ward_fuel == fuel, "Reading the map preserves ward fuel")
 		await process_frame
 		await press(KEY_ESCAPE)
 		# Complete a circuit of the two galleries before entering the chapel.
@@ -125,7 +146,7 @@ func run() -> void:
 		game.player.rotation.y = PI
 		await ticks(2)
 		await press(KEY_E,55)
-		check(crypt.inside(), "Return through east gate")
+		check(crypt.inside() and game.book.ward_lit and game.book.rites.burned == 1, "Return with the same ward")
 	game.restart()
 	await ticks(6)
 	check(not crypt.inside() and not crypt.unlocked() and game.moon.visible, "New game closes both gates")

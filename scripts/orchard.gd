@@ -8,6 +8,47 @@ const BRANCHES := [
 const REACH := 2.55
 static var _model: ArrayMesh
 
+# Keep the original grain and branch geometry. The seal runs through the
+# lower bark, then a wave of warm light lifts it from the roots to the crown.
+const BLIGHT := """
+shader_type spatial;
+uniform float release_amount = 0.0;
+varying vec3 wood;
+void vertex() {
+	wood = VERTEX;
+}
+void fragment() {
+	float front = release_amount * 7.0 - 0.55;
+	float dark = smoothstep(front - 0.27, front + 0.27, wood.y);
+	float thread = wood.y * 13.0 + 4.0 * wood.x + 1.6 * sin(wood.z * 17.0 + wood.y * 3.0)
+		+ 0.57 * sin(wood.x * 31.0 + wood.y * 12.0);
+	float vein = 1.0 - smoothstep(0.04, 0.18, abs(sin(thread)));
+	vein *= (1.0 - smoothstep(1.25, 2.2, wood.y)) * (0.65 + 0.2 * sin(2.3 * TIME - wood.y * 4.2));
+	ALBEDO = mix(COLOR.rgb, COLOR.rgb * 0.25 + vec3(0.024, 0.009, 0.018), dark);
+	EMISSION = dark * vein * vec3(0.74, 0.037, 0.014)
+		+ vec3(0.84, 0.46, 0.12) * 3.0 * dark * (1.0 - dark);
+	ROUGHNESS = 0.93;
+}
+"""
+
+const UNFURL := """
+shader_type spatial;
+uniform float release_amount = 0.0;
+varying float growth;
+void vertex() {
+	vec3 stem = vec3(UV, UV2.x);
+	float delay = stem.y * 0.08 + 0.12 * UV2.y;
+	growth = smoothstep(delay, delay + 0.35, release_amount);
+	VERTEX = mix(stem, VERTEX, growth);
+	VERTEX.y += 0.4 * length(VERTEX.xz - stem.xz) * sin(3.14159 * growth);
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.54;
+	EMISSION = vec3(0.31, 0.18, 0.035) * sin(3.14159 * growth);
+}
+"""
+
 
 static func _start(rough: float, glow := Color.BLACK) -> SurfaceTool:
 	var coat := StandardMaterial3D.new()
@@ -120,6 +161,36 @@ var _game
 var plucking := -1
 var _ripe: Array[MeshInstance3D] = []
 var _green: Array[MeshInstance3D] = []
+var _tree_index := 1
+var _trunk := StaticBody3D.new()
+var _bark := MeshInstance3D.new()
+var _crown := MeshInstance3D.new()
+var _blight := ShaderMaterial.new()
+var _unfurl := ShaderMaterial.new()
+var _health := -1
+var _release: Tween
+
+
+func rite_point() -> Vector3:
+	return global_position + Vector3.UP * 1.15
+
+
+func rite_approach() -> Vector3:
+	return global_position + Vector3(0, .03, 1.70)
+
+
+func rite_focus() -> bool:
+	if _game.level != 0 or _game.book.tree_free(_tree_index):
+		return false
+	var eye: Camera3D = _game.eyes
+	var start := eye.global_position
+	if Vector2(start.x - global_position.x, start.z - global_position.z).length_squared() > 2.7 * 2.7:
+		return false
+	# The aim point lies inside the trunk. Check the first collider on the
+	# reticle ray so the cemetery fence can still obstruct the rite.
+	var query := PhysicsRayQueryParameters3D.create(start, start - eye.global_basis.z * 2.7,
+		1, [_game.player.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query).get("collider") == _trunk
 
 
 func point(i: int) -> Vector3:
@@ -136,7 +207,7 @@ func fruit(i: int) -> MeshInstance3D:
 
 
 func focus() -> int:
-	if _game.level != 0 or _game.eyes.global_position.distance_squared_to(position) > 30.0:
+	if _game.level != 0 or _health != 1 or _game.eyes.global_position.distance_squared_to(position) > 30.0:
 		return -1
 	var eye: Camera3D = _game.eyes
 	var aim := -eye.global_basis.z
@@ -159,9 +230,32 @@ func focus() -> int:
 
 
 func refresh() -> void:
+	_refresh_tree(_game.book.fruit_time)
+
+
+func _refresh_tree(timers: Array) -> void:
+	var healthy: bool = _game.book.tree_free(_tree_index)
+	if _health != int(healthy):
+		var returning := _health == 0 and healthy
+		_health = int(healthy)
+		if _release and _release.is_valid():
+			_release.kill()
+		_crown.visible = healthy
+		_progress(0.0 if returning or not healthy else 1.0)
+		if returning:
+			_release = create_tween()
+			_release.tween_method(_progress, 0.0, 1.0, 1.65)
 	for i in _ripe.size():
-		_ripe[i].visible = _game.book.fruit_time[i] <= 0.0
-		_green[i].visible = i != plucking and not _ripe[i].visible
+		_ripe[i].visible = healthy and timers[i] <= 0.0
+		_green[i].visible = healthy and i != plucking and not _ripe[i].visible
+
+
+func _progress(amount: float) -> void:
+	_blight.set_shader_parameter("release_amount", amount)
+	_unfurl.set_shader_parameter("release_amount", amount)
+	# Return to the original materials when the animation is over.
+	_bark.material_override = _blight if amount < 1.0 else null
+	_crown.material_override = _unfurl if amount < 1.0 else null
 
 
 func setup(game) -> void:
@@ -188,24 +282,23 @@ func setup(game) -> void:
 		green.position = ripe.position + Vector3.UP * .081
 		_green.append(green)
 		add_child(green)
-	refresh()
 	_trunk_collision(game.grid)
 	_grow()
 	_sunlight()
+	refresh()
 
 
 func _trunk_collision(grid: AStarGrid2D) -> void:
 	# Reserve only the trunk and exposed roots. The paved crosswalk passes
 	# under the fruiting branches, south of the planting strip.
-	var body := StaticBody3D.new()
 	var shape := CylinderShape3D.new()
 	var collider := CollisionShape3D.new()
 	shape.radius = .31
 	shape.height = 2.55
 	collider.shape = shape
-	body.position.y = shape.height * .5
-	body.add_child(collider)
-	add_child(body)
+	_trunk.position.y = shape.height * .5
+	_trunk.add_child(collider)
+	add_child(_trunk)
 	var at := Vector2(position.x, -position.z)
 	var mid := Vector2i((at / grid.cell_size).round())
 	var margin := shape.radius + .33
@@ -297,17 +390,31 @@ func _grow() -> void:
 				var aim := Vector3(cos(angle)*.4+.155, _rng.randf_range(-.09,.34), sin(angle)*.4)
 				_spray(origin, aim)
 	_spray(leader[-1],Vector3(.54,.16,-.07))
-	var mesh := ArrayMesh.new()
+	_finish_tree("Citrus")
+
+
+func _finish_tree(label: String) -> void:
 	_wood.index()
-	_wood.commit(mesh)
 	_greenery.index()
-	_greenery.commit(mesh)
-	var tree := MeshInstance3D.new()
-	tree.name = "Citrus"
-	tree.mesh = mesh
-	add_child(tree)
+	_bark.name = label
+	_bark.mesh = _wood.commit()
+	_crown.name = "Leaves"
+	_crown.mesh = _greenery.commit()
+	add_child(_bark)
+	add_child(_crown)
+	_blight.shader = Shader.new()
+	_blight.shader.code = BLIGHT
+	_unfurl.shader = Shader.new()
+	_unfurl.shader.code = UNFURL
 	_wood = null
 	_greenery = null
+
+
+func _blade(base: Vector3, tip: Vector3, across: Vector3, tint: Color) -> void:
+	# Every vertex of a leaf grows from its own attachment on the twig.
+	_greenery.set_uv(Vector2(base.x, base.y))
+	_greenery.set_uv2(Vector2(base.z, fposmod(base.x * 13.0 + base.y * 7.0, 1.0)))
+	_leaf(_greenery, base, tip, across, tint)
 
 
 func _limb(path: PackedVector3Array, radii: Array, sides: int) -> void:
@@ -351,4 +458,4 @@ func _spray(origin: Vector3, growth: Vector3) -> void:
 		var blade := (axis + growth*.71).normalized()
 		var across := Vector3.UP.cross(blade).normalized().rotated(blade, _rng.randf_range(-.69,.69))
 		var tint := Color("234e2f").lerp(Color("94aa48"),_rng.randf_range(.015,.65))
-		_leaf(_greenery,base,base+blade*length,across*length*.217,tint)
+		_blade(base,base+blade*length,across*length*.217,tint)

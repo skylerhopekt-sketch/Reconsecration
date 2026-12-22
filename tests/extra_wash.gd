@@ -101,12 +101,19 @@ func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = path
 	root.add_child(game)
+	# Begin the long cemetery circuit at dawn.
+	game.book.hours.time = 7.0
+	game._sunlight()
 	game.open("walk")
 	await surfaces()
 	# Isolate the two manual clappers from the periodic peal. The physical
 	# scrub and the cursed peal are exercised together in death_token.gd.
 	var book = game.book
-	check(book.claim_find(0) and book.sell_find(0) == 45 and book.pick_lemon(0) and book.sell() == 15,"Fund the kit")
+	check(book.claim_find(0) and book.sell_find(0) == 45,"Sell the portrait")
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
+	game.orchard.refresh()
+	check(book.pick_lemon(0) and book.sell() == 15,"Fund the kit")
 	check(book.take_kit() and book.wash_bell(),"Lift the curse before timing manual strokes")
 	game.death_token.reset()
 	await bells()

@@ -10,15 +10,25 @@ Aim at a paper and press **E**. The sheet opens over the dimmed room. Select ear
 
 ## The courtyard firepit
 
-**A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the first step and lets the Warden supply one extra unit of lumber. The prayer is a separate discovery.
+**A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the firepit, adds one measure of lumber to the order allowance and unlocks the Warden’s emergency supplies for players who cannot afford the missing materials. The ring takes one measure of lumber and one flask of consecrated olive oil. The prayer is a separate discovery.
 
 ## Prayer to St. Michael the Archangel
 
-The sheet marked `michael` rests on the Vestry dresser above the fourth key. Reading it adds the complete prayer to the journal and the list of prayers at the trailer shrine. It can be used alone or alongside another prayer. Its mark carries no additional power.
+The sheet marked `michael` rests on the Vestry dresser above the fourth key. Key 3 opens the room. Reading the page adds the complete prayer to the journal and the list at the trailer shrine. An ordinary item can bear this prayer alone or alongside others. The mark grants no additional bonus. Reciting it at the lit firepit consecrates the fire. Reciting it at a tree after burning its jar restores that tree.
+
+## Witchcraft Jars
+
+| ID | Title | Placement and purpose |
+| --- | --- | --- |
+| `witch_jars` | Witchcraft Jars | A sealed sheet on the ladder hatch in the Nave’s east aisle, room 0. Reading it allows Fague to take the two buried jars. |
+
+The sheet rests at world coordinates `[6.27, 0.064, -9.04]`, just west of the hatch center. Keep its seal visible from the aisle. A player must be able to read it and reach the ladder before the trees bear fruit. Keep the approach clear of the hungry shrine.
+
+The ladder leads to the Temple Basement (22). The south arch opens into the Root Cavern (23). Each jar occupies a separate quest slot. The [route map](Knot.md#the-two-witchcraft-jars) follows each jar from its roots to the courtyard fire, then back to the matching tree for the final prayer. A single copy of St. Michael’s prayer serves the fire and both trees.
 
 ## Three documents for the Sanshi
 
-These pages in [documents.json](../assets/documents.json) form an independent branch of [the puzzle map](Knot.md#the-three-sanshi-shrines). Keep the prayer and the recipe on separate sheets. Players may reach the Scriptorium first by lift.
+These pages in [documents.json](../assets/documents.json) teach the [Sanshi rite](Knot.md#the-three-sanshi-shrines). Keep the prayer and the recipe on separate sheets. Players may reach the Scriptorium first by lift.
 
 | ID | Title | Placement and purpose |
 | --- | --- | --- |
@@ -26,7 +36,7 @@ These pages in [documents.json](../assets/documents.json) form an independent br
 | `fu_recipe` | Daoist Fu Charm | On the Archive floor beyond the second brass lock. Discovery opens the workbench recipe and both material supplies. |
 | `fu_prayer` | Consecration of a Fu Charm | On the Scriptorium floor beyond the Choir Gallery. Reading it adds the prayer to **P** and enables consecration. |
 
-Keep each sheet within reach before the shrine on its floor has been cleared. The player can carry an olive or lemon for safe passage. The full quest takes three sheets of yellow paper, three portions of red cinnabar ink and three pieces of fruit. One learned prayer serves all three charms.
+Keep each sheet within reach before the shrine on its floor has been cleared. The trees start barren. Once either recovers, the player can carry an olive or lemon for safe passage. The full quest takes three sheets of yellow paper, three portions of red cinnabar ink and three pieces of fruit. One learned prayer serves all three charms.
 
 ## Appalachian Death Token
 
@@ -36,7 +46,9 @@ The Music Room warning lives in [documents.json](../assets/documents.json) under
 
 The [puzzle map](Knot.md#four-pages-for-el-naddaha) gives the location and purpose of each entry in [nile.json](../assets/nile.json). The sanctuary dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist** are complete. The Bell Chamber manuscript uses the stable ID `nile_funeral`. After discovery, players can read it through the journal (**J**) or the prayer book (**P**).
 
-The oil sheet (`nile_oil`) teaches **Consecration of Olive Oil**. The water sheet (`nile_water`) teaches **Consecration of Water**. Each sheet pairs its workbench instructions with the corresponding prayer. Discovery adds the recipe and the full prayer to the workbench’s **Recipes** tab. The author’s recipe prose and lore remain open for revision. Keep the ID, placement and prayer with each sheet when editing the recipe text.
+The oil sheet (`nile_oil`) teaches **Consecration of Olive Oil**. The water sheet (`nile_water`) teaches **Consecration of Water**. Each sheet pairs its workbench instructions with the corresponding prayer. Discovery adds the recipe and the full prayer to the workbench’s **Recipes** tab. Keep the ID, placement and prayer with each sheet when editing the recipe text.
+
+Plan for **two consecrated flasks** on the cistern route. One anoints the cotton against El Naddaha’s voice. The other powers the lantern ward against hunting apparitions for 240 seconds. The Warden sells oil before the trees recover, and the trailer shrine can bless it with the Lord’s Prayer from the start.
 
 Coyote’s [dialogue](../assets/coyote.json) is separate. The accepted bargain reveals the first sheet. Taking that sheet reveals the recipes in the Nave and the Archive, and the prayers near the far end of the Bell Chamber. A player who heeds the warning can collect the prayers before washing the bell.
 

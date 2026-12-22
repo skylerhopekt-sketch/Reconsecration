@@ -4,11 +4,14 @@ const Levels := preload("res://scripts/levels.gd")
 const CENTER := Vector3(-13.25,0,5.25)
 const TABLE := Vector3(-15.75,0,4.75)
 const Model := preload("res://scripts/firepit_model.gd")
+const JAR := -2
+const ROOTS := ["Olive","Lemon"]
 const VERBS := ["Lay the lumber","Light with consecrated oil","Recite the prayer"]
 var model := Model.new()
 var _game
 var _candidates: Array[Vector2i] = []
 var _index := 0
+var _prayer_at := CENTER
 var _recitation := 0.
 var _verses := PackedStringArray()
 
@@ -106,6 +109,9 @@ func interact() -> void:
 		return
 	_candidates.clear()
 	_index = 0
+	for i in 2:
+		if book.pyre.trees[i] == book.Pyre.Tree.CARRIED:
+			_candidates.append(Vector2i(JAR,i))
 	for id: Vector2i in book.cargo:
 		if book.cursed(id):
 			if id == book.hand:
@@ -127,9 +133,7 @@ func action(command: String) -> void:
 				_game.play("stone1" if book.pyre.stage == 1 else "ignite",-4,.91)
 				return
 			_game.back()
-			_game.play("bell",-9,.89)
-			_verses = str(book.archive.find("michael").body).split("\n",false)
-			_recitation = .001
+			recite(CENTER)
 		"pyre_prev","pyre_next":
 			if _candidates.size() > 1:
 				_index = posmod(_index+(1 if command == "pyre_next" else -1),_candidates.size())
@@ -137,6 +141,13 @@ func action(command: String) -> void:
 			if _candidates.is_empty():
 				return
 			var id := _candidates[_index]
+			if id.x == JAR:
+				if book.burn_jar(id.y):
+					_game.back()
+					model.consume()
+					_game.play("ignite",-3,.8)
+					_game.notify("Jar reduced to ash   ·   Bless the "+ROOTS[id.y].to_lower()+" tree with St. Michael’s prayer",4.)
+				return
 			var title: String = book.title(id)
 			if not book.burn_curse(id):
 				return
@@ -150,6 +161,13 @@ func action(command: String) -> void:
 			_game.notify(_game._completion() if book.completed else title+"   ·   Reduced to ash")
 
 
+func recite(at: Vector3) -> void:
+	_prayer_at = at
+	_game.play("bell",-9,.89)
+	_verses = str(_game.book.archive.find("michael").body).split("\n",false)
+	_recitation = .001
+
+
 func _process(delta: float) -> void:
 	if not _game or _game.mode not in ["walk","firepit"]:
 		return
@@ -157,7 +175,7 @@ func _process(delta: float) -> void:
 		model.animate(delta)
 	if _recitation > 0. and _game.mode == "walk":
 		_recitation += delta
-		if _recitation >= 16. or _game.player.position.distance_to(CENTER) > 6.:
+		if _recitation >= 16. or _game.player.position.distance_to(_prayer_at) > 6.:
 			_recitation = 0.
 
 
@@ -185,7 +203,7 @@ func draw(hud) -> void:
 	var height := 674. if prayer else 514.
 	var p: Vector2 = hud._window("A Fire for Cursed Things",804,height)
 	var mid := p.x+402.
-	var counts := [book.restore.stock[0],book.rites.ward_flasks(),int(known)]
+	var counts := [book.restore.stock[0]+int(book.pyre.donated_wood),book.rites.ward_flasks()+int(book.pyre.donated_oil),int(known)]
 	var labels := ["Lumber","Consecrated olive oil","St. Michael"]
 	for i in 3:
 		var x := mid+241.*(i-1)
@@ -209,6 +227,8 @@ func draw(hud) -> void:
 		var steps := ["Lay one measure of lumber in the ring.","Light the wood with one flask of consecrated oil.","Find the prayer on the Vestry dresser."]
 		var hints := ["Reclaim lumber at the workbench or order it through the Warden.","Consecrate olive oil at the trailer shrine.","The third brass key opens the Vestry."]
 		hud._center(steps[stage],mid,p.y+305,711,24,hud.IVORY,hud.serif)
+		if book.needs_bundle():
+			hints[stage] = "Ask the Warden for fire supplies in the supply pouch."
 		hud._center(hints[stage],mid,p.y+344,711,17,hud.GOLD)
 	hud._rule(p.x+46,p.y+height-122,712)
 	hud._button(Rect2(mid-272,p.y+height-94,192,49),"Leave","back")
@@ -221,19 +241,21 @@ func _burn_menu(hud) -> void:
 	var mid := p.x+362
 	if _candidates.is_empty():
 		hud._badge("lamp",Vector2(mid,p.y+201),53,hud.GOLD)
-		hud._center("Bring a black candle or spent tapers.",mid,p.y+307,621,23,hud.IVORY,hud.serif)
+		hud._center("Bring a root jar, black candle or spent tapers.",mid,p.y+307,621,23,hud.IVORY,hud.serif)
 		hud._center("Untie sacks before burning their contents.",mid,p.y+344,621,17,hud.GOLD)
 		hud._button(Rect2(mid-120,p.y+394,240,50),"Leave","back")
 		return
 	var id := _candidates[_index]
-	var title := "Black candle" if book.kind(id) == "Candle" else "Spent black tapers"
-	hud._badge(book.kind(id),Vector2(mid,p.y+181),53,hud.GOLD)
+	var jar := id.x == JAR
+	var title: String = ROOTS[id.y]+" root jar" if jar else ("Black candle" if book.kind(id) == "Candle" else "Spent black tapers")
+	hud._badge("lamp" if jar else book.kind(id),Vector2(mid,p.y+181),53,hud.GOLD)
 	hud._center(title,mid,p.y+268,430,25,hud.IVORY,hud.serif)
-	var source := "In hand" if book.hand == id else "Bag slot %d" % (book.cargo.find(id)+1)
+	var source := "Witchcraft jar" if jar else ("In hand" if book.hand == id else "Bag slot %d" % (book.cargo.find(id)+1))
 	hud._center("%s    ·    %d / %d" % [source,_index+1,_candidates.size()],mid,p.y+301,480,17,hud.GOLD)
 	if _candidates.size() > 1:
 		hud._button(Rect2(p.x+55,p.y+168,152,44),"Previous","pyre_prev")
 		hud._button(Rect2(p.x+517,p.y+168,152,44),"Next","pyre_next")
-	hud._center("Burning destroys this item permanently. You forgo %d gold." % book.value(id),mid,p.y+356,625,18,hud.PAPER)
+	var hint := "Bless the tree after the glass has melted." if jar else "Burning destroys this item permanently. You forgo %d gold." % book.value(id)
+	hud._center(hint,mid,p.y+356,625,18,hud.PAPER)
 	hud._button(Rect2(mid-273,p.y+395,220,51),"Keep it","back")
 	hud._button(Rect2(mid-35,p.y+395,308,51),"Burn in the fire","pyre_burn",-1,true,true)

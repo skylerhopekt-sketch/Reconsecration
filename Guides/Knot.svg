@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="2285" viewBox="0 0 1360 2285" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="2860" viewBox="0 0 1360 2860" role="img" aria-labelledby="title desc">
   <title id="title">The knot · Reconsecration</title>
-  <desc id="desc">Read the eight brass keys in order on the left. The Music Room holds the Death Token warning. Keep still when the eye opens and the bell tolls, then advance in the quiet. Coyote’s altar page reveals two recipes and the Ruqyah prayers. Follow the cotton, water and grave key branches on the right. The Archive holds the Fu recipe and yellow paper. The Scriptorium holds the prayer and red cinnabar ink. Read Daoist Sanshi in the Nave. Offer a lemon or olive with a hidden charm at each shrine. Restore the temple, wash the great bell, clear all three shrines and release El Naddaha. Read the firepit instructions, lay lumber, light with consecrated oil, then recite the prayer on the Vestry dresser. The firepit and white candles are optional.</desc>
+  <desc id="desc">The eight brass keys lead to the Music Room warning and the Bell Chamber prayers. Stillness permits the crossing. Coyote's page opens the recipes for the cistern. Protect both ears, bless a second flask for the ward, purify and drain the water, then carry the victim west for Ruqyah. St. Michael’s prayer on the Vestry dresser blesses the fire and each tree. Read Witchcraft Jars at the Nave hatch, descend into the Temple Basement and pass south into the Root Cavern. Burn the jars separately and pray at both matching trunks. One freed tree can supply all three concealed Fu Charm offerings. Complete the restoration, free both trees, cleanse the bell, drive out the Sanshi and release El Naddaha.</desc>
   <style>
     text { fill:#193934; font-family:Arial,Helvetica,sans-serif; }
     .folio { font-size:16px; font-weight:700; letter-spacing:3px; fill:#efcd8c; }
@@ -16,13 +16,13 @@
     .rule { stroke:#d8ceb8; stroke-width:1.4; }
     .white { fill:#fffaf0; }
   </style>
-  <rect width="1360" height="2285" fill="#faf7ed"/>
+  <rect width="1360" height="2860" fill="#faf7ed"/>
   <path d="M0 0h1360v155H0Z" fill="#143b37"/>
   <path d="M0 151h1360" stroke="#c69148" stroke-width="7"/>
   <g id="masthead">
     <text x="60" y="46" class="folio">RECONSECRATION  /  DESIGN MAP</text>
     <text x="57" y="120" class="white" style="font: bold 72px Georgia,serif">The knot</text>
-    <text x="440" y="111" class="white" font-size="24">Eight keys · The great bell · El Naddaha · The Sanshi</text>
+    <text x="405" y="111" class="white" font-size="23">Eight keys · The jars · The Sanshi · The bell · El Naddaha</text>
     <g transform="translate(1051 77)" stroke="#efcd8c" fill="none" stroke-width="4">
       <path d="M82 -6H254V8H243V29H226V17H214V29H198V8H82Z"/>
       <path d="M101 -11V13M113 -11V13"/>
@@ -75,7 +75,8 @@
       <text x="114" y="-2" class="title">Archive files</text>
       <text x="114" y="23" class="minor">Upper drawer</text>
       <path d="M317 0h32m-8-8 8 8-8 8" class="brass"/>
-      <text x="370" y="7" class="title">Vestry</text>
+      <text x="370" y="-2" class="title">Vestry</text>
+      <text x="370" y="23" class="minor">St. Michael’s prayer</text>
       <path d="M114 41H588" class="rule"/>
     </g>
     <g transform="translate(0 611)">
@@ -129,10 +130,10 @@
   </g>
   <g id="restoration">
     <text x="60" y="1015" class="heading">Restore the temple</text>
-    <text x="60" y="1057" class="body">Use the lift for the gallery and roof. Reach all</text>
-    <text x="60" y="1086" class="body">three vaults through either mausoleum.</text>
-    <text x="60" y="1131" class="title">2,684 pieces · 157 washes · 36 repairs</text>
-    <text x="60" y="1164" class="body">Sell or reclaim the last of the salvage.</text>
+    <text x="60" y="1057" class="body">Lift to gallery and roof · Nave hatch to roots</text>
+    <text x="60" y="1086" class="body">Either mausoleum leads to the three vaults.</text>
+    <text x="60" y="1131" class="gate">2,804 pieces · 157 washes · 36 repairs</text>
+    <text x="60" y="1164" class="minor">Settle cargo · 24 rooms · 144 piles · 4,008 points</text>
   </g>
   <g id="preparations">
     <text x="660" y="298" class="heading">Prepare for the descent</text>
@@ -143,11 +144,11 @@
     <text x="679" y="435" class="gate">Nave · oil recipe</text>
     <text x="679" y="476" class="body">
       <tspan x="679">Warden’s cotton · 2 gold</tspan>
-      <tspan x="679" dy="28">Press three olives or</tspan>
-      <tspan x="679" dy="28">buy oil for 8 gold.</tspan>
-      <tspan x="679" dy="28">Bless oil at the bench.</tspan>
+      <tspan x="679" dy="28">Bless two flasks of oil.</tspan>
       <tspan x="679" dy="28">Press I to anoint and</tspan>
       <tspan x="679" dy="28">equip the cotton.</tspan>
+      <tspan x="679" dy="28">Use the other flask for</tspan>
+      <tspan x="679" dy="28">the lantern ward (G).</tspan>
     </text>
     <text x="994" y="401" class="title">Prepare the bowl</text>
     <text x="994" y="435" class="gate">Archive · water recipe</text>
@@ -169,7 +170,7 @@
     <path d="M678 872V1139" class="river"/>
     <g transform="translate(0 872)">
       <path fill="#116663" d="M678 -12 690 0 678 12 666 0Z"/>
-      <text x="709" y="2" class="gate">Altar dossier · ears protected</text>
+      <text x="709" y="2" class="gate">Altar dossier · ears protected · ward lit</text>
       <text x="709" y="30" class="body">Pour the consecrated bowl into the cistern.</text>
     </g>
     <g transform="translate(0 961)">
@@ -211,7 +212,57 @@
       <tspan x="701" dy="31">click to wash away the eye and its curse.</tspan>
     </text>
   </g>
-  <g id="sanshi">
+  <g id="firepit">
+    <rect x="120" y="1488" width="1120" height="264" rx="8" fill="#efe5cb"/>
+    <g transform="translate(173 1530)">
+      <path d="M-21 18Q-28 1-10-10Q-14 0-6 1Q-1-9-6-26Q15-16 12-1Q17-3 19-9Q29 14 11 21Q1 25-10 21Z" fill="#9a4027"/>
+      <path d="M-8 17Q-11 9-2 2L1-9Q13 8 6 17Q0 22-8 17Z" fill="#fbdf8b"/>
+      <path d="M-26 25H26" class="brass"/>
+    </g>
+    <text x="220" y="1543" class="heading">The courtyard firepit</text>
+    <text x="1209" y="1538" class="label" text-anchor="end">THE THIRD LOCK</text>
+    <text x="153" y="1584" class="body">Read A Fire for Cursed Things on the little table by the trailer steps. Press E at the stone ring.</text>
+    <g text-anchor="middle">
+      <rect x="153" y="1606" width="295" height="86" rx="6" fill="#fffaf0"/>
+      <rect x="524" y="1606" width="312" height="86" rx="6" fill="#fffaf0"/>
+      <rect x="912" y="1606" width="295" height="86" rx="6" fill="#143b37"/>
+      <text x="300" y="1640" class="title">Lay one lumber</text>
+      <text x="300" y="1671" class="minor">Reclaim or order it</text>
+      <text x="680" y="1640" class="title">Light the wood</text>
+      <text x="680" y="1671" class="minor">One flask of consecrated oil</text>
+      <text x="1059" y="1640" class="title white">Recite St. Michael</text>
+      <text x="1059" y="1671" class="minor white">Prayer on Vestry dresser</text>
+      <path class="brass" d="M448 1649H511m-10-8 10 8-10 8M836 1649H899m-10-8 10 8-10 8"/>
+      <text x="680" y="1730" class="minor">If you cannot afford the missing supplies, the Warden can send them straight to the pit.</text>
+    </g>
+    <path class="brass" d="M680 1752V1779m-9-8 9 8 9-8"/>
+  </g>
+  <g id="witch-jars">
+    <rect x="120" y="1784" width="1120" height="344" rx="8" fill="#e1eee8"/>
+    <g transform="translate(173 1828)" fill="none" stroke="#116663" stroke-width="3">
+      <path d="M-12-15V-7Q-24-3-22 10L-19 22Q0 28 19 22L22 10Q24-3 12-7V-15Z"/>
+      <path d="M-16-22H16V-15H-16Z" fill="#efcd8c" stroke="#97672a"/>
+      <path d="M-14-10H15M-6 8H6M0 2V17" stroke="#963924"/>
+    </g>
+    <text x="220" y="1839" class="heading">Witchcraft Jars</text>
+    <text x="1209" y="1834" class="label" text-anchor="end">FREE BOTH TREES</text>
+    <text x="153" y="1881" class="body">Read the sheet on the Nave’s east aisle hatch. Press E to descend to the Temple Basement.</text>
+    <text x="153" y="1912" class="body">Pass south into the Root Cavern. Each jar has its own quest slot. Return by the ladder.</text>
+    <path class="rule" d="M153 1934H1207M153 2022H1207"/>
+    <text x="153" y="1968" class="label">TAKE AT THE ROOTS</text>
+    <text x="524" y="1968" class="label">AT THE WHITE FIRE</text>
+    <text x="873" y="1968" class="label">PRAY AT THE TRUNK</text>
+    <text x="153" y="2005" class="title">Olive jar · east</text>
+    <text x="524" y="2005" class="gate">Burn olive jar</text>
+    <text x="873" y="2005" class="title">Courtyard olive</text>
+    <text x="153" y="2061" class="title">Lemon jar · south</text>
+    <text x="524" y="2061" class="gate">Burn lemon jar</text>
+    <text x="873" y="2061" class="title">Graveyard lemon</text>
+    <path class="river" d="M398 1998H474m-10-8 10 8-10 8M754 1998H830m-10-8 10 8-10 8M398 2054H474m-10-8 10 8-10 8M754 2054H830m-10-8 10 8-10 8"/>
+    <text x="680" y="2103" text-anchor="middle" class="minor">Press E at each step. Either tree can supply all three offerings once its leaves return.</text>
+    <path class="river" d="M680 2128V2155m-9-8 9 8 9-8"/>
+  </g>
+  <g id="sanshi" transform="translate(0 672)">
     <rect x="120" y="1488" width="1120" height="288" rx="8" fill="#e1eee8"/>
     <g transform="translate(173 1531) rotate(-10)" stroke="#852e22" stroke-width="2.5" fill="none">
       <rect x="-16" y="-24" width="32" height="48" rx="2" fill="#efcd8c" stroke="#97672a"/>
@@ -238,30 +289,23 @@
     </text>
   </g>
   <g id="ending">
-    <path d="M320 1185v12H80v611h1200v-611H1040v-12M80 1332h40M1240 1632h40M680 1808v22m-9-9 9 9 9-9" class="brass"/>
+    <path d="M320 1185v12H80v1283h1200v-1283H1040v-12M80 1332h40M1240 1956h40M1240 2304h40M680 2480v22m-9-9 9 9 9-9" class="brass"/>
     <g fill="#97672a">
       <circle cx="80" cy="1332" r="5"/>
-      <circle cx="1280" cy="1632" r="5"/>
-      <circle cx="680" cy="1808" r="5"/>
+      <circle cx="1280" cy="1956" r="5"/>
+      <circle cx="1280" cy="2304" r="5"/>
+      <circle cx="680" cy="2480" r="5"/>
     </g>
-    <rect x="60" y="1838" width="1240" height="74" rx="8" fill="#143b37"/>
-    <text x="680" y="1886" text-anchor="middle" class="heading white">Four threads complete · Reconsecration</text>
-    <text x="680" y="1960" class="body" text-anchor="middle">Consecrated oil bars spirits at half brightness. The song and the omen still reach you.</text>
-    <text x="680" y="1998" class="minor" text-anchor="middle">Optional · Buy white candles for 1 gold each at the Warden’s Supplies counter. Press E at any of the 41 vacant candle spots.</text>
+    <rect x="60" y="2510" width="1240" height="74" rx="8" fill="#143b37"/>
+    <text x="680" y="2558" text-anchor="middle" class="heading white">Five threads complete · Reconsecration</text>
   </g>
-  <g id="firepit" text-anchor="middle">
-    <path class="rule" d="M60 2030H1300"/>
-    <text x="680" y="2071" class="label">OPTIONAL   /   THE COURTYARD FIREPIT</text>
-    <rect x="60" y="2102" width="353" height="102" rx="8" fill="#efe5cb"/>
-    <rect x="498" y="2102" width="364" height="102" rx="8" fill="#efe5cb"/>
-    <rect x="947" y="2102" width="353" height="102" rx="8" fill="#e0ece4"/>
-    <text x="236" y="2144" class="title">Read the courtyard sheet</text>
-    <text x="236" y="2176" class="minor">Lay one unit of lumber</text>
-    <text x="680" y="2144" class="title">Light the wood</text>
-    <text x="680" y="2176" class="minor">One flask of consecrated olive oil</text>
-    <text x="1123" y="2144" class="title">Recite St. Michael’s prayer</text>
-    <text x="1123" y="2176" class="minor">Vestry dresser · key 3</text>
-    <path class="brass" d="M413 2153H483m-10-8 10 8-10 8M862 2153H932m-10-8 10 8-10 8"/>
-    <text x="680" y="2250" class="body">Burn black candles and spent tapers in the consecrated fire. Each piece keeps its cleanup credit and earns no gold.</text>
+  <g id="ward" text-anchor="middle">
+    <text x="680" y="2631" class="label">HUNTING APPARITIONS   /   G TO LIGHT THE WARD</text>
+    <text x="680" y="2671" class="body">Hunters stalk the grounds and roof after dark, and the catacombs at all hours.</text>
+    <text x="680" y="2703" class="body">A brief grace period gives you time to light the lantern with consecrated oil. Each flask lasts 240 seconds.</text>
+    <text x="680" y="2735" class="minor">The ward burns at half brightness. The song and the omen still reach you.</text>
+    <path class="rule" d="M60 2760H1300"/>
+    <text x="680" y="2796" class="minor">Optional · Burn black candles and spent tapers to keep their cleanup credit and forgo the sale.</text>
+    <text x="680" y="2828" class="minor">Buy white candles for 1 gold each at the Warden’s Supplies counter. Press E at any of 41 vacant candle spots.</text>
   </g>
 </svg>

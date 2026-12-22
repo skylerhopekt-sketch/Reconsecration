@@ -15,7 +15,8 @@ func run() -> void:
 		check(Plan.clear(point) and Plan.zone(point) == floori(i/6.), "Clear deposit %d" % i)
 	check(not Plan.clear(Vector2(20.2,-133.75)), "No debris inside the cistern")
 	check(not Plan.clear(Vector2(-15.85,-131.)), "No debris inside the reliquaries")
-	game.book.claim_find(crypt._key)
+	check(game.book.claim_find(crypt._key) and game.book.sell_find(crypt._key) > 0, "Fund a protected descent")
+	check(light_ward(game), "Light the ward before approaching the stairs")
 	game.player.position = Vector3(-8.5,.03,35.45)
 	game.player.rotation.y = PI
 	await ticks(8)
@@ -46,6 +47,7 @@ func run() -> void:
 		check(crypt.focus() == 1,"Return east stair")
 		await press(KEY_E,55)
 		check(not crypt.inside(),"Leave the galleries")
+		check(game.book.ward_lit and game.book.rites.burned == 1,"A single ward covers both wings")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))

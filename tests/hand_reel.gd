@@ -120,6 +120,9 @@ func run() -> void:
 	game.book.hours.time = 12.0
 	game._sunlight()
 	game.exterior = 1.0
+	game.book.pyre.trees[1] = 3
+	game.book.pyre.inherited[1] = true
+	game.orchard.refresh()
 	await pluck(1, Vector2(.22, 1.34), 51)
 	check(game.book.hand == Vector2i(Ledger.FRUIT, 0) and is_instance_valid(game.carried)
 			and game.carried.visible, "First lemon rests in the hand")

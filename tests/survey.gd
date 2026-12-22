@@ -1,6 +1,7 @@
 extends SceneTree
 ## Exercise the Survey Bell through the game controller and a real save slot.
 const Scene = preload("res://temple.tscn")
+const CryptTest := preload("res://tests/catacombs.gd")
 const Levels := preload("res://scripts/levels.gd")
 const Restoration := preload("res://tests/finish_restoration.gd")
 const NEAR := Vector2i(90, 7)
@@ -38,6 +39,8 @@ func load_scene() -> void:
 	game.save_path = save_path
 	root.add_child(game)
 	game.open("walk")
+	if game.book.hours.time < 7.0:
+		game.book.sleep()
 	await ticks(10)
 
 
@@ -271,6 +274,7 @@ func final_drawer() -> void:
 func final_vault() -> void:
 	var book = game.book
 	check(book.claim_find(game.catacombs._key), "Find the Grave Robber’s Key")
+	check(CryptTest.light_ward(game), "Carry the ward while following the last underground ping")
 	game.equip(book.SURVEY_BELL)
 	game.player.position = Vector3(8.5,.03,35.45)
 	aim_at(Vector3(8.5,1.6,36.))

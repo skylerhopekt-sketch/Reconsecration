@@ -21,6 +21,7 @@ const Archive := preload("res://scripts/archive.gd")
 const Restoration := preload("res://scripts/restoration.gd")
 const DEFAULT_SAVE := "user://reconsecration-v8.json"
 const PILES := 6
+const PRE_CELLAR_PILES := 22 * PILES
 const VERSION := 8
 const BELL_PRICE := 240
 const LANTERN_PRICE := 15
@@ -120,6 +121,7 @@ var save_ok: bool = true
 var _path: String
 var _stored: Dictionary[Vector2i, int] = {}
 var _most_picked := 0
+var _legacy_unlocks := 0
 var _sorting_gold := 0
 var _supply: Array[int] = []
 var _total := 0
@@ -183,6 +185,7 @@ func _start() -> void:
 	trash = 0
 	scrap = 0
 	_most_picked = 0
+	_legacy_unlocks = 0
 	_sorting_gold = 0
 	_supply.clear()
 	_total = 0
@@ -330,7 +333,8 @@ func finished_work() -> bool:
 
 
 func knots_untied() -> bool:
-	return completed and nile.released and restore.bell_clean and sanshi.complete()
+	return (completed and nile.released and restore.bell_clean and sanshi.complete()
+			and tree_free(Pyre.OLIVE) and tree_free(Pyre.LEMON))
 
 
 func progress() -> float:
@@ -342,7 +346,7 @@ func progress_text() -> String:
 
 
 func bell_unlocked() -> bool:
-	return bell or progress() >= 0.5
+	return bell or _legacy_unlocks >= 2 or progress() >= 0.5
 
 
 func can_spend(amount: int) -> bool:
@@ -457,6 +461,70 @@ func tend_pyre() -> bool:
 		return false
 	save_game()
 	return true
+
+
+# Before either tree bears fruit, a player can exhaust every sale. The
+# Warden's reserve goes straight to the pit, outside the workshop and pouch.
+func _missing_firewood() -> bool:
+	return (pyre.stage == Pyre.Stage.EMPTY and not pyre.donated_wood
+			and restore.stock[Pyre.LUMBER] == 0 and restore.pending[Pyre.LUMBER] == 0
+			and not can_reclaim(Pyre.LUMBER))
+
+
+func _missing_fire_oil() -> bool:
+	return (not pyre.lit and not pyre.donated_oil and rites.count("olive_oil") == 0
+			and rites.count("olive") < Consecration.OLIVES_PER_FLASK)
+
+
+func needs_bundle() -> bool:
+	if voyage.away() or pyre.lit or not archive.has("firepit") or archive.unread("firepit"):
+		return false
+	var cost := 0
+	if _missing_firewood():
+		if not restore.unlocked:
+			cost += BENCH_PRICE
+		if reclaimable(Pyre.LUMBER) == 0:
+			cost += supply_price()
+	if _missing_fire_oil():
+		cost += int(Consecration.SUPPLIES.olive_oil.price)
+	return cost > gold
+
+
+func emergency_bundle() -> bool:
+	if not needs_bundle():
+		return false
+	if _missing_firewood():
+		pyre.donated_wood = true
+	if _missing_fire_oil():
+		pyre.donated_oil = true
+	save_game()
+	return true
+
+
+func tree_free(i: int) -> bool:
+	return i >= 0 and i < pyre.trees.size() and pyre.trees[i] == Pyre.Tree.BLESSED
+
+
+func _advance_tree(i: int, expected: int) -> bool:
+	if i < 0 or i >= pyre.trees.size() or pyre.trees[i] != expected:
+		return false
+	if not archive.has("witch_jars") or archive.unread("witch_jars"):
+		return false
+	pyre.trees[i] += 1
+	save_game()
+	return true
+
+
+func take_jar(i: int) -> bool:
+	return _advance_tree(i, Pyre.Tree.BURIED)
+
+
+func burn_jar(i: int) -> bool:
+	return pyre.active and _advance_tree(i, Pyre.Tree.CARRIED)
+
+
+func bless_tree(i: int) -> bool:
+	return pyre.active and rites.known.has("michael") and _advance_tree(i, Pyre.Tree.BURNED)
 
 
 func cursed(id: Vector2i) -> bool:
@@ -647,7 +715,7 @@ func buy_supply(id: String) -> bool:
 
 
 func pick_olive(index: int) -> bool:
-	if index < 0 or index >= rites.olive_time.size() or rites.olive_time[index] > 0.0:
+	if not tree_free(Pyre.OLIVE) or index < 0 or index >= rites.olive_time.size() or rites.olive_time[index] > 0.0:
 		return false
 	if rites.count("olive") >= Consecration.MAX_STOCK:
 		return false
@@ -721,7 +789,7 @@ func robot_cost() -> int:
 
 
 func robot_unlocked() -> bool:
-	return _most_picked * 4 >= total_work()
+	return _legacy_unlocks >= 1 or _most_picked * 4 >= total_work()
 
 
 func buy_robot() -> bool:
@@ -1248,6 +1316,8 @@ func _valid_pose(pose: Vector3) -> bool:
 	if not pose.is_finite():
 		return false
 	var p := Vector2(pose.x, pose.y)
+	if Levels.cellar(p):
+		return Levels.cellar_clear(p)
 	if Levels.below(p):
 		return CryptPlan.clear(p)
 	match Levels.layer(p):
@@ -1352,7 +1422,7 @@ func clean(index: int, slot: int = -1, by_hand := false) -> int:
 
 # Harvest IDs stay with the fruit after a throw. Branches regrow independently.
 func pick_lemon(index: int, by_hand := false) -> bool:
-	if by_hand and hand.x >= 0:
+	if not tree_free(Pyre.LEMON) or (by_hand and hand.x >= 0):
 		return false
 	if index < 0 or index >= fruit_time.size() or fruit_time[index] > 0.0 or cargo.size() >= capacity():
 		return false
@@ -1365,7 +1435,7 @@ func pick_lemon(index: int, by_hand := false) -> bool:
 
 
 func tick_fruit(delta: float) -> void:
-	if delta <= 0.0 or not is_finite(delta):
+	if not tree_free(Pyre.LEMON) or delta <= 0.0 or not is_finite(delta):
 		return
 	var growing := false
 	var ripened := false
@@ -1530,7 +1600,8 @@ func save_game() -> bool:
 		"sorting_gold": _sorting_gold,
 		"voyage": voyage.snapshot(), "hours": hours.snapshot(),
 		"rites": rites.snapshot(),
-		"pyre": {"stage":pyre.stage, "burned":_piece_rows(pyre.burned)},
+		"pyre": pyre.snapshot(_piece_rows(pyre.burned)),
+		"legacy_unlocks": _legacy_unlocks,
 		"archive": archive.snapshot(),
 		"restore": restore.snapshot(),
 		"fruit_time": fruit_time, "harvested": harvested, "fallen": fallen,
@@ -1596,10 +1667,10 @@ func load_game() -> bool:
 	file.close()
 	if not data is Dictionary or not _restore(data):
 		return false
-	# Older executables cannot count new purchases. Preserve each old ledger
-	# once before writing receipts for provisions or cotton into the v8 save.
-	if _path == DEFAULT_SAVE and (not data.has("rites") or not data.rites.has("nile")):
-		var backup := _path + (".pre-courtyard" if not data.has("rites") else ".pre-cistern")
+	# Preserve the previous playable ledger before adding purchases or rooms.
+	if _path == DEFAULT_SAVE and (not data.has("rites") or not data.rites.has("nile") or data.left.size() < left.size()):
+		var suffix := ".pre-courtyard" if not data.has("rites") else ".pre-cistern" if not data.rites.has("nile") else ".pre-cellar"
+		var backup := _path + suffix
 		if not FileAccess.file_exists(backup):
 			var err := DirAccess.copy_absolute(ProjectSettings.globalize_path(_path),ProjectSettings.globalize_path(backup))
 			if err != OK:
@@ -1785,7 +1856,12 @@ func _restore(state: Dictionary) -> bool:
 
 	var piles: Variant = state.get("left")
 	var bits: Variant = state.get("masks")
-	if not piles is Array or piles.size() != rooms.size() * PILES or not bits is Array or bits.size() != piles.size():
+	if not piles is Array or not bits is Array or bits.size() != piles.size():
+		return false
+	# The basement and cave append twelve piles. Keep the original row bounds
+	# while checking cargo, storage, poses and all existing piece receipts.
+	var expanding: bool = piles.size() == PRE_CELLAR_PILES and _supply.size() == PRE_CELLAR_PILES + 2 * PILES
+	if not expanding and piles.size() != _supply.size():
 		return false
 	var new_left: Array[int] = []
 	var new_masks: Array[int] = []
@@ -1976,11 +2052,21 @@ func _restore(state: Dictionary) -> bool:
 	# and repairs are permanent, so only the cargo portion can fluctuate.
 	var extra := mini(limit, mini(MAX_SACKS, used_bags)) * (SACK_CAPACITY - 1)
 	var permanent := workshop.points()
-	var most_possible := permanent + mini(total_pieces(), collected - held_debris + limit + extra)
+	var old_total := total_work()
+	for pile in range(PRE_CELLAR_PILES, _supply.size()):
+		old_total -= units(pile)
+	var prior_pieces := old_total - Restoration.TOTAL if expanding else total_pieces()
+	var most_possible := permanent + mini(prior_pieces, collected - held_debris + limit + extra)
 	if not _within(state.get("most_picked"), most_possible) or int(state["most_picked"]) < permanent + collected + packed_count:
 		return false
 	var peak := int(state["most_picked"])
-	if new_robots > 0 and peak * 4 < total_work():
+	# Retain thresholds already earned under the old denominator. The new
+	# floors contribute real work, never synthetic points toward a purchase.
+	var earned := int(peak * 4 >= old_total) + int(peak * 2 >= old_total)
+	if not _within(state.get("legacy_unlocks", 0), earned):
+		return false
+	var new_unlocks := earned if expanding else int(state.get("legacy_unlocks", 0))
+	if new_robots > 0 and new_unlocks < 1 and peak * 4 < total_work():
 		return false
 	for field in ["bell", "lantern", "lantern_lit"]:
 		if typeof(state.get(field)) != TYPE_BOOL:
@@ -1988,7 +2074,7 @@ func _restore(state: Dictionary) -> bool:
 	var new_bell: bool = state["bell"]
 	var new_lantern: bool = state["lantern"]
 	var new_lantern_lit: bool = state["lantern_lit"]
-	if new_bell and peak * 2 < total_work():
+	if new_bell and new_unlocks < 2 and peak * 2 < total_work():
 		return false
 	if new_lantern_lit and not new_lantern:
 		return false
@@ -2020,6 +2106,8 @@ func _restore(state: Dictionary) -> bool:
 	if not dial.read(state.get("hours"), new_lantern, new_lantern_lit):
 		return false
 	if state.has("rites") and not new_rites.read(state.rites, new_lantern, new_lantern_lit):
+		return false
+	if not new_rites.pyre.read_trees(fire, journal, new_rites.harvested, picks, new_rites.sanshi.cleared.has(true)):
 		return false
 	var new_poses := _read_poses(state.get("poses"), new_masks, new_stored)
 	var new_relit: Array[Vector2i] = []
@@ -2064,6 +2152,10 @@ func _restore(state: Dictionary) -> bool:
 		return false
 
 	# Commit only after validating the entire snapshot.
+	if expanding:
+		for pile in range(PRE_CELLAR_PILES, _supply.size()):
+			new_left.append(units(pile))
+			new_masks.append(0)
 	hours = dial
 	voyage = transit
 	restore = workshop
@@ -2083,6 +2175,7 @@ func _restore(state: Dictionary) -> bool:
 	cargo = new_cargo
 	hand = cargo[int(held_slot)-1] if held_slot else EMPTY_HAND
 	_most_picked = peak
+	_legacy_unlocks = new_unlocks
 	_sorting_gold = int(state["sorting_gold"])
 	levels = new_levels
 	station = new_station

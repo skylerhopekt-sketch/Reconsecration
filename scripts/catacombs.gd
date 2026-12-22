@@ -257,11 +257,11 @@ func draw_map(hud) -> void:
 	hud._icon("wheel",origin+Vector2(0,Hall.WHEEL.z)*SCALE,25,hud.BRIGHT)
 	for i in _game.book.robots:
 		var robot: Vector3 = _game.robots.point(i)
-		if robot.y < -5. and i != _game.robots.held:
+		if robot.y < -5. and robot.z > 30. and i != _game.robots.held:
 			hud._badge("robot",origin+Vector2(robot.x,robot.z)*SCALE,11,hud.VERDIGRIS)
 	if _game.ping_time > 0:
 		var mark: Vector3 = _game.ping_point()
-		if mark.y < -5.0:
+		if mark.y < -5.0 and mark.z > 30.:
 			hud._badge("survey",origin+Vector2(mark.x,mark.z)*SCALE,13,hud.BRIGHT)
 	var at := origin+Vector2(player.x,player.z)*SCALE
 	var tip := Vector2.UP.rotated(-_game.player.rotation.y)

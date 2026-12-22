@@ -98,7 +98,11 @@ func clean() -> void:
 	var actor = game.death_token
 	var bell = game.bells
 	check(not book.wash_bell(),"The curse needs a wash kit")
-	check(book.claim_find(0) and book.sell_find(0) == 45 and book.pick_lemon(0) and book.sell() == 15,"Pay for a real wash kit")
+	check(book.claim_find(0) and book.sell_find(0) == 45,"Sell the portrait")
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
+	game.orchard.refresh()
+	check(book.pick_lemon(0) and book.sell() == 15,"Pay for a real wash kit")
 	check(book.take_kit(),"Take kit")
 	game.equip(book.WASH)
 	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(slot))

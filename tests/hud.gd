@@ -320,6 +320,8 @@ func _progressive_shop() -> void:
 	await _show_page("tools")
 	_check_shop([1],initial)
 	# Each lemon buys one rank and leaves too little for the new card.
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
 	assert(book.pick_lemon(0) and book.sell() == 15)
 	await _show_page("tools")
 	await _click("buy",1)

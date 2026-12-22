@@ -18,6 +18,7 @@ func approach(i: int) -> Vector3:
 
 func setup(game) -> void:
 	_game = game
+	_tree_index = 0
 	name = "OliveTree"
 	position = SITE
 	_trunk_collision(game.grid)
@@ -59,9 +60,7 @@ func setup(game) -> void:
 
 
 func refresh() -> void:
-	for i in _ripe.size():
-		_ripe[i].visible = _game.book.rites.olive_time[i] <= 0.0
-		_green[i].visible = not _ripe[i].visible
+	_refresh_tree(_game.book.rites.olive_time)
 
 
 func _grow() -> void:
@@ -97,15 +96,7 @@ func _grow() -> void:
 				var twig := heading.rotated(Vector3.UP,k*2.4)*_rng.randf_range(.42,.78)
 				twig.y = _rng.randf_range(-.24,.49)
 				_spray(stem,twig)
-	var model := ArrayMesh.new()
-	for batch in [_wood,_greenery]:
-		batch.index()
-		batch.commit(model)
-	var trunk := MeshInstance3D.new()
-	trunk.mesh = model
-	add_child(trunk)
-	_greenery = null
-	_wood = null
+	_finish_tree("Olive")
 
 
 func _spray(origin: Vector3, growth: Vector3) -> void:
@@ -121,4 +112,4 @@ func _spray(origin: Vector3, growth: Vector3) -> void:
 			var blade := aim.normalized()*_rng.randf_range(.15,.27)
 			var across := Vector3.UP.cross(aim).normalized().rotated(aim.normalized(),j*.7)
 			var silver := Color("405238").lerp(Color("c3cda5"),_rng.randf_range(.03,.91))
-			_leaf(_greenery,base,base+blade,across*.028,silver)
+			_blade(base,base+blade,across*.028,silver)

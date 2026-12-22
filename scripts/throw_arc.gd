@@ -79,7 +79,7 @@ func step(game, dt: float) -> bool:
 	_speed.y -= 16.0 * dt
 	var old := _position
 	var normal := _travel(game.get_world_3d().direct_space_state, _speed * dt)
-	var under := Levels.below(body.p)
+	var under := Levels.below(body.p) or Levels.cellar(body.p)
 	var p := plan(_position, -1 if under else Levels.layer(body.p))
 	var safe: bool = game.loose._clear(p) and game.book._valid_pose(Vector3(p.x,p.y,0.0))
 	# Never throw over a perimeter or a closed door. A low pew may still be

@@ -101,6 +101,8 @@ func prepare(book: Ledger) -> void:
 	game.doors.reset()
 	check(book.claim_find(0) and book.sell_find(0) == 45,"Fund the purchases")
 	check(book.claim_find(game.catacombs._key),"Enter by either mausoleum")
+	check(book.buy_lantern(),"Buy the lantern before the descent")
+	game._sync_gear()
 	await aim(Vector3(-14.15,.03,9.45),game.warden.global_position,"warden")
 	await press(KEY_E)
 	await settle()
@@ -108,7 +110,9 @@ func prepare(book: Ledger) -> void:
 	await action("buy_cotton")
 	for i in range(1,4):
 		await action("buy_supply",i)
-	check(book.nile.cotton and book.gold == 45-15-book.nile.COTTON_PRICE,"Buy cotton, oil, rock salt and sidr")
+	await action("buy_supply",1)
+	check(book.nile.cotton and book.rites.count("olive_oil") == 2 and book.gold == 5,
+			"Forty gold covers cotton, lantern, two flasks, rock salt and sidr")
 	game.open("walk")
 	await settle()
 	await aim(game.workbench.approach(),game.workbench.point(),"bench")
@@ -154,9 +158,12 @@ func workbench(book: Ledger) -> void:
 	var before := book.gold
 	await action("recipes")
 	check(game.mode == "recipes","Open the recipes without buying restoration tools")
-	for recipe in ["oil","water"]:
+	var flask := 0
+	for recipe in ["oil","oil","water"]:
 		await action("recipe_" + recipe)
-		var target := "bowl" if recipe == "water" else "supply:olive_oil:1"
+		if recipe == "oil":
+			flask += 1
+		var target := "bowl" if recipe == "water" else "supply:olive_oil:%d" % flask
 		check(game.mode == "bless" and game.hud.shrine_menu.items.size() == 1,
 				"Offer the recipe result alone for " + recipe)
 		if recipe == "water":
@@ -179,15 +186,19 @@ func workbench(book: Ledger) -> void:
 	await press(KEY_I)
 	await settle()
 	check(game.mode == "field_kit","Open the field kit")
+	check(book.rites.ward_flasks() == 2, "Two consecrated flasks before anointing")
 	await action("anoint")
 	await action("ears")
-	check(book.nile.ears and book.rites.ward_flasks() == 0,"Use one sealed flask to protect both ears")
+	check(book.nile.ears and book.rites.ward_flasks() == 1,"Protect both ears and reserve one flask for the ward")
 	await press(KEY_ESCAPE)
 	await settle()
 
 
 func cistern(book: Ledger) -> void:
 	var encounter = game.naddaha
+	await press(KEY_G)
+	check(book.ward_lit and book.rites.burned == 1 and book.rites.ward_fuel > 239.0
+			and book.rites.count("olive_oil") == 0,"Light one full four-minute ward at the east gate")
 	game.player.position = Vector3(8.5,.03,35.45)
 	game.player.rotation.y = PI
 	game.eyes.rotation.x = 0.
@@ -196,6 +207,8 @@ func cistern(book: Ledger) -> void:
 	check(game.catacombs.inside(),"Take the eastern stair")
 	if not game.catacombs.inside():
 		return
+	await walk(8.5,47.1)
+	await walk(20.2,47.1)
 	await aim(Vector3(21.45,-12.96,48),encounter.DRAIN,"drain")
 	await press(KEY_E)
 	check(not book.nile.drained,"The drain resists before purification")
@@ -224,7 +237,7 @@ func cistern(book: Ledger) -> void:
 	await walk(0.,56.8)
 	await aim(game.player.position,encounter.FUNERAL,"lay")
 	await press(KEY_E)
-	check(book.nile.hauled,"Lay the body on the bier")
+	check(book.nile.hauled and book.ward_lit,"Lay the body on the bier with the ward still burning")
 
 
 func funeral(book: Ledger) -> void:
@@ -239,7 +252,7 @@ func funeral(book: Ledger) -> void:
 	key(KEY_E,true)
 	await ticks(165)
 	key(KEY_E,false)
-	check(book.nile.released and encounter._spirit.visible,"Lift the binding")
+	check(book.nile.released and encounter._seals[0].visible and book.ward_lit,"Lift the binding within the ward")
 	var line: Dictionary = encounter.farewell()
 	check(line.get("speaker","") == "Elder Denis Fague" and line.get("text","") == "I release you, El Naddaha. Return home to the Nile, and seek balance.",
 			"Fague releases El Naddaha after Ruqyah")
@@ -247,6 +260,14 @@ func funeral(book: Ledger) -> void:
 	check(encounter.farewell().is_empty() and not book.funeral_rites(),"The farewell ends with the apparition and cannot repeat")
 	check(not encounter._bag.visible and not encounter._spirit.visible and encounter.focus().is_empty(),
 			"The apparition and shroud leave the chapel")
+	await walk(2.,56.8)
+	await walk(2.,47.5)
+	await walk(8.5,47.1)
+	await walk(8.5,37.42)
+	await press(KEY_E,55)
+	check(not game.catacombs.inside() and book.ward_lit and book.rites.ward_fuel > 0.0
+			and book.rites.burned == 1 and book.nile.ears,"One flask covers the descent, rites and return")
+	print("Ruqyah route · %.1f of 240 seconds burned" % (240.0 - book.rites.ward_fuel))
 	var saved := Ledger.new(slot)
 	check(saved.load_game() and saved.nile.released and saved.nile.ears and saved.archive.collected().size() == 4,
 			"Save the release, equipment and four pages")
@@ -257,6 +278,7 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	game.book.sleep()
 	await settle()
 	await prepare(game.book)
 	if not failures:

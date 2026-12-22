@@ -153,6 +153,8 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	game.book.sleep()
+	game._sunlight()
 	await settle()
 	var book: Ledger = game.book
 	await supplies(book)

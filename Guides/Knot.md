@@ -1,8 +1,8 @@
 # The knot
 
-**Design map · full spoilers** &nbsp; [Open the one-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Sanshi](#the-three-sanshi-shrines) · [The bell](#appalachian-death-token) · [El Naddaha](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
+**Design map · full spoilers** &nbsp; [One-page map](Knot.svg) · [Key order](#the-eight-brass-keys) · [Firepit](#the-courtyard-firepit) · [Witchcraft Jars](#the-two-witchcraft-jars) · [Sanshi](#the-three-sanshi-shrines) · [The bell](#appalachian-death-token) · [El Naddaha](#four-pages-for-el-naddaha) · [Verification](#keeping-the-knot-solvable)
 
-Four threads meet at the ending. Restore the fabric of the temple, drive the Sanshi from three shrines, wash the eye from the great bell and break the binding that holds El Naddaha far from the Nile. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
+Five threads meet at the ending. Restore the fabric of the temple, free both trees, drive the Sanshi from three shrines, wash the eye from the great bell and release El Naddaha. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
 
 ## Where the paths meet
 
@@ -11,14 +11,26 @@ flowchart TD
     office["Trailer office"] --> court["Fenced Courtyard"]
     court --> nave["South doors · Nave"]
     court --> key["Find XVIII · Grave Robber’s Key"]
-    court --> supplies["Warden, trees and shrine"]
+    court --> supplies["Warden, workbench and shrine"]
     nave --> key2["Keys 1 and 2"]
-    key2 --> brass["Keys 3 through 8"]
+    key2 --> key3["Key 3 opens the Vestry"]
+    key3 --> brass["Keys 4 through 8"]
+    key3 --> prayer["St. Michael on the dresser"]
+    prayer --> fire["Consecrate the firepit"]
+    supplies --> fire
+    nave --> roots["Hatch to basement and Root Cavern"]
+    roots --> jars["Collect the two jars"]
+    nave --> hatch["Read Witchcraft Jars"]
+    hatch --> jars
+    jars --> trees["Burn each jar and bless its tree"]
+    fire --> trees
+    trees --> finish["Reconsecration"]
+    roots --> access["All work sites accessible"]
     nave --> coyote["Sanctuary altar · Coyote’s bargain"]
     coyote --> altar["Pick up El Naddaha at the altar"]
     nave --> lift["Lift · upper floor and roof"]
     key --> vaults["Either mausoleum · three vaults"]
-    brass --> access["All work sites accessible"]
+    brass --> access
     lift --> access
     vaults --> access
     access --> restored["Restore temple and settle cargo"]
@@ -29,7 +41,7 @@ flowchart TD
     recipe --> charms["Seal three Fu Charms"]
     script --> charms
     charms --> offerings["Hide one charm in each fruit"]
-    supplies --> offerings
+    trees -->|"First tree freed"| offerings
     lore --> offerings
     offerings --> clear["Exorcise all three shrines"]
     brass --> crossing["Cross the Bell Chamber"]
@@ -40,7 +52,7 @@ flowchart TD
     rite --> release["Release El Naddaha"]
     supplies --> release
     vaults --> release
-    restored --> finish["Reconsecration"]
+    restored --> finish
     release --> finish
     wash --> finish
     clear --> finish
@@ -64,9 +76,9 @@ Each row names **where to look** and **which door the key opens**. The game enfo
 
 Press **E** to search, take the key, then operate its door. The keyring works with a full hand. Closing a door leaves its key on the ring. The Bell keeper’s trunk (bin 25) lies beyond the final lock. The Ruqyah prayers lie on a separate page in that room.
 
-### The courtyard firepit
+## The courtyard firepit
 
-This optional route leaves all eight brass locks, repairs and the three spirit encounters available. The stone ring and the little table beside it stand between the trailer steps and the west planter.
+The stone ring and the little table beside it stand between the trailer steps and the west planter. **Both fruit trees begin barren.** The Warden sells the oil needed for the first fire. Use salvage and finds to pay for supplies.
 
 | Page | Location | Discovery |
 | --- | --- | --- |
@@ -76,26 +88,74 @@ This optional route leaves all eight brass locks, repairs and the three spirit e
 ```mermaid
 flowchart TD
     guide["Read the courtyard instructions"] --> lay["Lay one lumber"]
-    stock["Reclaim or order lumber"] --> lay
+    stock["Reclaim or order lumber"] -->|or| wood["One measure of wood"]
+    reserve["Warden’s emergency supplies"] -->|or| wood
+    wood --> lay
     lay --> kindle["Light the wood"]
-    oil["Consecrate one flask of olive oil"] --> kindle
+    shop["Buy olive oil for 8 gold"] --> bless["Seal a flask at the shrine"]
+    bless -->|or| oil["One flask of consecrated oil"]
+    reserve -->|or| oil
+    oil --> kindle
     kindle --> rite["Recite St. Michael’s prayer"]
     key["Key 3 opens the Vestry"] --> page["Read the prayer"]
     page --> rite
     rite --> pyre["Consecrated fire"]
-    pyre --> ash["Burn one cursed object"]
-    tapers["Black candles or spent tapers"] --> ash
+    pyre --> jars["Burn each witchcraft jar separately"]
+    pyre -.-> ash["Burn black candles or spent tapers"]
 ```
 
-The wood and oil are spent once. The fire stays lit between visits. The ritual uses the flask directly, so the player can perform it before buying the lantern. A marked object keeps the prayer without gaining a separate power. Burned pieces keep their cleanup credit and yield no gold. An empty candle position still accepts a white replacement.
+Press **E** at the ring to lay one measure of lumber, light the wood with one flask of consecrated olive oil and recite the Vestry prayer. The Lord’s Prayer suffices to bless the oil at the trailer shrine. The fire uses the flask directly and stays consecrated between visits. Reserve a separate flask for the lantern.
 
-### Other ways through the building
+**If money runs out**, read the firepit instructions and visit the Warden when he is at his post. If the missing materials cost more than you have, his emergency bundle sends the missing lumber or consecrated oil straight to the pit. This keeps the first fire within reach even after the last sale.
+
+Press **E** at the white flame to select a cursed object. Burning black candles and spent tapers is optional. Each burned piece keeps its cleanup credit and yields no gold. An empty candle position still accepts a white replacement.
+
+## The two witchcraft jars
+
+| Page | Location | Discovery |
+| --- | --- | --- |
+| `witch_jars` | Nave (0) · ladder hatch in the east aisle | Read **Witchcraft Jars** to identify and collect the two jars among the roots. |
+
+Follow the central aisle north past the hungry shrine, then turn east. The hatch lies at world **x 6.65, z −9**. Read the sheet, then press **E** at the hatch to enter the **Temple Basement (22)**. Walk through the south arch into the **Root Cavern (23)**. Each room holds six piles of ten pieces. This passage is independent of the brass locks and both mausoleums.
+
+```mermaid
+flowchart TD
+    hatch["Nave hatch"] --> page["Read Witchcraft Jars"]
+    hatch --> cellar["Descend the Nave ladder"]
+    cellar --> cave["South arch into the Root Cavern"]
+    cave --> east["Take the olive jar in the east"]
+    cave --> south["Take the lemon jar in the south"]
+    page --> east
+    page --> south
+    east --> oliveFire["Burn olive jar"]
+    south --> lemonFire["Burn lemon jar"]
+    fire["Consecrated courtyard fire"] --> oliveFire
+    fire --> lemonFire
+    oliveFire --> olive["Pray at the courtyard olive"]
+    lemonFire --> lemon["Pray at the graveyard lemon"]
+    olive -->|or| fruit["Fruit for the Sanshi"]
+    lemon -->|or| fruit
+    olive --> both["Both trees freed"]
+    lemon --> both
+```
+
+Press **E** at each jar. Each has its own quest slot, so the two fit alongside a full bag. You can take them in either order, before or after lighting the fire. Return up the ladder. At the blessed firepit, press **E**, choose a jar and burn it. Repeat for the other jar.
+
+| Jar | Roots in the cavern | Where to finish the rite | Reward |
+| --- | --- | --- | --- |
+| Olive | East, under the courtyard | Face the olive trunk east of the workbench and press **E** to pray to St. Michael | Six branches. Three olives press into one flask. |
+| Lemon | South, near the cavern wall | Face the lemon trunk just inside the graveyard gate and press **E** to pray to St. Michael | Four branches. Each lemon sells for 15 gold. |
+
+A jar’s destruction frees only its own tree for prayer. Leaves unfurl as the curse lifts. **Either tree can supply all three Sanshi offerings. Both trees must recover to finish reconsecration.** The prayer also appears at the trailer shrine, where its mark on an ordinary item grants no independent bonus.
+
+## Other ways through the building
 
 | Route | Requirement | Reach |
 | --- | --- | --- |
 | South doors 8 | **E** from either side | Fenced Courtyard (11) to Nave (0), West Gallery (1), East Passage (6) and Sanctuary (15) |
 | Freight lift | West passage near the south end of the Nave | Ground floor, second-floor landing and Nave Roof (18) |
 | Gallery doors 9 | **E** from either side | Second-floor landing to Choir Gallery (16), then Scriptorium (17) |
+| Nave ladder | **E** at the east aisle hatch | Temple Basement (22), then south through the arch into the Root Cavern (23) |
 | Graveyard | Walk south from the courtyard | Central Walk (12), West Graves (13) and East Graves (14) |
 | Either mausoleum marked XVIII | Claim the Grave Robber’s Key, find XVIII (`key`, index 17) at courtyard pile 66 | Both stairs lead to the Burial Chapel (19), Ossuary to the west (20) and Cistern to the east (21) |
 
@@ -103,7 +163,7 @@ The wood and oil are spent once. The fire stays lit between visits. The ritual u
 
 ## The three Sanshi shrines
 
-Before entering the Nave, pick an olive in the courtyard or a lemon inside the graveyard gate. **Carry at least one fruit near a hungry shrine.** The worms devour anyone who approaches empty-handed. A lit lantern ward also holds them back. Keep the last fruit until you can withdraw safely.
+Until the first tree recovers, give each shrine a wide berth. **Carry at least one olive or lemon near a hungry shrine.** The worms devour anyone who approaches empty-handed. A lit lantern ward also holds them back. Keep the last fruit until you can withdraw safely.
 
 The three pages can be found in any order, independently of Coyote. Key 2 opens the earliest route to a finished charm. The lift and the gallery doors are available from the start.
 
@@ -126,8 +186,8 @@ flowchart TD
     bench --> seal["Seal it with the Fu prayer"]
     lore["Read Daoist Sanshi in the Nave"] --> offering["Hide a charm in fruit"]
     seal --> offering
-    olive["Courtyard olive"] -->|or| fruit["Carry one fruit"]
-    lemon["Graveyard lemon"] -->|or| fruit
+    olive["Blessed courtyard olive"] -->|or| fruit["Carry one fruit"]
+    lemon["Blessed graveyard lemon"] -->|or| fruit
     fruit --> offering
     fruit -.-> feed["Plain fruit buys time"]
     offering --> one["Clear one shrine permanently"]
@@ -203,9 +263,9 @@ flowchart TD
     dossier --> shop["Buy cotton · 2 gold"]
     dossier --> nave["Nave · oil recipe"]
     dossier --> archive["Archive · water recipe"]
-    press["Press three olives"] -->|or| flask["One flask of olive oil"]
-    buy["Warden · 8 gold"] -->|or| flask
-    flask --> oil["Workbench · consecrate the oil"]
+    press["Press six olives after the tree recovers"] -->|or| flask["Two flasks of olive oil"]
+    buy["Warden · 8 gold per flask"] -->|or| flask
+    flask --> oil["Workbench · bless one flask"]
     nave --> oil
     shop --> ears["Field kit · anoint and equip cotton"]
     oil --> ears
@@ -218,23 +278,27 @@ flowchart TD
     mix --> bowl["Workbench · consecrate the whole bowl"]
     bowl --> ready["Ready for the cistern"]
     ears --> ready
-    spare["Spare flask"] -.-> ward["Shrine · lantern ward"]
+    flask --> ward["Shrine · bless the other flask"]
+    lamp["Lantern · 15 gold"] --> protect["G · light the ward"]
+    ward --> protect
+    protect --> ready
 ```
 
 At the **east courtyard workbench**, the **Recipes** tab is always visible. Each recipe appears when you find its page. The workbench displays the full prayer and automatically includes it in the blessing. You can select additional prayers. Both recipes are free to use. The 120-gold workshop upgrade covers restoration work.
 
-- **Oil.** Buy cotton through **Supplies** at the Warden. Buy a flask or press three olives in the trailer. At the workbench, choose the oil recipe and light the four points of the cross to consecrate the flask. Press **I** anywhere to anoint and equip the cotton in the field kit.
+- **Oil.** Buy cotton through **Supplies** at the Warden. Set aside **two flasks** for the cistern. Buy them for 8 gold each or press three olives per flask from the freed tree. Use the oil recipe at the workbench for the first flask. Press **I** to anoint and equip the cotton. Bless the second flask at the trailer shrine and press **G** to light the lantern ward before entering the catacombs.
 - **Water.** Draw a bowl from the Baptistry font. At the trailer shrine to Jesus Christ, consecrate the water, rock salt and sidr leaves separately. At the workbench, use the water recipe to mix one portion of each consecrated ingredient. Complete the cross again to bless the whole bowl.
 
 Additional prayers appear in the journal and at the shrine when found. Look for Light in the Nave, Labor in the Choir Gallery and Peace on the Central Walk. The trailer shrine can also consecrate olive oil directly for the lantern.
 
-Each of the olive tree’s six branches bears fruit again one game day after picking. Gather salt by the graveyard gate and sidr by the olive tree or in the graveyard. The Warden also sells salt for 3 gold and sidr for 4. A second salt deposit lies inside the Cistern. Every ingredient needed before the descent is available above ground.
+Once blessed, the olive tree’s six branches bear fruit again one game day after picking. Gather salt by the graveyard gate and sidr by the olive tree or in the graveyard. The Warden also sells salt for 3 gold and sidr for 4. A second salt deposit lies inside the Cistern. Every ingredient needed before the descent is available above ground.
 
 ### Descent and release
 
 ```mermaid
 flowchart TD
     key["Find XVIII"] --> vault["Cistern"]
+    ward["Lantern ward lit"] --> vault
     prep["Ears equipped + consecrated bowl"] --> offer["Pour and purify"]
     vault --> offer
     dossier["Altar dossier"] --> offer
@@ -250,25 +314,31 @@ flowchart TD
     release --> nile["El Naddaha returns to the Nile"]
 ```
 
-Keep the cotton equipped through the pour, drain and haul. The voice can lure an unprotected player into the water. **G** burns a separate flask of consecrated olive oil at half brightness for four minutes. Spirits stay outside that light. The song still carries across it.
+Keep the cotton equipped through the pour, drain and haul. The voice can lure an unprotected player into the water. The ward keeps hunting apparitions away. El Naddaha’s song carries across the light. Each flask gives **240 seconds** of protection. Bring spare oil for a longer search.
 
 Pour at the north lip of the cistern and use the valve on that rim. Once the water falls, use the winch. Carry the bag west. **Q** returns the load to the winch for another attempt. Lay the bag on the bier. With the Bell Chamber prayers in the journal, hold **E** to perform Ruqyah. As the binding breaks, Elder Fague says, “I release you, El Naddaha. Return home to the Nile, and seek balance.”
 
+## Hunting apparitions
+
+After dark, apparitions hunt in the open air, including the roof. In the catacombs they hunt day and night. Once the brief grace period passes, an unprotected encounter can kill Fague. The trailer, temple interior, Temple Basement and Root Cavern provide shelter from these hunters.
+
+Press **G** with a lantern and consecrated oil to raise the ward. Its beam and halo burn at half brightness. Ordinary lamp oil illuminates the ground but leaves Fague exposed. Press **G** again in shelter to conserve the remaining time. The bell still demands stillness, and the cistern still requires anointed cotton.
+
 ## Restoration and supplies
 
-The restoration meter measures 3,888 points. Clearing all three Sanshi shrines, washing the eye from the bell and freeing El Naddaha are separate requirements for the ending. Sell or reclaim remaining salvage, or burn cursed candles in the courtyard firepit. Fruit can stay in the bag.
+The restoration meter measures **4,008 points**. Freeing both trees, clearing the three Sanshi shrines, washing the eye from the bell and releasing El Naddaha are separate requirements for the ending. Sell or reclaim remaining salvage, or burn cursed candles in the courtyard firepit. Fruit can stay in the bag.
 
 | Required work | How to proceed | Points |
 | --- | --- | ---: |
-| 2,684 pieces | Search furniture as well as floors, including the upper rooms, roof and three vaults | 2,684 |
+| 2,804 pieces | Search furniture and floors across 24 rooms and 144 piles, including the Temple Basement, Root Cavern and three burial vaults | 2,804 |
 | 157 washes | Buy the 60-gold wash kit. Scrub 20 floor marks, 50 wall faces, 84 graves and 3 sinks | 628 |
 | 36 repairs | Pay 120 gold at the east courtyard workbench. Craft and fit 22 windows, 8 tiles and 6 woodwork parts | 576 |
 
-Reclaim matching cargo or order missing materials through the Warden at 45 gold per unit, up to 12 per trip. All repairs together take 12 lumber, 16 stone, 44 glass and 36 metal. The optional firepit takes one additional lumber. A full hold or a supply order sends the Warden away for one minute. When funds run low, the lemon tree inside the graveyard gate provides four renewable fruit worth 15 gold each.
+Reclaim matching cargo or order missing materials through the Warden at 45 gold per unit, up to 12 per trip. All repairs together take 12 lumber, 16 stone, 44 glass and 36 metal. The firepit takes one additional lumber. A full hold or a supply order sends the Warden away for one minute. Once blessed, the lemon tree provides four renewable fruit worth 15 gold each.
 
 | Optional branch | Access |
 | --- | --- |
-| Night travel | The lantern costs 15 gold with ten minutes of ordinary fuel. A refill costs 5. From 18:00 until 07:00, sleep in the trailer until dawn to advance fruit growth and the Warden’s trip. |
+| Sleeping until dawn | From 18:00 until 07:00, sleep in the trailer to advance fruit growth and the Warden’s trip. A lantern costs 15 gold with ten minutes of ordinary fuel. A refill costs 5. |
 | Upgrades | Bag I then II unlocks Broom I. Broom I unlocks scrap sorting. Broom II unlocks Warden range. Range II allows dispatch to reachable ground-floor stations. A locked destination requires its key. |
 | Robots | Reach 25% restoration once. The first costs 420 gold and the second costs 680. Carry a robot down a mausoleum stair to let it patrol the vaults. |
 | Survey Bell | At 50% restoration the Warden offers it for 240 gold. The tower bells are separate instruments. |
@@ -282,6 +352,7 @@ Run these from the imported project root. [The route check](../tests/knot.gd) co
 
 ```sh
 godot --headless --script res://tests/knot.gd
+godot --headless --script res://tests/firepit.gd
 godot --headless --script res://tests/death_token.gd
 godot --headless --script res://tests/storage.gd
 godot --headless --script res://tests/binding.gd

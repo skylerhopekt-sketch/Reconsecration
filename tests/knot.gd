@@ -103,6 +103,11 @@ func brass_route() -> void:
 	check(not book.fill_bowl(), "Water waits for the Archive recipe")
 	discover(PAGES[0], 0)
 	discover("sanshi",0)
+	check(not book.take_jar(0), "Read the sealed page before disturbing either jar")
+	discover("witch_jars",0)
+	reached.append_array([22,23])
+	for i in 2:
+		check(book.take_jar(i) and not book.burn_jar(i), "Recover the jar before the fire is blessed")
 	discover("fu_prayer",17)
 	var previous := 0
 	var offset := -1
@@ -153,6 +158,14 @@ func release_route() -> void:
 	check(not book.restore.unlocked, "The recipes precede the paid workshop upgrade")
 	check(book.archive.has("death_token") and book.take_kit() and book.wash_bell(), "Clean the great bell with proceeds from the grave route")
 	check(book.load_game() and book.restore.bell_clean, "The eye stays gone")
+	check(not book.pick_olive(0), "The cursed trees cannot fund their own release")
+	for i in 6:
+		check(book.claim_find(i) and book.sell_find(i) > 0, "Fund the workshop without fruit")
+	check(book.unlock_bench() and book.clean(132,4) == 1 and book.reclaim(0), "Reclaim basement lumber")
+	check(book.buy_supply("olive_oil") and book.consecrate("supply:olive_oil:1", ["lord"]), "Buy the first flask")
+	check(book.tend_pyre() and book.tend_pyre() and book.tend_pyre(), "Bless the fire")
+	for i in 2:
+		check(book.burn_jar(i) and book.bless_tree(i) and book.load_game() and book.tree_free(i), "Free both trees")
 	for i in 3:
 		check(book.pick_olive(i), "Harvest olive %d" % i)
 	check(book.press_oil() and book.consecrate("supply:olive_oil:1", ["lord"]), "Prepare one flask")
@@ -163,6 +176,8 @@ func release_route() -> void:
 	for item in ["supply:rock_salt:1", "supply:sidr:1", "water"]:
 		check(book.consecrate(item, ["lord"]), "Consecrate " + item)
 	check(book.mix_bowl() and book.consecrate("bowl", ["lord"]), "Consecrate the mixture")
+	check(book.buy_lantern() and book.buy_supply("olive_oil") and book.consecrate("supply:olive_oil:1",["lord"])
+			and book.toggle_ward(), "Keep a distinct flask burning through the vaults")
 	check(reached.has(21) and book.pour_bowl() and book.drain_cistern(), "Purify and drain")
 	check(book.haul_bag() and reached.has(19) and book.place_bag(), "Carry the bag to the bier")
 	check(book.funeral_rites() and book.load_game() and book.nile.released, "Perform Ruqyah and return El Naddaha to the Nile")

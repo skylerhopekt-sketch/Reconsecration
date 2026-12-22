@@ -70,6 +70,8 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	game.book.sleep()
+	game._sunlight()
 	await ticks(6)
 	var book: Ledger = game.book
 	var lights = game.white_candles

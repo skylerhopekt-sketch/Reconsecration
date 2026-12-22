@@ -261,6 +261,9 @@ func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
 	root.add_child(game)
+	# Inspect every roof deposit during daylight.
+	game.book.hours.time = 7.0
+	game._sunlight()
 	check(game.mode == "front", "Loaded title screen")
 	check(not game.lift.find_children("*", "MeshInstance3D", true, false).is_empty(), "Lift has visible geometry")
 	game.open("walk")

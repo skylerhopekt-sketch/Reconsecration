@@ -95,13 +95,14 @@ func check_catalog(game: Ledger) -> int:
 func run_checks(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(not game.load_game(), "fresh save")
-	check(game.rooms.size() == 22 and game.tools.size() == 4 and game.left.size() == 132, "configuration")
-	check(game.total_pieces() == 2684, "all three floors and the catacombs count toward reconsecration")
-	check(game.total_work() == 3888 and game.work_done() == 0 and not game.finished_work(), "combined restoration meter")
+	check(game.rooms.size() == 24 and game.tools.size() == 4 and game.left.size() == 144, "configuration")
+	check(game.total_pieces() == 2804, "all three floors and the catacombs count toward reconsecration")
+	check(game.total_work() == 4008 and game.work_done() == 0 and not game.finished_work(), "combined restoration meter")
 	check(game.remaining(16) == 192 and game.remaining(17) == 192 and game.remaining(18) == 156,
 			"second floor and roof add 540 pieces")
 	for room in range(19,22):
 		check(game.remaining(room) == 132, "Six deposits in each catacomb wing")
+	check(game.remaining(22) + game.remaining(23) == 120, "The two new rooms add 120 pieces")
 	var total_base := check_catalog(game)
 	var gallery_stock := game.remaining(1)
 	check(game.rooms[6]["id"] == "passage", "East Passage")
@@ -726,7 +727,10 @@ func check_fruit(path: String) -> void:
 	var book := Ledger.new(path)
 	var first := Vector2i(Ledger.FRUIT, 0)
 	var second := Vector2i(Ledger.FRUIT, 1)
-	check(book.harvested == 0 and book.fruit_time == [0.0, 0.0, 0.0, 0.0], "four ripe lemons")
+	check(book.harvested == 0 and book.fruit_time == [0.0, 0.0, 0.0, 0.0] and not book.pick_lemon(0),
+			"Four dormant branches on the cursed tree")
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
 	check(not book.pick_lemon(-1) and not book.pick_lemon(4), "fruit index bounds")
 	check(book.pick_lemon(2) and book.hand == first and book.kind(first) == "Lemon" and book.price() == 15,
 			"first fruit uses the free hand")
@@ -773,9 +777,14 @@ func check_fruit_income(path: String) -> void:
 		if not book.buy_roll():
 			check(false, "spend the final gold on bag rolls")
 			return
+	# The extra piles can leave a remainder smaller than the price of a roll.
+	for candle in book.gold:
+		check(book.buy_white_candle(), "Spend the remaining coins on white candles")
 	check(book.load_game() and book.gold == 0 and not book.take_kit() and not book.unlock_bench(),
 			"all proceeds spent before paying for restoration")
 	var earned := book.total_earned()
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
 	for harvest in 84:
 		if harvest > 0:
 			book.tick_fruit(120.0)

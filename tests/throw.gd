@@ -2,6 +2,7 @@ extends SceneTree
 ## Bare-hand LMB is a fresh action on each press. The same physical piece
 ## survives flight, contact, re-collection, saving, and a final sale.
 const Scene := preload("res://temple.tscn")
+const CryptTest := preload("res://tests/catacombs.gd")
 const Ledger := preload("res://scripts/ledger.gd")
 const Arc := preload("res://scripts/throw_arc.gd")
 const Levels := preload("res://scripts/levels.gd")
@@ -84,6 +85,7 @@ func pick(id: Vector2i) -> void:
 
 
 func descend() -> void:
+	check(CryptTest.light_ward(game), "Keep the ward lit for vault throws and recovery")
 	await stand(Vector3(-8.5,.03,35.45))
 	await aim(Vector3(-8.5,1.6,36.))
 	game.catacombs.interact(0)
@@ -139,6 +141,7 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	game.book.sleep()
 	await wait_frames()
 	var book: Ledger = game.book
 	var id := Vector2i(1,0)
@@ -195,6 +198,10 @@ func run() -> void:
 	check(book.work_done() == 1 and book.load_game(), "Drop and pickup give no bonus credit")
 
 	game.restart()
+	book.sleep()
+	book.pyre.trees[1] = 3
+	book.pyre.inherited[1] = true
+	game.orchard.refresh()
 	await stand(game.orchard.approach(0))
 	await aim(game.orchard.point(0))
 	await click()
@@ -243,7 +250,9 @@ func run() -> void:
 				"Retrieve from a full bag while preserving each slot")
 
 	game.restart()
+	book.sleep()
 	check(book.claim_find(game.catacombs._key), "Discover key")
+	check(book.claim_find(0) and book.sell_find(0) == 45, "Fund the lantern and its oil separately from the key")
 	book.poses[id] = Vector3(.1,9.,0.)
 	game.loose.reset()
 	await pick(id)

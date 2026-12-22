@@ -78,7 +78,7 @@ var pyre := Pyre.new()
 func count(kind: String) -> int:
 	match kind:
 		"olive": return harvested - pressed * OLIVES_PER_FLASK - sanshi.olives
-		"olive_oil": return pressed + int(bought.get(kind, 0)) - burned - int(nile.anointed) - int(pyre.lit)
+		"olive_oil": return pressed + int(bought.get(kind, 0)) - burned - int(nile.anointed) - int(pyre.lit and not pyre.donated_oil)
 		"rock_salt", "sidr":
 			return int(bought.get(kind, 0)) + collected.values().count(kind) - int(nile.mixed or nile.purified)
 		_: return 0
@@ -93,7 +93,7 @@ func spent() -> int:
 
 func advance(delta: float) -> void:
 	for i in olive_time.size():
-		if olive_time[i] > 0.0:
+		if pyre.trees[Pyre.OLIVE] == Pyre.Tree.BLESSED and olive_time[i] > 0.0:
 			olive_time[i] -= delta
 			if olive_time[i] <= 0.000001:
 				olive_time[i] = 0.0

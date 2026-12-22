@@ -18,6 +18,9 @@ func hungry() -> void:
 	check(game.sanshi.striking(),"An empty-handed approach summons the worm")
 	await ticks(83)
 	check(not game.sanshi.striking() and game.area_at(game.plan()) == 11,"Awake in the office")
+	game.book.pyre.trees[1] = 3
+	game.book.pyre.inherited[1] = true
+	game.orchard.refresh()
 	check(game.book.pick_lemon(0),"Take fruit before approaching again")
 	await approach(0,1.4)
 	await press(KEY_E)
@@ -88,6 +91,9 @@ func prepare_charms() -> void:
 
 func release_vessels() -> void:
 	var book = game.book
+	book.pyre.trees[0] = 3
+	book.pyre.inherited[0] = true
+	game.olive.refresh()
 	for i in [2,0,1]:
 		check(book.pick_olive(i),"Take an olive")
 		await approach(i,1.41)
@@ -110,6 +116,8 @@ func run() -> void:
 	game.save_path = slot
 	root.add_child(game)
 	game.open("walk")
+	game.book.sleep()
+	game._sunlight()
 	await settle()
 	await hungry()
 	if not failures:

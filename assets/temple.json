@@ -128,6 +128,16 @@
       "id": "cistern",
       "name": "Cistern",
       "units": 22
+    },
+    {
+      "id": "basement",
+      "name": "Temple Basement",
+      "units": 10
+    },
+    {
+      "id": "cavern",
+      "name": "Root Cavern",
+      "units": 10
     }
   ],
   "tools": [

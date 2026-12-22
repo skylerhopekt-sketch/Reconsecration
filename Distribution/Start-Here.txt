@@ -11,8 +11,9 @@ Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
 Bag roll     Left click a clump to bag it. Right click a sack to untie it.
 
-You start in the west trailer at 04:30. Turn right to the bed. Press E
-between 18:00 and 07:00 to sleep until morning. The Warden waits outside.
+You start in the west trailer at 04:30. Apparitions hunt outside. Turn
+right to the bed and press E to sleep until 07:00. The bed is available
+from 18:00 until morning. The Warden waits outside by the steps.
 Aim at the Warden’s armor and left-click to deposit what fits for gold.
 Press E to shop while keeping your cargo. Both work with any tool equipped.
 A candle sells for 5 gold, enough for the first five-slot bag.
@@ -23,10 +24,30 @@ The Warden sells refills for 5 gold. The lamp holds twenty minutes.
 A day lasts 16 minutes. Press X to find the Warden.
 New items appear in his shop as you unlock them.
 
-Before entering the Nave, carry an olive or lemon. The worms at the
-three Sanshi shrines devour anyone who approaches empty-handed. The
-lantern ward also protects you. Press E to feed them plain fruit. They
-grow hungry again once you move more than four metres away.
+Both trees begin bare. Stay clear of the hungry Sanshi shrines while
+you search for the jars. The lantern ward can hold the worms back.
+
+Read A Fire for Cursed Things on the table beside the courtyard firepit.
+Buy oil from the Warden and bless it at the trailer shrine. Reclaim or
+order lumber after unlocking the workbench. If the missing supplies cost
+more than you have, visit the Warden for emergency supplies at the pit.
+Press E at the stone ring. Lay one measure of lumber, light the wood
+with consecrated olive oil and recite St. Michael’s prayer. Find it on
+the Vestry dresser beyond the third brass lock. The flame stays white.
+
+Walk up the central aisle of the Nave past the shrine, then turn east.
+Read Witchcraft Jars on the hatch. Press E to descend to the Temple
+Basement and walk through the south arch into the Root Cavern. Each room
+holds six piles of ten pieces. Press E at the roots in the east for the
+olive jar and in the south for the lemon jar. Each has its own quest slot.
+
+Press E at the white fire and burn each jar separately. Then press E at
+the matching trunk above ground to pray. The olive stands east of the
+workbench. The lemon grows inside the graveyard gate. Free both trees.
+
+Carry an olive or lemon near the Sanshi shrines. The worms devour anyone
+who approaches empty-handed. Press E to feed them plain fruit. They grow
+hungry again once you move more than four metres away.
 
 Read Daoist Sanshi near the south doors. Find the Fu Charm recipe in the
 Archive and its prayer in the Scriptorium. With the recipe, press E for
@@ -45,21 +66,20 @@ your ear protection and your bowl. You can also reach the kit from
 the shrine. Q returns a heavy burden to the winch.
 
 The Recipes tab at the east workbench shows recipes you have found.
-The oil and water sheets include their prayers. You can add others.
+The oil and water sheets include their prayers. For the cistern, set
+aside two consecrated flasks. One anoints the cotton against the voice.
+Equip it in the field kit. The other powers the lantern ward.
 For the water recipe, consecrate rock salt, sidr leaves and font water
 separately at the shrine. Mix them at the bench, then bless the bowl.
 Once you find Ruqyah, press P to open any of its four sections.
 
-Press E to pick olives east of the workbench. Each grows back in a day.
+Once the tree is blessed, press E to pick olives. They regrow in a day.
 Press E at the trailer press to turn three olives into one flask of oil.
 The Warden's Supplies counter offers olive oil, rock salt and sidr leaves.
 Open Tab > Pouch to check your stock.
 
-Read the sheet beside the courtyard firepit. Press E at the stone ring.
-Lay one lumber, light it with consecrated olive oil and recite the prayer
-from the Vestry dresser. The third brass key opens the Vestry. The white
-fire burns black candles and spent tapers. Each piece keeps its cleanup
-credit and yields no gold. The fire stays lit.
+You can also burn black candles and spent tapers in the white flame.
+Each piece keeps its cleanup credit and yields no gold.
 
 White candles cost 1 gold each at the Warden's Supplies counter. Remove
 an old candle, then press E at its empty spot to place a white one.
@@ -70,10 +90,15 @@ bearing a cross and press E to learn another. At the shrine to Jesus Christ
 inside the trailer, press E, select an object and choose its prayers.
 Light the four points of the cross in order, then choose Consecrate.
 
-At night, use a lantern to see. After consecrating a flask of olive oil,
-press G for a flame that spirits cannot enter. Both the beam and the
-glow burn at half strength. Each flask gives four minutes of protection.
-Press G again to save the remaining oil.
+Apparitions hunt outdoors after dark, including on the roof. In the
+catacombs they hunt day and night. After a short grace period they can
+kill you. The trailer, temple interior, basement and Root Cavern offer
+shelter from these hunters.
+
+Press G with a lantern and consecrated oil to keep apparitions at bay.
+The beam and halo burn at half brightness. Each flask protects you for
+240 seconds. Press G again in shelter to conserve the oil. Ordinary
+lamp oil lights the way and leaves you vulnerable.
 
 Tab > Character opens the exorcist model. Drag to turn, scroll to zoom.
 In Tab, use the arrows beside each main-hand tool to change the scroll
@@ -117,9 +142,9 @@ choose Order materials. Mix up to 12 missing pieces at 45 gold each.
 He leaves for one minute. All trade stops until he returns and delivers
 the supplies to your workbench. Check Tab for the time remaining.
 
-The lemon tree grows by the graveyard gate. With your hand equipped,
-left-click a lemon and sell it for 15 gold. Each of the four branches
-bears fruit again after two minutes of play.
+After blessing the lemon tree, equip Hand and left-click a ripe lemon.
+The Warden pays 15 gold for each. All four branches bear fruit again
+after two minutes of play.
 
 Window       2 glass and 1 metal
 Floor tile   2 stone and 1 metal
@@ -140,8 +165,9 @@ the last key. Press E to read Appalachian Death Token. J brings it back.
 Take the wash kit with you into the long Bell Chamber.
 
 The Grave Robber’s Key opens both mausoleums marked XVIII. Once you find
-it, you can sell it and still use either gate. Press E to enter, M for
-the underground map. Find the gas valve in the chapel to light the vaults.
+it, you can sell it and still use either gate. Press G to raise the ward
+before entering. Press E to descend, M for the underground map. Open the
+gas valve in the chapel for light. Keep the ward burning in the vaults.
 The Burial Chapel, Ossuary to the west and Cistern to the east each hold
 132 pieces. To start a patrol below, carry a robot through either gate
 and set it down. It can climb the stairs to sell and return on its own.
@@ -151,9 +177,10 @@ Press N for field notes. Esc opens the journal through Finds.
 Aim at a special find and
 press E to take it immediately, even with a full bag and trash all around
 it. Keep or sell any of the 25 finds from the journal.
-All 2,684 pieces, 157 washable marks and 36 repairs count toward 100%.
-To complete reconsecration, settle your cargo, clear all three Sanshi
-shrines, lift the curse of the great bell and release El Naddaha.
+Across 24 rooms and 144 piles, all 2,804 pieces, 157 washable marks
+and 36 repairs count toward 100% restoration. They total 4,008 points.
+To complete reconsecration, settle your cargo, bless both trees, clear
+the three Sanshi shrines, lift the bell curse and release El Naddaha.
 The restored temple stays open for exploration.
 
 The game saves automatically in
