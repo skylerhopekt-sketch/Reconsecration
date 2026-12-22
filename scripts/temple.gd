@@ -58,6 +58,7 @@ var stride := 0
 var wait := 0.0
 # A short click survives until the next physics tick. Only broom strokes repeat.
 var pressed_button := MOUSE_BUTTON_NONE
+var nudge_requested := false
 var held_button := MOUSE_BUTTON_NONE
 var deposit_requested := false
 var tap := false
@@ -1116,6 +1117,7 @@ func mute() -> void:
 func _release_actions() -> void:
 	_stop_scrubbing()
 	pressed_button = MOUSE_BUTTON_NONE
+	nudge_requested = false
 	held_button = MOUSE_BUTTON_NONE
 	deposit_requested = false
 	tap = false
@@ -1878,6 +1880,8 @@ func prompt() -> String:
 		var stock := book.salvage_label(id)
 		var details := "   ·   " + stock if not stock.is_empty() else ""
 		return "%s%s   ·   %d gold" % [loose.label(target, target_slot), details, book.value(id)]
+	if book.equipped == Ledger.HAND and book.hand.x < 0 and not book.cargo.is_empty() and ping_time <= 0.:
+		return "RMB   ·   Retrieve " + book.title(book.cargo.back())
 	if ping_time > 0.0:
 		var destination := Levels.layer(Levels.plan(ping_point()))
 		if destination != level:
@@ -2209,6 +2213,7 @@ func _mouse(event: InputEventMouseButton) -> void:
 					return
 				held_button = event.button_index
 				pressed_button = event.button_index
+				nudge_requested = event.button_index == MOUSE_BUTTON_RIGHT and event.shift_pressed
 			elif held_button == event.button_index:
 				held_button = MOUSE_BUTTON_NONE
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -2242,6 +2247,12 @@ func _use_tool() -> void:
 	if button == MOUSE_BUTTON_RIGHT and focus_kind == "robot":
 		_release_actions()
 		_unload_robot()
+		return
+	if button == MOUSE_BUTTON_RIGHT and book.equipped == Ledger.HAND and not nudge_requested and book.retrieve_last():
+		_release_actions()
+		_lift(book.hand.x,book.hand.y,false,true)
+		play("paper1",-6,1.06)
+		toast = ""
 		return
 	# The reticle is on the Warden. Suppress leftover strokes aimed at the floor.
 	if button == MOUSE_BUTTON_LEFT and focus_kind == "warden":

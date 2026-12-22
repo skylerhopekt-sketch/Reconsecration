@@ -13,7 +13,7 @@ func approach(i: int, distance: float) -> void:
 func hungry() -> void:
 	await approach(0,2.65)
 	check(not game.sanshi.warning.is_empty() and not game.sanshi.striking(),"Warning outside the bite radius")
-	game.player.position = game.sanshi.SITES[0]+Vector3(1.29,.04,0)
+	game.player.position = game.sanshi.SITES[0]+Vector3(-1.29,.04,0)
 	await ticks(7)
 	check(game.sanshi.striking(),"An empty-handed approach summons the worm")
 	await ticks(83)

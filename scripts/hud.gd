@@ -80,7 +80,7 @@ const MARKS := [
 	"IronStrap","WiltedBouquet","FontDebris","Sack","robot","roll","hold","journey"
 ]
 const MAIN_ITEMS := [
-	["hand","Hand","Take / throw","Bag / nudge"],
+	["hand","Hand","Take / throw","Bag / retrieve"],
 	["broom","Broom","Push debris","Gather into bag"],
 	["survey","Survey Bell","Ring","Silence"],
 	["roll","Bag roll","Bag a clump","Untie a sack"],
@@ -177,7 +177,7 @@ func _reconsecration(at: Vector2) -> void:
 func _load(at: Vector2, count: int, full: bool) -> void:
 	var capacity: int = book.capacity()
 	var ink := BRIGHT if full else PAPER
-	_icon("hand" if capacity == 1 else "bag",at,32,ink)
+	_icon("hand" if capacity == 1 and (count == 0 or book.hand.x >= 0) else "bag",at,32,ink)
 	_label("%d / %d" % [count,capacity],at.x+26,at.y+7,106,20,ink)
 	if count > 0:
 		var width := plain.get_string_size("%d / %d" % [count,capacity],HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
@@ -518,7 +518,7 @@ func _walk() -> void:
 			draw_arc(center,22,-PI*.5,-PI*.5+TAU*game.scrub_fraction,40,VERDIGRIS,3,true)
 	elif game.focus_kind == "repair":
 		_badge(["pane","tile","rail"][book.restore.Plan.PART_IDS[game.focus_index]],center,17,BRIGHT)
-	elif game.focus_kind in ["sanshi","paper","ink","taper"]:
+	elif game.focus_kind in ["sanshi","ink","taper"]:
 		_badge("altar" if game.focus_kind == "sanshi" else "lamp" if game.focus_kind == "taper" else "journal",center,17,GOLD)
 	elif game.focus_kind == "bench":
 		_badge("bucket",center,15,BRIGHT)
@@ -933,7 +933,7 @@ func _inventory_item(box: Rect2, index: int) -> void:
 	draw_line(pos+Vector2(0,8),pos+Vector2(0,height-8),ink,2)
 	_icon(book.kind(id),Vector2(pos.x+32,mid),55,ink)
 	_label(book.title(id),pos.x+63,mid-2,box.size.x-142,16,IVORY)
-	_label("In hand   ·   RMB to bag" if book.hand == id else _category(id),pos.x+63,mid+18,box.size.x-142,13,ink)
+	_label("In hand   ·   RMB to bag" if book.hand == id else "RMB to retrieve" if book.hand.x < 0 and index == book.cargo.size()-1 else _category(id),pos.x+63,mid+18,box.size.x-142,13,ink)
 	_icon("gold",Vector2(box.end.x-55,mid),22,GOLD)
 	_label(str(book.value(id)),box.end.x-40,mid+6,33,17,BRIGHT)
 
@@ -941,7 +941,7 @@ func _inventory_item(box: Rect2, index: int) -> void:
 func _inventory_load(at: Vector2) -> void:
 	var count: int = book.cargo.size()
 	var capacity: int = book.capacity()
-	var hand := capacity == 1 and (count == 0 or book.hand.x >= 0)
+	var hand: bool = capacity == 1 and (count == 0 or book.hand.x >= 0)
 	var pages := _cargo_pages()
 	cargo_page = clampi(cargo_page,0,pages-1)
 	_icon("hand" if hand else "bag",at+Vector2(15,0),31,GOLD)
@@ -958,7 +958,7 @@ func _inventory_load(at: Vector2) -> void:
 		var center := field.get_center()
 		var icon := "hand" if hand else "bag"
 		var title := "Free hand" if hand else "Empty bag"
-		var caption := "Take one piece at a time." if hand else "Right-click to bag the piece in your hand."
+		var caption := "Take one piece at a time." if hand else "Right-click to bag a piece or retrieve the last one."
 		if count > 0:
 			var id: Vector2i = book.cargo[0]
 			icon = book.kind(id)
@@ -1336,7 +1336,7 @@ func _controls(at: Vector2) -> void:
 				title = headers[col][1]
 			else:
 				var tool: int = book.tool_order[row-1]
-				glyph = MAIN_ITEMS[tool][0] if col == 0 else [["trash","nudge"],["push","bag"],["survey","mute"],["Sack","roll"],["sponge","bucket"]][tool][col-1]
+				glyph = MAIN_ITEMS[tool][0] if col == 0 else [["trash","bag"],["push","bag"],["survey","mute"],["Sack","roll"],["sponge","bucket"]][tool][col-1]
 				title = MAIN_ITEMS[tool][col+1]
 			_icon(glyph,Vector2(x,y),26,GOLD if col == 0 or row == 0 else PAPER)
 			_label(title,x+27,y+6,191,17 if row == 0 else 16,BRIGHT if row == 0 else IVORY)

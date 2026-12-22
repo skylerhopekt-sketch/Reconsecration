@@ -227,6 +227,12 @@ func run() -> void:
 		check(book.hand.x < 0 and not is_instance_valid(game.carried) and book.cargo == [id,other],
 				"RMB stows without losing either piece")
 		check(snap.load_game() and snap.hand.x < 0 and snap.cargo == book.cargo,"Reload stowed pieces")
+		await click(8,MOUSE_BUTTON_RIGHT)
+		check(book.hand == other and game.carried.visible and book.cargo == [id,other],"RMB retrieves the latest piece once")
+		await click()
+		check(book.cargo == [id] and book.hand.x < 0 and book.poses.has(other),"Throw the retrieved piece")
+		await click(1,MOUSE_BUTTON_RIGHT)
+		check(book.hand == id and snap.load_game() and snap.hand == id,"The next retrieval reaches the previous piece")
 
 	game.restart()
 	check(book.claim_find(game.catacombs._key), "Discover key")

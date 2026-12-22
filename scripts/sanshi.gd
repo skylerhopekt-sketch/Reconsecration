@@ -3,7 +3,7 @@ extends Node3D
 const Levels := preload("res://scripts/levels.gd")
 const Altar := preload("res://scripts/sanshi_altar.gd")
 const Worm := preload("res://scripts/sanshi_worm.gd")
-const SITES := [Vector3(-7.24,.01,-1.65),Vector3(-9.78,5.6,-19.2),Vector3(6.9,15.6,-11.5)]
+const SITES := [Vector3(7.24,.01,-2.15),Vector3(-9.78,5.6,-19.2),Vector3(6.9,15.6,-11.5)]
 const PLACES := ["Nave","Scriptorium","Nave roof"]
 const STOCK := {"paper":Vector3(-14,.875,-27.09),"ink":Vector3(-20.89,6.48,-18.58)}
 const TITLES := {"paper":"Yellow paper","ink":"Red cinnabar ink"}
@@ -30,7 +30,7 @@ func setup(game) -> void:
 		var altar := Altar.new()
 		add_child(altar)
 		altar.position = SITES[i]
-		altar.rotation.y = PI*.5 if i == 0 else -PI*.5
+		altar.rotation.y = -PI*.5
 		altar.setup(i)
 		altars.append(altar)
 		_block(altar.position,Vector3(.79,1.24,1.55),Vector2(1.69,1.69))

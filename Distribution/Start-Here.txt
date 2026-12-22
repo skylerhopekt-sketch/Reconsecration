@@ -5,7 +5,8 @@ Esc opens controls and menus. Move with WASD, run with Shift, look with
 the mouse. Space jumps. Scroll through owned items or press Tab for your inventory.
 
 Hand         Left click takes a piece. Click again to throw it.
-             Right click bags the held piece. With an empty hand it nudges debris.
+             Right click bags it. Right click again to retrieve the last piece.
+             Shift + right click nudges loose debris with an empty hand.
 Broom        Hold left to push. Hold right to gather into your bag.
 Survey Bell  Left click rings the bell. Right click silences it.
 Bag roll     Left click a clump to bag it. Right click a sack to untie it.

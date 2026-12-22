@@ -116,7 +116,7 @@ flowchart TD
 
 | Floor | Shrine | Approach |
 | --- | --- | --- |
-| First | Nave | West wall near the south doors |
+| First | Nave | East wall near the south doors |
 | Second | Scriptorium | East wall beyond the Choir Gallery |
 | Roof | Nave Roof | East rail, accessible from the top lift stop |
 

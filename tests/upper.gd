@@ -31,9 +31,10 @@ func ticks(count: int) -> void:
 		await physics_frame
 
 
-func click(button := MOUSE_BUTTON_LEFT) -> void:
+func click(button := MOUSE_BUTTON_LEFT, shift := false) -> void:
 	var mouse := InputEventMouseButton.new()
 	mouse.button_index = button
+	mouse.shift_pressed = shift
 	for down in [true, false]:
 		mouse.pressed = down
 		root.push_input(mouse, true)
@@ -200,7 +201,7 @@ func check_nudge(id: Vector2i) -> void:
 	var start: Vector3 = game.loose.piece(id.x, id.y).position
 	game.equip(Ledger.HAND)
 	await aim(game.loose.spot(id.x, id.y))
-	await click(MOUSE_BUTTON_RIGHT)
+	await click(MOUSE_BUTTON_RIGHT,true)
 	await ticks(90)
 	var moved: Vector3 = game.loose.piece(id.x, id.y).position
 	check(start.distance_to(moved) > .05 and Levels.layer(Levels.plan(moved)) == 2, "Hand nudges roof scrap")

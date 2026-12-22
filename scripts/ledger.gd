@@ -1258,7 +1258,18 @@ func throw_hand(id: Vector2i, pose: Vector3) -> bool:
 func stow_hand() -> bool:
 	if hand.x < 0 or equipped != HAND:
 		return false
+	# A tool may have gathered other pieces while this one was held.
+	cargo.erase(hand)
+	cargo.append(hand)
 	hand = EMPTY_HAND
+	save_game()
+	return true
+
+
+func retrieve_last() -> bool:
+	if hand.x >= 0 or equipped != HAND or cargo.is_empty():
+		return false
+	hand = cargo.back()
 	save_game()
 	return true
 

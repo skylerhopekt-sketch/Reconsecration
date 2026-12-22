@@ -16,7 +16,7 @@ Extract the Windows ZIP, open **Reconsecration.exe** and press **Enter**. The un
 
 You wake in the trailer office on the west side of the courtyard at **04:30**. Face the bed on your right and press **E** to sleep until **07:00**. The bed is available from 18:00 until morning. A full day and night pass in **16 minutes** of play. Black candles ring the chalk drawing by the altar. One candle pays for your first bag.
 
-1. Equip **Hand** and left-click a loose object. The piece stays in your hand at every bag rank. Right-click to bag it or left-click again to throw it where you’re looking. Your first carrying slot holds one piece. Aim at the Warden to sell it.
+1. Equip **Hand** and left-click a loose object. The piece stays in your hand at every bag rank. Right-click to bag it or left-click again to throw it where you’re looking. Right-click with an empty hand to retrieve the last piece you bagged. Your first carrying slot holds one piece. Aim at the Warden to sell it.
 2. Follow the gold arrow to the Warden by the trailer stairs. He turns to face you and stays at his post. Aim at his armor and **left-click** to sell as much cargo as his hold can take. This works with any tool equipped.
 3. Aim at him and press **E** to shop with your remaining cargo intact. Buy **Bag I** for 5 gold to carry five pieces. **Bag II** costs 14, doubles capacity to ten and unlocks the first broom for 20.
 4. Press **Tab** to inspect your hand, equipment, cargo, prices and crafting materials. The 39 ordinary item types have distinct base prices. A paper cup brings 1 gold, a candle 5 and reading glasses 27. Hover over an item picture for a closer look.
@@ -73,7 +73,7 @@ Scroll the **wheel** to cycle through tools. In **Tab → Inventory**, use the a
 
 | In hand | Left click | Right click |
 | --- | --- | --- |
-| Hand | Take one loose object or throw the one in your hand | Stow the held piece, or nudge with an empty hand |
+| Hand | Take one loose object or throw the one in your hand | Bag the held piece or retrieve the last one. Shift + right click nudges loose debris with an empty hand |
 | Broom | Push debris along the floor | Sweep debris into your bag |
 | Survey Bell | Mark accessible work | Silence the bell and dismiss its mark |
 | Bag roll | Tie a clump together | Untie a sack on the floor |
