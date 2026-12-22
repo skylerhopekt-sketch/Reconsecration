@@ -4,12 +4,13 @@ extends "res://tests/naddaha.gd"
 const Catalog := preload("res://scripts/salvage.gd")
 
 
-func at_fire(open_menu := true) -> void:
+func at_fire(available := true) -> void:
 	var p: Vector3 = game.firepit.CENTER
-	await aim(p + Vector3(0, .03, 1.65), p + Vector3.UP * .4, "firepit")
+	var open_menu: bool = available and game.book.pyre.active
+	await aim(p + Vector3(0, .03, 1.65), p + Vector3.UP * .4, "firepit" if available else "")
 	await press(KEY_E)
 	await settle()
-	check(game.mode == ("firepit" if open_menu else "walk"), "E respects the letter on the table")
+	check(game.mode == ("firepit" if open_menu else "walk"), "Only burning an item opens a confirmation")
 
 
 func supplies(book: Ledger) -> void:
@@ -49,15 +50,16 @@ func saved_stage(stage: int) -> void:
 
 
 func kindle(book: Ledger) -> void:
+	check(not game.firepit.model.visible and not game.firepit._matches.visible, "Only the desk and letter precede the fire")
 	await at_fire(false)
 	check(not book.tend_pyre() and book.restore.stock[0] == 1, "Read the instructions before laying lumber")
 	await page("firepit", Vector3(0, -.805, 1.25))
+	check(game.firepit.model.visible and game.firepit._matches.visible, "The page reveals the hearth")
 	await at_fire()
-	await action("pyre_advance")
-	check(game.mode == "firepit" and book.pyre.stage == 1 and book.restore.stock[0] == 0, "Lay the lumber")
+	check(book.pyre.stage == 1 and book.restore.stock[0] == 0, "Lay the lumber")
 	check(not book.tend_pyre() and book.rites.count("olive_oil") == 1, "Plain oil cannot light the fire")
 	saved_stage(1)
-	await action("back")
+	await at_fire(false)
 	await aim(Vector3(-21.3, .87, 9), game.courtyard.SHRINE, "shrine")
 	await press(KEY_E)
 	await settle()
@@ -65,13 +67,12 @@ func kindle(book: Ledger) -> void:
 	await press(KEY_ESCAPE)
 	await settle()
 	await at_fire()
-	await action("pyre_advance")
-	check(game.mode == "firepit" and book.pyre.stage == 2, "Light the wood with the Lord's Prayer on the oil")
-	check(not book.tend_pyre() and not book.rites.known.has("michael"), "Seek the Vestry prayer")
+	check(book.pyre.stage == 2, "Light the wood with the Lord's Prayer on the oil")
+	check(not book.tend_pyre() and not book.rites.known.has("michael"), "The prayer is unknown")
 	check(book.rites.ward_flasks() == 0 and book.rites.ward_fuel == 0.0 and not book.blessed("lord"),
 		"The flask leaves the pouch without refuelling a lantern or keeping its blessing")
 	saved_stage(2)
-	await action("back")
+	await at_fire(false)
 
 
 func attributes(book: Ledger) -> Array:
@@ -94,8 +95,6 @@ func intercession(book: Ledger) -> void:
 			await action("rite_item", i)
 			break
 	await action("rite_prayer", book.rites.known.find("michael"))
-	for p in 4:
-		await action("rite_point", p)
 	await action("rite_confirm")
 	check(book.rites.marks.get("gloves", []) == ["michael"] and attributes(book) == before,
 		"Intercession alone on gloves grants no gathering or trading bonus")
@@ -103,9 +102,8 @@ func intercession(book: Ledger) -> void:
 	await press(KEY_ESCAPE)
 	await settle()
 	await at_fire()
-	await action("pyre_advance")
 	check(game.mode == "walk" and book.pyre.active and game.firepit._recitation > 0.,
-		"Fague recites the prayer as the menu closes")
+		"Fague recites the prayer at the hearth")
 	check(not book.tend_pyre() and book.pyre.stage == 3, "The consecrated fire is permanent")
 	saved_stage(3)
 
@@ -180,6 +178,7 @@ func run() -> void:
 	await settle()
 	check(book.pyre.stage == 0 and book.pyre.burned.is_empty() and book.relit.is_empty(),
 		"Restart leaves an empty ring and restores the tapers")
+	check(not game.firepit.model.visible and not game.firepit._matches.visible, "A restart hides the hearth")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))

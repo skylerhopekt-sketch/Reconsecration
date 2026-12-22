@@ -122,14 +122,10 @@ func focus() -> int:
 
 func label(index: int) -> String:
 	if index == VALVE:
-		return "Gas valve   ·   " + ("Extinguish lamps" if _hall.lit else "Light the vaults")
+		return "E   ·   Extinguish lamps" if _hall.lit else "E   ·   Light lamps"
 	if _below:
-		return "Return to the graveyard   ·   " + ("West" if index == 0 else "East")
-	if not unlocked():
-		return "Mausoleum XVIII   ·   Grave Robber’s Key required"
-	if not _game.book.ward_lit:
-		return "Descend   ·   Apparitions hunt below, day and night   ·   G for ward"
-	return "Mausoleum XVIII   ·   Descend to the catacombs"
+		return "E   ·   Ascend"
+	return "E   ·   Descend" if unlocked() else "Locked"
 
 
 func interact(index: int) -> void:
@@ -140,7 +136,7 @@ func interact(index: int) -> void:
 		_game.play("creak", -7, .79)
 		return
 	if not _below and not unlocked():
-		_game.notify("Locked   ·   Grave Robber’s Key required")
+		_game.notify("Locked")
 		_game.play("tin2", -9, .63)
 		return
 	_gate = index
@@ -193,6 +189,8 @@ func _cross() -> void:
 	_hall.visible = _below
 	_game.moon.visible = not _below
 	_game.eyes.environment = _dark if _below else _game.sky_world
+	if _below:
+		_hall.reveal(_game.book)
 	_game.lazarus.visit(_below)
 	_place(_gate)
 
@@ -217,6 +215,10 @@ func tick(delta: float) -> bool:
 			_gate = -1
 			_veil.hide()
 		return true
+	if _below:
+		_hall.reveal(_game.book)
+		if _game.lazarus.visible != _game.book.knows_lazarus():
+			_game.lazarus.visit(true)
 	if _below and _game.player.position.y < HEIGHT - 2:
 		_place(0)
 		return true
@@ -252,6 +254,8 @@ func draw_map(hud) -> void:
 		if i == area:
 			hud._diamond(Vector2(x,p.y+259),3.6,tint)
 	for wall: Rect2 in Hall.Plan.DIVIDERS+Hall.Plan.BANKS+Hall.Plan.TOMBS+Hall.Plan.PUMPS+[Hall.Plan.TOMB,Hall.Plan.WEST_TOMB,Hall.Plan.BASIN]:
+		if wall == Hall.Plan.WEST_TOMB and not _game.book.knows_lazarus():
+			continue
 		var rect := Rect2(origin+wall.position*SCALE,wall.size*SCALE)
 		hud.draw_rect(rect,Color("163237") if wall == Hall.Plan.BASIN else hud.INK)
 		hud.draw_rect(rect,hud.RULE,false)
@@ -260,21 +264,8 @@ func draw_map(hud) -> void:
 		if wall == Hall.Plan.BASIN:
 			hud._icon("font",rect.get_center(),34,hud.VERDIGRIS)
 	if _game.book.knows_lazarus():
-		var vigil = _game.book.lazarus
-		var colors := [Color("b95046"),hud.GOLD,hud.MUTED,hud.IVORY]
-		for i in vigil.tapers.size():
-			var socket: Vector3 = _game.lazarus.taper_point(i)
-			var spot := origin+Vector2(socket.x,socket.z)*SCALE
-			hud._diamond(spot,6.,hud.INK)
-			hud._diamond(spot,4.,colors[vigil.tapers[i]])
 		var altar := origin + Hall.Plan.WEST_TOMB.get_center()*SCALE
-		hud._badge("altar",altar,11,hud.VERDIGRIS if vigil.prayed else hud.GOLD)
-		var status := "Dimidium-Lazarus   ·   At rest"
-		if not vigil.released:
-			status = "Ossuary   ·   %d carried   ·   %d burned   ·   %d / 4 white flames   ·   %s" % [
-				vigil.tapers.count(vigil.Stage.CARRIED),vigil.tapers.count(vigil.Stage.BURNED)+vigil.lit(),
-				vigil.lit(),"Prayer said" if vigil.prayed else "Prayer pending"]
-		hud._center(status,origin.x,p.y+564,920,16,hud.VERDIGRIS if vigil.released else hud.PAPER)
+		hud._badge("graves",altar,11,hud.MUTED)
 	hud._icon("wheel",origin+Vector2(0,Hall.WHEEL.z)*SCALE,25,hud.BRIGHT)
 	for i in _game.book.robots:
 		var robot: Vector3 = _game.robots.point(i)

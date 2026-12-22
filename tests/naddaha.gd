@@ -61,8 +61,6 @@ func seal(id: String) -> void:
 				await action("rite_prayer",game.book.rites.known.find(required))
 				check(menu.chosen == [required], "The recipe keeps its prayer")
 			await action("rite_prayer",0)
-			for point in 4:
-				await action("rite_point",point)
 			await action("rite_confirm")
 			check(game.book.rites.marks.get(id,[]) == expected,"Consecrate " + id)
 			return
@@ -118,10 +116,9 @@ func prepare(book: Ledger) -> void:
 	await aim(game.workbench.approach(),game.workbench.point(),"bench")
 	await press(KEY_E)
 	await settle()
-	await action("recipes")
-	check(game.mode == "recipes" and game.hud.bench_menu._found(book).is_empty(),"Visit the empty Recipes tab")
+	check(game.mode == "bench" and game.hud.bench_menu._found(book).is_empty(),"There is no empty Recipes tab")
 	for hit in game.hud.hits:
-		check(hit.action not in ["recipe_oil","recipe_water"],"Only found recipes can be used")
+		check(hit.action not in ["recipes","recipe_fu","recipe_oil","recipe_water"],"Only found recipes can be used")
 	game.open("walk")
 	await settle()
 	await page("nile_oil")
@@ -185,7 +182,7 @@ func workbench(book: Ledger) -> void:
 	check(game.mode == "walk","Leave the workbench")
 	await press(KEY_I)
 	await settle()
-	check(game.mode == "field_kit","Open the field kit")
+	check(game.mode == "pouch","Open the supply pouch")
 	check(book.rites.ward_flasks() == 2, "Two consecrated flasks before anointing")
 	await action("anoint")
 	await action("ears")
@@ -209,9 +206,9 @@ func cistern(book: Ledger) -> void:
 		return
 	await walk(8.5,47.1)
 	await walk(20.2,47.1)
-	await aim(Vector3(21.45,-12.96,48),encounter.DRAIN,"drain")
+	await aim(Vector3(21.45,-12.96,48),encounter.DRAIN,"")
 	await press(KEY_E)
-	check(not book.nile.drained,"The drain resists before purification")
+	check(not book.nile.drained,"No valve prompt before purification")
 	await aim(Vector3(19.2,-12.96,48),encounter.POUR,"pour")
 	await press(KEY_E)
 	check(book.nile.purified and not book.rites.marks.has("bowl"),"Pour the sealed bowl")

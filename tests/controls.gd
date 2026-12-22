@@ -73,23 +73,15 @@ func check_tool_order() -> void:
 	var original := [book.HAND, book.BROOM, book.SURVEY_BELL, book.ROLL, book.WASH]
 	check(book.tool_order == original and book.equipped == book.BROOM, "Initial main hand order")
 	for tool in original:
-		check(book.tool_in_wheel(tool) and action_box("tool_toggle", tool).has_area(),
-				"Tool %d starts enabled for scrolling" % tool)
+		check(book.tool_in_wheel(tool) and action_box("tool_toggle", tool).has_area() == book.can_equip(tool),
+				"Only owned tools have wheel controls (%d)" % tool)
 	var second_row := action_box("equip", book.BROOM).get_center().y
 	var lantern_slot := action_box("lantern")
 	check(lantern_slot.has_area() and not action_box("tool_toggle", original.size()).has_area(),
 			"The left-hand lantern has no wheel toggle")
-	# Reserve a different slot for the bell before buying it.
-	await click("tool_toggle", book.SURVEY_BELL)
-	await click("tool_down", book.SURVEY_BELL)
-	check(book.tool_order == [book.HAND, book.BROOM, book.ROLL, book.SURVEY_BELL, book.WASH]
-			and not action_box("equip", book.SURVEY_BELL).has_area(), "Move an unowned item without unlocking it")
-	check(not book.tool_in_wheel(book.SURVEY_BELL) and book.tool_in_wheel(book.ROLL),
-			"Wheel preferences follow the unowned bell when it moves")
-	await click("tool_up", book.SURVEY_BELL)
-	await click("tool_toggle", book.SURVEY_BELL)
-	check(book.tool_order == original and book.tool_in_wheel(book.SURVEY_BELL), "Restore the unowned bell")
-	for row in [3, 2, 1]:
+	check(not action_box("tool_down", book.SURVEY_BELL).has_area()
+			and not action_box("tool_up", book.SURVEY_BELL).has_area(), "Unowned tools have no inventory row")
+	for row in [3, 1]:
 		await click("tool_up", book.WASH)
 		check(game.mode == "kit" and book.equipped == book.BROOM and book.tool_order[row] == book.WASH,
 				"Moving the wash kit to row %d keeps the inventory open and broom equipped" % row)

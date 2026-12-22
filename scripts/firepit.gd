@@ -1,5 +1,5 @@
 extends Node3D
-## The ring is permanent. Each step spends its ingredient only once.
+## The field instructions reveal the hearth. Each step spends its ingredient once.
 const Levels := preload("res://scripts/levels.gd")
 const CENTER := Vector3(-13.25,0,5.25)
 const TABLE := Vector3(-15.75,0,4.75)
@@ -8,8 +8,10 @@ const JAR := -2
 const VIGIL := -3
 const BANKS := ["Northwest","Northeast","Southwest","Southeast"]
 const ROOTS := ["Olive","Lemon"]
-const VERBS := ["Lay the lumber","Light with consecrated oil","Recite the prayer"]
+const VERBS := ["Lay lumber","Light fire","Pray"]
 var model := Model.new()
+var _matches := Node3D.new()
+var _rim: StaticBody3D
 var _game
 var _candidates: Array[Vector2i] = []
 var _index := 0
@@ -27,7 +29,7 @@ func setup(game) -> void:
 	var rim := CylinderShape3D.new()
 	rim.radius = .93
 	rim.height = .38
-	_solid(CENTER+Vector3.UP*.19,rim,Vector2(.93,.93))
+	_rim = _solid(CENTER+Vector3.UP*.19,rim,Vector2(.93,.93))
 	var table := BoxShape3D.new()
 	table.size = Vector3(1.2,.83,.70)
 	_solid(TABLE+Vector3.UP*.415,table,Vector2(.60,.35))
@@ -35,7 +37,7 @@ func setup(game) -> void:
 	reset()
 
 
-func _solid(at: Vector3, shape: Shape3D, half: Vector2) -> void:
+func _solid(at: Vector3, shape: Shape3D, half: Vector2) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = at
 	var box := CollisionShape3D.new()
@@ -48,9 +50,10 @@ func _solid(at: Vector3, shape: Shape3D, half: Vector2) -> void:
 	var start := Vector2i(((p-pad)/grid.cell_size).ceil())
 	var end := Vector2i(((p+pad)/grid.cell_size).floor())+Vector2i.ONE
 	grid.fill_solid_region(Rect2i(start,end-start).intersection(grid.region),true)
+	return body
 
 
-func _piece(offset: Vector3, size: Vector3, color: String, angle := 0.) -> void:
+func _piece(offset: Vector3, size: Vector3, color: String, angle := 0., holder: Node3D = null) -> void:
 	var block := BoxMesh.new()
 	block.size = size
 	var mat := StandardMaterial3D.new()
@@ -61,7 +64,10 @@ func _piece(offset: Vector3, size: Vector3, color: String, angle := 0.) -> void:
 	part.mesh = block
 	part.position = TABLE+offset
 	part.rotation.x = angle
-	add_child(part)
+	if holder:
+		holder.add_child(part)
+	else:
+		add_child(part)
 
 
 func _table() -> void:
@@ -75,39 +81,71 @@ func _table() -> void:
 			_piece(Vector3(.512*s,.831,.258*t),Vector3(.025,.006,.025),"594030")
 	_piece(Vector3(0,.371,0),Vector3(.947,.039,.043),"4b4541")
 	# Brass matchbox beside the letter.
-	_piece(Vector3(.39,.852,.087),Vector3(.102,.041,.157),"b88142")
-	_piece(Vector3(.39,.854,.087),Vector3(.107,.047,.101),"6a231c")
-	_piece(Vector3(.39,.878,.087),Vector3(.037,.002,.037),"e2bd74")
+	add_child(_matches)
+	_piece(Vector3(.39,.852,.087),Vector3(.102,.041,.157),"b88142",0.,_matches)
+	_piece(Vector3(.39,.854,.087),Vector3(.107,.047,.101),"6a231c",0.,_matches)
+	_piece(Vector3(.39,.878,.087),Vector3(.037,.002,.037),"e2bd74",0.,_matches)
+
+
+func _reveal() -> void:
+	var known: bool = _game.book.archive.has_read("firepit")
+	model.visible = known
+	_matches.visible = known
+	_rim.process_mode = Node.PROCESS_MODE_INHERIT if known else Node.PROCESS_MODE_DISABLED
 
 
 func reset() -> void:
 	_recitation = 0.
 	_candidates.clear()
 	model.set_state(_game.book.pyre.stage)
+	_reveal()
+
+
+func _available() -> bool:
+	var book = _game.book
+	match book.pyre.stage:
+		0: return book.pyre.donated_wood or book.restore.stock[0] > 0
+		1: return book.pyre.donated_oil or book.rites.ward_flasks() > 0
+		2: return book.archive.has_read("michael") and book.rites.known.has("michael")
+		3:
+			if book.pyre.trees.has(book.Pyre.RootStage.CARRIED) or book.lazarus.tapers.has(book.Lazarus.Stage.CARRIED):
+				return true
+			for id: Vector2i in book.cargo:
+				if book.cursed(id):
+					return true
+	return false
 
 
 func focus() -> bool:
+	if not model.visible:
+		return false
 	var eye: Camera3D = _game.eyes
 	var at := CENTER+Vector3.UP*.43
 	var d := at-eye.global_position
-	return d.length() < 3.2 and -eye.global_basis.z.dot(d.normalized()) > .927 and _game._visible_from_here(at)
+	return d.length() < 3.2 and -eye.global_basis.z.dot(d.normalized()) > .927 and _game._visible_from_here(at) and _available()
 
 
 func label() -> String:
 	var book = _game.book
-	if not book.archive.has("firepit"):
-		return "Firepit   ·   Read the instructions on the nearby table"
-	if book.pyre.stage == 3:
-		return "E   ·   Burn cursed objects"
-	return "E   ·   Firepit   ·   "+VERBS[book.pyre.stage]
+	if not model.visible or not _available():
+		return ""
+	return "E   ·   "+("Burn" if book.pyre.active else VERBS[book.pyre.stage])
 
 
 func interact() -> void:
 	if not focus():
 		return
 	var book = _game.book
-	if not book.archive.has("firepit") or book.archive.unread("firepit"):
-		_game.notify("Read the sheet on the table beside the firepit.")
+	# The hearth itself shows the progress. Only disposing of an object
+	# needs an inventory choice and confirmation.
+	if not book.pyre.active:
+		if book.tend_pyre():
+			model.set_state(book.pyre.stage)
+			if book.pyre.active:
+				recite(CENTER)
+			else:
+				_game.gear.action("set")
+				_game.play("stone1" if book.pyre.stage == 1 else "ignite",-4,.91)
 		return
 	_candidates.clear()
 	_index = 0
@@ -126,19 +164,10 @@ func interact() -> void:
 
 
 func action(command: String) -> void:
-	if _game.mode != "firepit" or not focus():
+	if _game.mode != "firepit" or not _game.book.pyre.active or not focus():
 		return
 	var book = _game.book
 	match command:
-		"pyre_advance":
-			if not book.tend_pyre():
-				return
-			model.set_state(book.pyre.stage)
-			if book.pyre.stage < 3:
-				_game.play("stone1" if book.pyre.stage == 1 else "ignite",-4,.91)
-				return
-			_game.back()
-			recite(CENTER)
 		"pyre_prev","pyre_next":
 			if _candidates.size() > 1:
 				_index = posmod(_index+(1 if command == "pyre_next" else -1),_candidates.size())
@@ -151,14 +180,14 @@ func action(command: String) -> void:
 					_game.back()
 					model.consume()
 					_game.play("ignite",-3,.8)
-					_game.notify(BANKS[id.y]+" taper burned   ·   Set a white candle in its place")
+					_game.notify(BANKS[id.y]+" taper burned")
 				return
 			if id.x == JAR:
 				if book.burn_jar(id.y):
 					_game.back()
 					model.consume()
 					_game.play("ignite",-3,.8)
-					_game.notify("Jar reduced to ash   ·   Bless the "+ROOTS[id.y].to_lower()+" tree with St. Michael’s prayer",4.)
+					_game.notify(ROOTS[id.y]+" jar reduced to ash")
 				return
 			var title: String = book.title(id)
 			if not book.burn_curse(id):
@@ -181,7 +210,11 @@ func recite(at: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _game or _game.mode not in ["walk","firepit"]:
+	if not _game:
+		return
+	if model.visible != _game.book.archive.has_read("firepit"):
+		_reveal()
+	if not model.visible or _game.mode not in ["walk","firepit"]:
 		return
 	if _game.player.position.distance_squared_to(CENTER) < 45.*45.:
 		model.animate(delta)
@@ -205,83 +238,29 @@ func draw_signal(hud) -> void:
 
 
 func draw(hud) -> void:
-	var book = _game.book
-	var stage: int = book.pyre.stage
-	if stage == 3:
-		_burn_menu(hud)
+	if _candidates.is_empty() or not _game.book.pyre.active:
 		return
-	var known: bool = book.rites.known.has("michael")
-	var prayer := stage == 2 and known
-	var height := 674. if prayer else 514.
-	var p: Vector2 = hud._window("A Fire for Cursed Things",804,height)
-	var mid := p.x+402.
-	var counts := [book.restore.stock[0]+int(book.pyre.donated_wood),book.rites.ward_flasks()+int(book.pyre.donated_oil),int(known)]
-	var labels := ["Lumber","Consecrated olive oil","St. Michael"]
-	for i in 3:
-		var x := mid+241.*(i-1)
-		var tint: Color = hud.VERDIGRIS if stage > i else hud.GOLD if stage == i else hud.MUTED
-		hud.draw_rect(Rect2(x-116,p.y+120,232,118),Color("192327"))
-		hud.draw_rect(Rect2(x-116,p.y+120,232,118),tint,false)
-		if i == 1:
-			hud.shrine_menu.supply_icon(hud,"olive_oil",Vector2(x,p.y+152),46)
-		else:
-			hud._icon("Lumber" if i == 0 else "journal",Vector2(x,p.y+152),44,tint)
-		hud._center(labels[i],x,p.y+199,208,19,hud.IVORY,hud.serif)
-		var note := "Ready" if counts[i] else "Missing"
-		if i < 2:
-			note = "%d available" % counts[i]
-		hud._center("Complete" if stage > i else note,x,p.y+222,211,15,tint)
-	if prayer:
-		var lines := str(book.archive.find("michael").body).split("\n",false)
-		for i in lines.size():
-			hud._center(lines[i],mid,p.y+280+i*25,712,20,hud.IVORY,hud.serif)
-	else:
-		var steps := ["Lay one measure of lumber in the ring.","Light the wood with one flask of consecrated oil.","Find the prayer on the Vestry dresser."]
-		var hints := ["Reclaim lumber at the workbench or order it through the Warden.","Consecrate olive oil at the trailer shrine.","The third brass key opens the Vestry."]
-		hud._center(steps[stage],mid,p.y+305,711,24,hud.IVORY,hud.serif)
-		if book.needs_bundle():
-			hints[stage] = "Ask the Warden for fire supplies in the supply pouch."
-		hud._center(hints[stage],mid,p.y+344,711,17,hud.GOLD)
-	hud._rule(p.x+46,p.y+height-122,712)
-	hud._button(Rect2(mid-272,p.y+height-94,192,49),"Leave","back")
-	hud._button(Rect2(mid-62,p.y+height-94,334,49),VERBS[stage],"pyre_advance",-1,counts[stage]>0,true)
-
-
-func _burn_menu(hud) -> void:
 	var book = _game.book
-	var p: Vector2 = hud._window("The consecrated fire",724,494)
-	var mid := p.x+362
-	if _candidates.is_empty():
-		hud._badge("lamp",Vector2(mid,p.y+201),53,hud.GOLD)
-		hud._center("Bring a root jar, black candle or spent tapers.",mid,p.y+307,621,23,hud.IVORY,hud.serif)
-		hud._center("Untie sacks before burning their contents.",mid,p.y+344,621,17,hud.GOLD)
-		hud._button(Rect2(mid-120,p.y+394,240,50),"Leave","back")
-		return
+	var p: Vector2 = hud._window("The consecrated fire",660,370)
+	var mid := p.x+330
 	var id := _candidates[_index]
 	var icon := "lamp"
 	var title: String
-	var source: String
-	var hint: String
+	var cost := ""
 	match id.x:
 		JAR:
 			title = ROOTS[id.y]+" root jar"
-			source = "Witchcraft jar"
-			hint = "Bless the tree after the glass has melted."
 		VIGIL:
 			title = BANKS[id.y]+" black taper"
-			source = "Western Ossuary"
-			hint = "Return a white candle to this socket after the wax burns away."
 		_:
 			icon = book.kind(id)
 			title = "Black candle" if icon == "Candle" else "Spent black tapers"
-			source = "In hand" if book.hand == id else "Bag slot %d" % (book.cargo.find(id)+1)
-			hint = "Burning destroys this item permanently. You forgo %d gold." % book.value(id)
-	hud._badge(icon,Vector2(mid,p.y+181),53,hud.GOLD)
-	hud._center(title,mid,p.y+268,430,25,hud.IVORY,hud.serif)
-	hud._center("%s    ·    %d / %d" % [source,_index+1,_candidates.size()],mid,p.y+301,480,17,hud.GOLD)
+			cost = "   ·   Value %d gold" % book.value(id)
+	hud._badge(icon,Vector2(mid,p.y+136),39,hud.GOLD)
+	hud._center(title,mid,p.y+218,420,24,hud.IVORY,hud.serif)
+	hud._center("%d / %d%s" % [_index+1,_candidates.size(),cost],mid,p.y+247,416,17,hud.GOLD)
 	if _candidates.size() > 1:
-		hud._button(Rect2(p.x+55,p.y+168,152,44),"Previous","pyre_prev")
-		hud._button(Rect2(p.x+517,p.y+168,152,44),"Next","pyre_next")
-	hud._center(hint,mid,p.y+356,625,18,hud.PAPER)
-	hud._button(Rect2(mid-273,p.y+395,220,51),"Keep it","back")
-	hud._button(Rect2(mid-35,p.y+395,308,51),"Burn in the fire","pyre_burn",-1,true,true)
+		hud._button(Rect2(p.x+40,p.y+118,144,44),"Previous","pyre_prev")
+		hud._button(Rect2(p.x+476,p.y+118,144,44),"Next","pyre_next")
+	hud._button(Rect2(mid-244,p.y+280,228,49),"Keep","back")
+	hud._button(Rect2(mid+16,p.y+280,228,49),"Burn","pyre_burn",-1,true,true)

@@ -51,9 +51,9 @@ func bind(game, gear) -> void:
 		add_child(part)
 
 
-func lift(prop: MeshInstance3D, keep: bool, fruit: bool, branch: int, resumed: bool) -> void:
+func lift(prop: MeshInstance3D, keep: bool, fruit: bool, branch: int, resumed: bool, kind := "") -> void:
 	_action = ""
-	pickup.begin(self,prop,keep,fruit,branch,resumed)
+	pickup.begin(self,prop,keep,fruit,branch,resumed,kind)
 
 
 func action(kind: String) -> void:
@@ -376,8 +376,8 @@ func free_position() -> Vector3:
 
 
 func _bare(reach: float, phase: float, lower: float) -> void:
-	if is_instance_valid(_game.carried) and _game.carried.visible and _action.is_empty():
-		pickup.carry(self,_game.carried)
+	if is_instance_valid(_game.carried) and _game.carried.visible:
+		pickup.carry(self,_game.carried,reach,lower)
 		return
 	var grip := _relaxed()-Vector3.UP*lower
 	var pose := FREE_ANGLE

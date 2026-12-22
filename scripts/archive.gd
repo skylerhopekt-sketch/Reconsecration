@@ -80,6 +80,10 @@ func has(id: String) -> bool:
 	return _by_id.has(id) and _read.has(id)
 
 
+func has_read(id: String) -> bool:
+	return _read.get(id,false)
+
+
 func unread(id: String) -> bool:
 	return has(id) and not _read[id]
 

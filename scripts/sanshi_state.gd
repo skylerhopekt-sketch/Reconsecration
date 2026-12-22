@@ -17,13 +17,21 @@ func complete() -> bool:
 	return cleared.count(true) == SHRINES
 
 
+func remaining(kind: String) -> int:
+	# Each draft commits one pair for good. Older saves can have extra
+	# supplies in the pouch, which remain usable until the final seal.
+	if kind not in ["paper","ink"]:
+		return 0
+	return maxi(0, SHRINES - _written - (paper if kind == "paper" else ink))
+
+
 func gather(kind: String) -> bool:
-	if kind == "paper" and paper < SHRINES:
-		paper += 1
-	elif kind == "ink" and ink < SHRINES:
-		ink += 1
-	else:
+	if remaining(kind) == 0:
 		return false
+	if kind == "paper":
+		paper += 1
+	else:
+		ink += 1
 	return true
 
 

@@ -8,19 +8,25 @@ The two reusable designs are [the flyer](../assets/folio_flyer.svg) and [the doc
 
 Aim at a paper and press **E**. The sheet opens over the dimmed room. Select earlier titles on the left and turn long pages with the arrow keys or wheel. Press **Esc** to resume. Return through **J** or **Esc → Finds → Documents**. Select a title to read it again. The journal remembers which pages you have opened. Paperwork stays with the player, leaves the carry slots free and has no cash value. The temple meter counts only cleanup.
 
+### Discovery before visibility
+
+Put the clue in the document itself. Keep the page reachable before any object, ability or action that depends on it. Use `book.archive.has_read(id)` to check whether Fague has read it. A filed, unopened sheet grants nothing. In normal play, picking up a document opens it immediately.
+
+For a hidden object, check its mesh, collision, reticle, interaction, map marker and entry in the shop or workbench. Reveal each at the appropriate moment. When the player uses up a supply, remove both its model and its action. Keep shared scenery and independent hazards in place. The supply pouch (**I**) shows the ritual items Fague carries alongside his ordinary supplies. Keep solutions and locations out of prompts, status messages and death text.
+
 ## Letter from President Dane
 
 **Letter from President Dane** (`dane_letter`) hangs just to the right of the trailer door, inside the office. Fague can read it from his starting position. President Dane assigns him to reconsecrate the temple in Kennesaw, Georgia. Reading the letter is optional.
 
 ## Black Candles and White
 
-**Black Candles and White** (`lazarus`) lies on the first desk on the right in the Council Room. The four inner tapers in the western Ossuary follow the same custody rules as the root jars. Each has its own socket, and each must pass through the blessed courtyard fire. The outer tapers keep their vigil.
+**Black Candles and White** (`lazarus`) lies on the first desk on the right in the Council Room. Reading it reveals the spirit, tapers and blood in the western Ossuary. The Warden can sell four additional white candles. The four inner tapers follow the same custody rules as the root jars. Each has its own socket, and each must pass through the blessed courtyard fire. The outer tapers keep their vigil.
 
 The opening draws on [Kingsbury and Chesnut’s account of votive colors in Santa Muerte devotion](https://pmc.ncbi.nlm.nih.gov/articles/PMC7485595/). Some devotees petition with black wax for protection or vengeance, and with white for cleansing and peace. Dimidium-Lazarus, the arrangement of the tapers and the rite at the tomb belong to the fiction of *Reconsecration*.
 
 ## The courtyard firepit
 
-**A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the firepit and adds one measure of lumber to the order allowance. Players short of gold can choose **Supplies → Request fire supplies** at the Warden. The ring takes one measure of lumber and one flask of consecrated olive oil. The prayer is a separate discovery.
+**A Fire for Cursed Things** (`firepit`) lies on the courtyard table near the west planter. Reading it reveals the stone ring and matches and adds one measure of lumber to the order allowance. Players short of gold can choose **Supplies → Request fire supplies** at the Warden. Use **E** for each available step at the ring. Lay one measure of lumber, light it with a flask of consecrated olive oil and recite the prayer found in the Vestry. Once the flame turns white, **E** opens the selection for a carried object. **Burn** confirms its destruction. **Keep** cancels.
 
 ## Prayer to St. Michael the Archangel
 
@@ -30,7 +36,7 @@ The sheet marked `michael` rests on the Vestry dresser above the fourth key. Key
 
 | ID | Title | Placement and purpose |
 | --- | --- | --- |
-| `witch_jars` | Witchcraft Jars | A sealed sheet on the ladder hatch in the Nave’s east aisle, room 0. Reading it allows Fague to take the two buried jars. |
+| `witch_jars` | Witchcraft Jars | A sealed sheet on the ladder hatch in the Nave’s east aisle, room 0. Reading it reveals the two buried jars. The ladder works independently. |
 
 The sheet rests at world coordinates `[6.27, 0.064, -9.04]`, just west of the hatch center. Keep its seal visible from the aisle. A player must be able to read it and reach the ladder before the trees bear fruit. Keep the approach clear of the hungry shrine.
 
@@ -43,10 +49,12 @@ These pages in [documents.json](../assets/documents.json) teach the [Sanshi rite
 | ID | Title | Placement and purpose |
 | --- | --- | --- |
 | `sanshi` | Daoist Sanshi | Near the south entrance to the Nave. Reading the lore enables the concealed offering. |
-| `fu_recipe` | Daoist Fu Charm | On the Archive floor beyond the second brass lock. Discovery opens the workbench recipe and both material supplies. |
+| `fu_recipe` | Daoist Fu Charm | On the Archive floor beyond the second brass lock. Reading it opens the workbench recipe and reveals both material supplies. |
 | `fu_prayer` | Consecration of a Fu Charm | On the Scriptorium floor beyond the Choir Gallery. Reading it adds the prayer to **P** and enables consecration. |
 
-Keep each sheet within reach before the shrine on its floor has been cleared. The trees start barren. Once either recovers, the player can carry an olive or lemon for safe passage. The full quest takes three sheets of yellow paper, three portions of red cinnabar ink and three pieces of fruit. One learned prayer serves all three charms.
+Keep each sheet within reach before the shrine on its floor has been cleared. The worms can attack from the start. Once either tree recovers, the player can carry an olive or lemon for safe passage. Three sheets of yellow paper and three portions of red cinnabar ink are available. Each draft spends one of each. One learned prayer serves all three charms.
+
+Press **E** to offer fruit directly. Fague hides one sealed charm in the offering automatically if he carries one and has read **Daoist Sanshi**. Otherwise the spirit accepts plain fruit and remains bound. The shrine’s appearance conveys the result.
 
 ## Appalachian Death Token
 
@@ -54,13 +62,13 @@ The Music Room warning lives in [documents.json](../assets/documents.json) under
 
 ## El Naddaha · the four journal entries
 
-The [puzzle map](Knot.md#four-pages-for-el-naddaha) gives the location and purpose of each entry in [nile.json](../assets/nile.json). The sanctuary dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist** are complete. The Bell Chamber manuscript uses the stable ID `nile_funeral`. After discovery, players can read it through the journal (**J**) or the prayer book (**P**).
+The [puzzle map](Knot.md#four-pages-for-el-naddaha) gives the location and purpose of each entry in [nile.json](../assets/nile.json). The sanctuary dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist** are complete. The Bell Chamber manuscript uses the stable ID `nile_funeral`. After reading it once, players can return to it through the journal (**J**) or the prayer book (**P**).
 
-The oil sheet (`nile_oil`) teaches **Consecration of Olive Oil**. The water sheet (`nile_water`) teaches **Consecration of Water**. Each sheet pairs its workbench instructions with the corresponding prayer. Discovery adds the recipe and the full prayer to the workbench’s **Recipes** tab. Keep the ID, placement and prayer with each sheet when editing the recipe text.
+The oil sheet (`nile_oil`) teaches **Consecration of Olive Oil**. The water sheet (`nile_water`) teaches **Consecration of Water**. Each sheet pairs its workbench instructions with the corresponding prayer. Reading the first recipe reveals the workbench’s **Recipes** tab. Each entry includes the prayer on its page. Keep the ID, placement and prayer with each sheet when editing the recipe text.
 
 Plan for **two consecrated flasks** on the cistern route. One anoints the cotton against El Naddaha’s voice. The other powers the lantern ward against hunting apparitions for 240 seconds. The Warden sells oil before the trees recover, and the trailer shrine can bless it with the Lord’s Prayer from the start.
 
-Coyote’s [dialogue](../assets/coyote.json) is separate. The accepted bargain reveals the first sheet. Taking that sheet reveals the recipes in the Nave and the Archive, and the prayers near the far end of the Bell Chamber. A player who heeds the warning can collect the prayers before washing the bell.
+Coyote’s [dialogue](../assets/coyote.json) is separate. The accepted bargain reveals the first sheet. Reading that dossier makes cotton available at the Warden and reveals the recipes in the Nave and the Archive, plus the prayers near the far end of the Bell Chamber. A player who heeds the warning can read the prayers before washing the bell.
 
 ## Adding finished copy
 

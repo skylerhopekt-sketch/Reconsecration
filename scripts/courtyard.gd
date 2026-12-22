@@ -52,6 +52,7 @@ func setup(game) -> void:
 			wood.position.x += side * 15
 	_ironwork(architecture)
 	_paving(architecture)
+	_north_verge(architecture)
 	add_child(_office)
 	_office.name = "SiteOffice"
 	_office.position = Vector3(-21, FLOOR, 9)
@@ -115,6 +116,28 @@ func _ironwork(architecture: Node3D) -> void:
 	draw.mesh = rail
 	draw.name = "NorthRail"
 	add_child(draw)
+
+
+func _north_verge(architecture: Node3D) -> void:
+	# The winter landscape ends at z = .05. Behind the north rail the
+	# collision hull spans the setbacks to both wings, but has no surface.
+	# Lap the ground under the paving and carry it past the camera's far
+	# plane for grazing views through the gaps between the buildings.
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(228, 90)
+	var bed := architecture.get_node("Burial ground • Bed and drainage") as MeshInstance3D
+	var source := bed.mesh as ArrayMesh
+	var moss := source.surface_get_material(source.surface_find_by_name("moss")).duplicate() as BaseMaterial3D
+	moss.uv1_scale = Vector3(ground.size.x / 1.7, ground.size.y / 1.7, 1)
+	moss.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	moss.cull_mode = BaseMaterial3D.CULL_BACK
+	ground.material = moss
+	var verge := MeshInstance3D.new()
+	verge.name = "NorthVerge"
+	verge.mesh = ground
+	verge.position = Vector3(0, -.06, .25 - ground.size.y * .5)
+	verge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(verge)
 
 
 func _paving(architecture: Node3D) -> void:

@@ -14,7 +14,6 @@ var _game
 var actor: Model
 var altar: Altar
 var _bank := -1
-var _inner := false
 var _clock := 0.
 var _prayer := 0.
 var _lines := PackedStringArray()
@@ -31,10 +30,10 @@ func setup(game) -> void:
 
 
 func visit(below: bool) -> void:
-	visible = below
+	visible = below and _game.book.knows_lazarus()
 	_prayer = 0.
 	_bank = -1
-	if not below:
+	if not visible:
 		if busy():
 			_end_shot()
 		return
@@ -72,7 +71,7 @@ func taper_approach(i: int, inner := true) -> Vector3:
 
 func focus() -> String:
 	_bank = -1
-	if not visible or busy():
+	if not visible or busy() or _game.book.lazarus.released:
 		return ""
 	var eye: Camera3D = _game.eyes
 	var origin := eye.global_position
@@ -84,67 +83,50 @@ func focus() -> String:
 			return "lazarus"
 	var best := .987
 	for i in 4:
-		for inner in [true,false]:
-			var at := taper_point(i,inner)
-			var towards := at-origin
-			if towards.length_squared() > 6.76:
-				continue
-			var score := aim.dot(towards.normalized())
-			if score > best and _game._visible_from_here(at):
-				best = score
-				_bank = i
-				_inner = inner
+		var step: int = _game.book.lazarus.tapers[i]
+		if step != Stage.BLACK and not (step == Stage.BURNED and _game.book.white_candles > 0):
+			continue
+		var at := taper_point(i)
+		var towards := at-origin
+		if towards.length_squared() > 6.76:
+			continue
+		var score := aim.dot(towards.normalized())
+		if score > best and _game._visible_from_here(at):
+			best = score
+			_bank = i
 	return "vigil" if _bank >= 0 else ""
 
 
 func label(kind: String) -> String:
 	var book = _game.book
 	var vigil = book.lazarus
-	if not book.knows_lazarus():
-		return "Dimidium-Lazarus   ·   Search the Council Room before touching the blood"
+	if not visible or vigil.released:
+		return ""
 	if kind == "vigil":
-		if not _inner or _bank < 0:
-			return "Outer vigil   ·   Leave this flame burning"
-		match vigil.tapers[_bank]:
-			Stage.BLACK:
-				return "E   ·   Take the inner black taper"
-			Stage.CARRIED:
-				return "Burn this taper in the blessed courtyard fire"
-			Stage.BURNED:
-				return "E   ·   Place a white candle" if book.white_candles else "Empty socket   ·   White candles at the Warden"
-			Stage.WHITE:
-				return "White flames   ·   %d of 4" % vigil.lit()
-	if vigil.released:
-		return "Dimidium-Lazarus   ·   At rest"
+		if _bank < 0:
+			return ""
+		return "E   ·   Take" if vigil.tapers[_bank] == Stage.BLACK else "E   ·   Place"
 	if not vigil.prayed:
-		return "E   ·   Say the Lord’s Prayer   ·   Leave the blood untouched"
-	if not vigil.ready():
-		return "Leave the blood untouched   ·   %d of 4 white flames" % vigil.lit()
-	if not book.restore.kit:
-		return "Four white flames   ·   Wash kit at the Warden"
+		return "E   ·   Pray"
+	if not vigil.ready() or not book.restore.kit:
+		return ""
 	if book.equipped != book.WASH:
-		return "E   ·   Equip the wash kit"
-	return "Hold left   ·   Wash the blood from the tomb" if _game.suds else "Right click   ·   Lather the sponge"
+		return "E   ·   Equip wash kit"
+	return "Hold left   ·   Wash" if _game.suds else "Right click   ·   Lather"
 
 
 func interact(kind: String) -> void:
-	if focus() != kind:
+	if not kind or focus() != kind:
 		return
 	var book = _game.book
-	if not book.knows_lazarus():
-		_game.notify("Find Black Candles and White in the Council Room.")
-		return
 	if kind == "vigil":
-		if not _inner:
-			return
 		if book.take_taper(_bank):
 			_game.gear.action("open")
 			_game.play("paper2",-6,.81)
-			_game.notify("Inner taper taken   ·   Burn it in the blessed courtyard fire")
+			_game.notify("Black taper")
 		elif book.replace_taper(_bank):
 			_game.gear.action("set")
 			_game.play("ignite",-5,1.07)
-			_game.notify("White flames   ·   %d of 4" % book.lazarus.lit())
 		altar.refresh(book.lazarus)
 	elif book.pray_lazarus():
 		_prayer = .001

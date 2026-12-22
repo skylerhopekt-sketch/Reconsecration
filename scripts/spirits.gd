@@ -10,9 +10,9 @@ const SPEED := 4.2
 const CONTACT := .67
 const DARK := .28
 const OFFICE := Rect2(-23,4,4,10)
-const SHELTER := "The dead walk outside. Turn right to the bed and press E to sleep until dawn."
-const GATHER := "Apparitions gather. Sprint to shelter or press G to burn consecrated oil."
-const HUNT := "An apparition gives chase. Hold Shift to outrun it."
+const SHELTER := "Footsteps outside."
+const GATHER := "The air turns cold."
+const HUNT := "Footsteps quicken."
 enum { SAFE, COURT, ROOF, CRYPT }
 var _game
 var _time := 0.0
@@ -223,7 +223,7 @@ func _pursue(delta: float) -> bool:
 		return false
 	_game.play("creak",-1,.43)
 	reset()
-	_game._wake_after_death("An apparition claimed you. Burn consecrated oil to keep the dead at bay.")
+	_game._wake_after_death("An apparition claimed you.")
 	return true
 
 

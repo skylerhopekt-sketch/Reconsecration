@@ -191,66 +191,40 @@ func _focus_at(point: Vector3, radius: float) -> bool:
 func focus() -> String:
 	if not _game.catacombs.inside() or _game.catacombs._gate >= 0 or compelled():
 		return ""
-	var nile = _game.book.nile
-	if nile.released:
+	var book = _game.book
+	var nile = book.nile
+	if nile.released or not book.informed("cotton"):
 		return ""
 	if nile.hauling or nile.hauled:
 		if _focus_at(FUNERAL,.64) or _focus_at(BIER,.59):
-			return "lay" if nile.hauling else "funeral"
+			if nile.hauling:
+				return "lay"
+			if book.informed("funeral"):
+				return "funeral"
 		return ""
-	if not nile.purified and _focus_at(POUR,.47):
+	if not nile.ears:
+		return ""
+	if nile.mixed and book.informed("water") and book.rites.marks.has("bowl") and _focus_at(POUR,.47):
 		return "pour"
-	if not nile.drained and _focus_at(DRAIN,.47):
+	if nile.purified and not nile.drained and _focus_at(DRAIN,.47):
 		return "drain"
-	if not nile.hauled and _focus_at(HAUL,.4):
+	if nile.drained and _empty >= 1. and _game.robots.held < 0 and book.hand.x < 0 and _focus_at(HAUL,.4):
 		return "haul"
 	return ""
 
 
-func _reason(action: String) -> String:
-	var book = _game.book
-	if action == "lay":
-		return ""
-	if not book.informed(action):
-		var entry: String = book.nile.entry(action)
-		var title: String = book.archive.find(entry).get("title","Missing journal page")
-		return "Find the journal page   ·   " + title
-	if action != "funeral" and not book.nile.ears:
-		return "The voice still reaches you"
-	match action:
-		"pour":
-			if not book.rites.marks.has("bowl"):
-				return "A consecrated bowl is required"
-		"drain":
-			if not book.nile.purified:
-				return "The cistern must be purified first"
-		"haul":
-			if not book.nile.drained or _empty < 1.:
-				return "The water must fall below the shroud"
-			if _game.robots.held >= 0 or book.hand.x >= 0:
-				return "Free both hands to work the windlass"
-	return ""
-
-
 func label(action: String) -> String:
-	var reason := _reason(action)
-	if reason != "":
-		return reason
 	match action:
-		"pour": return "E   ·   Pour the consecrated bowl into the cistern"
-		"drain": return "E   ·   Open the cistern drain"
-		"haul": return "E   ·   Winch up the heavy body bag"
-		"lay": return "E   ·   Lay the body on the chapel bier"
-		"funeral": return "Hold E   ·   Perform Ruqyah at the bier"
+		"pour": return "E   ·   Pour"
+		"drain": return "E   ·   Turn"
+		"haul": return "E   ·   Haul"
+		"lay": return "E   ·   Lay down"
+		"funeral": return "Hold E   ·   Recite"
 	return ""
 
 
 func interact(action: String) -> void:
 	if action == "" or action != focus():
-		return
-	var reason := _reason(action)
-	if reason != "":
-		_game.notify(reason)
 		return
 	var book = _game.book
 	match action:
@@ -258,12 +232,12 @@ func interact(action: String) -> void:
 			if book.pour_bowl():
 				_game.gear.action("give")
 				_game.play("tin2",-9,.83)
-				_game.notify("The salt dissolves. A clear current spreads through the cistern.")
+
 		"drain":
 			if book.drain_cistern():
 				_game.gear.action("turn")
 				_game.play("creak",-2,.71)
-				_game.notify("The water falls. A heavy bag hangs from the winch.",5.)
+
 		"haul":
 			if book.haul_bag():
 				_game.gear.action("lift")
@@ -273,7 +247,7 @@ func interact(action: String) -> void:
 			if book.place_bag():
 				_game.gear.action("set")
 				_game.play("stone1",-3,.68)
-				_game.notify("Hold E at the bier to perform Ruqyah." if book.informed("funeral") else "Find the Ruqyah prayers in the Bell Chamber.",5.)
+
 		"funeral":
 			# A tap alone never performs the rites. Looking away or
 			# releasing E cancels the gesture without consuming anything.
@@ -334,7 +308,7 @@ func _canvas(delta: float) -> void:
 	if nile.hauling:
 		_hoist = minf(1.,_hoist+delta/1.65)
 	_bag.visible = nile.drained and (not nile.released or _release > 0.)
-	_rope.visible = not nile.hauled and _hoist < .68
+	_rope.visible = _bag.visible and not nile.hauled and _hoist < .68
 	var upper := BED+Vector3.UP*3.12
 	var raised := BED.lerp(upper,smoothstep(0.,.68,_hoist))
 	if _rope.visible:
@@ -413,7 +387,7 @@ func _draw() -> void:
 	var title := ""
 	var fraction := 0.
 	if _exposure > 0.:
-		title = "El Naddaha   ·   Step away from the water"
+		title = "A voice in the water."
 		fraction = _exposure/LURE_TIME
 		if compelled():
 			title = "Her voice fills your lungs."
@@ -423,21 +397,15 @@ func _draw() -> void:
 			_overlay.draw_arc(center,35.+crest*116.,0,TAU,80,color,2.,true)
 		_overlay.draw_rect(Rect2(Vector2.ZERO,_overlay.size),Color(.016,.083,.107,.22*fraction))
 	elif _rite > 0.:
-		title = "Ruqyah   ·   Hold E"
+		title = "Hold E"
 		fraction = _rite/RITES_TIME
 		tint = Color("f2cd91")
 	elif hauling():
 		if _hoist < 1.:
-			title = "Hauling the body from the cistern"
+			title = "Hauling"
 			fraction = _hoist
 		else:
-			var p: Vector3 = _game.player.position
-			if p.x > 2.1 and p.z > 49. and p.z < 59.:
-				title = "Take either arcade to the burial chapel"
-			elif p.x > 2.1:
-				title = "Follow the arcade west to the burial chapel"
-			else:
-				title = "Lay the body at the foot of the chapel bier"
+			title = "Q   ·   Set down"
 	if title != "":
 		var banner := Rect2(center.x-232.,center.y-145.,464.,44.)
 		_overlay.draw_rect(banner,Color("080f15d9"))

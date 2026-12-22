@@ -7,11 +7,16 @@ func _prepare(book: Ledger) -> void:
 	check(book.claim_find(0) and book.sell_find(0) == 45, "Income for both flasks and the lantern")
 	check(book.claim_find(game.catacombs._key), "Keep the key in the journal")
 	check(book.buy_lantern(), "Light the ordinary lantern")
-	check(book.accept_covenant() and book.archive.discover("nile_cotton") and book.buy_cotton(), "Learn to buy cotton")
-	check(book.archive.discover("nile_oil"), "Learn the oil recipe")
+	check(book.accept_covenant() and book.archive.discover("nile_cotton") and not book.buy_cotton(),
+			"Filing the dossier alone leaves the cotton locked")
+	book.read_page("nile_cotton")
+	check(book.buy_cotton(), "Learn to buy cotton")
+	check(book.archive.discover("nile_oil"), "Collect the oil recipe")
 	for i in 2:
 		check(book.buy_supply("olive_oil"), "Buy flask %d" % (i+1))
 		check(book.consecrate("supply:olive_oil:%d" % (i+1), ["lord"]), "Bless flask %d" % (i+1))
+	check(not book.anoint_cotton() and book.rites.ward_flasks() == 2, "The oil recipe must be read")
+	book.read_page("nile_oil")
 	check(book.anoint_cotton() and book.rites.ward_flasks() == 1, "Prepare both defenses")
 	game._sync_gear()
 
@@ -38,7 +43,7 @@ func _listen() -> void:
 	await ticks(434)
 	check(voice.compelled() and game.player.position.z > start+.2, "The voice carries through the light and pulls toward the rail")
 	await press(KEY_I)
-	check(game.mode == "field_kit", "Reach ear protection during the pull")
+	check(game.mode == "pouch", "Reach ear protection during the pull")
 	game.hud._action("ears")
 	await press(KEY_I)
 	check(game.book.nile.ears and game.mode == "walk", "Equip the anointed pair during the pull")

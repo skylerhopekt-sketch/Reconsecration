@@ -45,6 +45,38 @@ func sample(rect: Rect2) -> float:
 	return mean_colour(frame,rect).get_luminance()
 
 
+func courtyard_fence() -> bool:
+	# Look through the north rails in daylight, with the stone walls behind
+	# them. Cover both wings and the join beside the west service tower.
+	var ok := true
+	for x: float in [-17.5, -11.6, 18.25]:
+		game.player.position = Vector3(x,.03,2.8)
+		game.player.velocity = Vector3.ZERO
+		game.player.rotation = Vector3.ZERO
+		game.eyes.rotation = Vector3.ZERO
+		game.player.reset_physics_interpolation()
+		await physics_frame
+		var frame := await capture()
+		# Leave the skyline and the paving out of the sample. The iron and
+		# stone should have contrast without patches of saturated purple.
+		var size := frame.get_size()
+		var patch := Rect2i(size.x/8, size.y/3, size.x*3/4, size.y*2/5)
+		var purple := 0
+		var dim := 1.
+		var bright := 0.
+		for row in range(patch.position.y,patch.end.y):
+			for col in range(patch.position.x,patch.end.x):
+				var c := frame.get_pixel(col,row)
+				var light := c.get_luminance()
+				dim = minf(dim,light)
+				bright = maxf(bright,light)
+				if c.b > .44 and c.b > c.g+.18 and c.r > c.g+.12 and c.b > c.r-.1:
+					purple += 1
+		print("Court fence | x %.2f | purple pixels %d / %d | contrast %.3f" % [x,purple,patch.get_area(),bright-dim])
+		ok = ok and bright-dim > .08 and purple < patch.get_area()*.001
+	return ok
+
+
 func altar() -> bool:
 	game.toggle_ward()
 	game.hud.show()
@@ -156,6 +188,8 @@ func vessel() -> bool:
 
 func roots() -> bool:
 	# At night the jars should still be identifiable in the cave lamps.
+	game.book.archive.discover("witch_jars")
+	game.book.read_page("witch_jars")
 	game.cellar._cross(true)
 	game._sleep_fade.hide()
 	var camera: Camera3D = game.eyes
@@ -187,6 +221,8 @@ func ossuary() -> bool:
 	# Keep the midnight lighting and frame both eyes through a narrow lens.
 	# Count only red pixels that turn pale in the same place after relighting.
 	game.cellar.reset()
+	game.book.archive.discover("lazarus")
+	game.book.read_page("lazarus")
 	game.catacombs._gate = 0
 	game.catacombs._cross()
 	game.catacombs._gate = -1
@@ -234,6 +270,69 @@ func ossuary() -> bool:
 	return ok and vigil.actor.is_visible_in_tree()
 
 
+func distance_rgb(a: Color, b: Color) -> float:
+	return maxf(absf(a.r-b.r),maxf(absf(a.g-b.g),absf(a.b-b.b)))
+
+
+func bottle_grip() -> bool:
+	# Isolate the actual glove and pickup on an evenly lit backdrop. Each
+	# mesh must obscure part of the other where their silhouettes overlap.
+	game.catacombs.reset()
+	game.book.hours.time = 12.
+	game._sunlight()
+	game.player.position = Vector3(-13.4,.03,12.5)
+	var camera: Camera3D = game.eyes
+	camera.rotation = Vector3.ZERO
+	camera.fov = 73.
+	camera.cull_mask = 1 << 17
+	var studio := Environment.new()
+	studio.background_mode = Environment.BG_COLOR
+	studio.background_color = Color("27bdec")
+	studio.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	studio.ambient_light_color = Color.WHITE
+	studio.ambient_light_energy = .95
+	camera.environment = studio
+	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	game.gear.show()
+	for i in game.book.left.size():
+		for j in game.book.units(i):
+			if game.book.kind(Vector2i(i,j)) == "Bottle" and game.book.clean(i,j,true):
+				game._lift(i,j,false,true)
+				break
+		if is_instance_valid(game.carried):
+			break
+	if not is_instance_valid(game.carried):
+		return false
+	game.gear.stride(0.,1.)
+	var hand: MeshInstance3D = game.gear.arms._right
+	var bottle: MeshInstance3D = game.carried
+	hand.layers = camera.cull_mask
+	bottle.layers = camera.cull_mask
+	game.player.reset_physics_interpolation()
+	var both := await capture()
+	bottle.hide()
+	var glove := await capture()
+	hand.hide()
+	bottle.show()
+	var glass := await capture()
+	var background := both.get_pixel(0,0)
+	var fingers_front := 0
+	var glass_front := 0
+	for y in range(both.get_height()/3,both.get_height()):
+		for x in range(both.get_width()/2,both.get_width()):
+			var a := glove.get_pixel(x,y)
+			var b := glass.get_pixel(x,y)
+			if distance_rgb(a,background) < .12 or distance_rgb(b,background) < .12 or distance_rgb(a,b) < .08:
+				continue
+			var visible := both.get_pixel(x,y)
+			if distance_rgb(visible,a) < .03:
+				fingers_front += 1
+			elif distance_rgb(visible,b) < .03:
+				glass_front += 1
+	print("Bottle grip | fingers over glass %d | glass over palm %d" % [fingers_front,glass_front])
+	return mini(fingers_front,glass_front) >= 8
+
+
 func run() -> void:
 	game = Scene.instantiate()
 	game.save_path = slot
@@ -242,6 +341,11 @@ func run() -> void:
 	game.hud.hide()
 	game.gear.hide()
 	game.spirits.hide()
+	game.book.hours.time = 12
+	game._sunlight()
+	var fence := await courtyard_fence()
+	if not fence:
+		push_error("Check the temple walls and ironwork through the north courtyard fence")
 	game.player.position = Vector3(-13.4,.03,12.5)
 	game.player.rotation.y = -PI*.5
 	game.eyes.rotation.x = -.69
@@ -277,9 +381,12 @@ func run() -> void:
 	var visible_eyes := await ossuary()
 	if not visible_eyes:
 		push_error("Check both inner eye colours before and after the Ossuary vigil")
+	var held := await bottle_grip()
+	if not held:
+		push_error("Check that the fingers wrap around the held bottle")
 	game.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(slot))
 	if not pass_test:
 		push_error("Check illumination at night")
-	quit(0 if pass_test and readable and visible_bell and visible_shrine and visible_jars and visible_eyes else 1)
+	quit(0 if fence and pass_test and readable and visible_bell and visible_shrine and visible_jars and visible_eyes and held else 1)

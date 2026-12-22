@@ -16,7 +16,6 @@ var _time := 0.
 var _age := 0.
 var _shot := 0.
 var _zoom := 0.
-var _ward_hint := false
 var lines: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/coyote.json"))
 var line := -1
 
@@ -60,7 +59,6 @@ func setup(game) -> void:
 
 func reset() -> void:
 	line = -1
-	_ward_hint = false
 	_game.eyes.visible = true
 	_game.eyes.make_current()
 	model.show()
@@ -79,14 +77,10 @@ func tick(_delta: float) -> bool:
 	var held_back: bool = _game.spirits.protects(ALTAR+Vector3.UP*.66,.91)
 	visible = not held_back
 	if distance > APPROACH or player.position.z < ALTAR.z or not player.is_on_floor():
-		_ward_hint = false
 		return false
 	if not _game._visible_from_here(ALTAR+Vector3(0,.96,.3)):
 		return false
 	if held_back:
-		if not _ward_hint:
-			_game.notify("Your ward keeps the altar spirit away   ·   G to extinguish",5.)
-			_ward_hint = true
 		return false
 	_game._show("coyote")
 	_game.eyes.hide()
@@ -189,8 +183,7 @@ func _process(delta: float) -> void:
 		_game.player.rotation.y = atan2(-to_page.x,-to_page.z)
 		_game.eyes.rotation.x = atan2(to_page.y,Vector2(to_page.x,to_page.z).length())
 		_game._show("walk")
-		_game.notify("El Naddaha   ·   A journal page lies on the altar",5.)
-
+	
 
 func draw_dialogue(hud) -> void:
 	var w: float = hud.size.x

@@ -4,6 +4,12 @@
 
 Six threads meet at the ending. Restore the fabric of the temple, free both trees, drive the Sanshi from three shrines, wash the eye from the great bell and release both Dimidium-Lazarus and El Naddaha. The work can overlap. In the diagrams, arrows into a shared step mean **all** its requirements apply. An edge marked **or** offers a choice. Dotted paths are optional.
 
+### What Fague can see
+
+Place each prerequisite document where Fague can reach it with what he already knows. Reading its text unlocks the associated objects and actions. A filed page that Fague has yet to read stays locked for this purpose. Keep ordinary doors, shared tools and hazards independent of these discoveries. For example, the hatch works before the jars appear, and the Sanshi can attack before Fague learns their name.
+
+Keep instructions in the documents. The reticle gives a short verb when an action is possible. **I** opens the supply pouch, where players can inspect and use what they carry. The pouch and map leave the route for the player to work out.
+
 ## Where the paths meet
 
 ```mermaid
@@ -17,7 +23,9 @@ flowchart TD
     key2 --> key3["Key 3 opens the Vestry"]
     key3 --> brass["Keys 4 through 8"]
     key3 --> prayer["St. Michael on the dresser"]
-    prayer --> fire["Consecrate the firepit"]
+    court --> guide["Read A Fire for Cursed Things"]
+    guide --> fire["Consecrate the firepit"]
+    prayer --> fire
     supplies --> fire
     nave --> roots["Hatch to basement and Root Cavern"]
     roots --> jars["Collect the two jars"]
@@ -28,7 +36,7 @@ flowchart TD
     trees --> finish["Reconsecration"]
     roots --> access["All work sites accessible"]
     nave --> coyote["Sanctuary altar · Coyote’s bargain"]
-    coyote --> altar["Pick up El Naddaha at the altar"]
+    coyote --> altar["Read El Naddaha at the altar"]
     nave --> lift["Lift · upper floor and roof"]
     key --> vaults["Either mausoleum · three vaults"]
     key1 --> page["Read Black Candles and White"]
@@ -44,11 +52,16 @@ flowchart TD
     access --> restored["Restore temple and settle cargo"]
     supplies --> restored
     nave --> lore["Read Daoist Sanshi"]
-    key2 --> recipe["Archive · Fu recipe and paper"]
-    lift --> script["Scriptorium · prayer and ink"]
-    recipe --> charms["Seal three Fu Charms"]
-    script --> charms
-    charms --> offerings["Hide one charm in each fruit"]
+    key2 --> recipe["Read the Fu recipe in the Archive"]
+    lift --> script["Reach the Scriptorium"]
+    recipe --> paper["Take the yellow paper"]
+    recipe --> ink["Take the cinnabar ink"]
+    script --> ink
+    script --> seal["Read the Fu prayer"]
+    seal --> charms["Seal three Fu Charms"]
+    paper --> charms
+    ink --> charms
+    charms --> offerings["Offer fruit at each shrine"]
     trees -->|"First tree freed"| offerings
     lore --> offerings
     offerings --> clear["Exorcise all three shrines"]
@@ -86,11 +99,11 @@ Press **E** to search, take the key, then operate its door. The keyring works wi
 
 ## The courtyard firepit
 
-The stone ring and the little table beside it stand between the trailer steps and the west planter. **Both fruit trees begin barren.** The Warden sells the oil needed for the first fire. Use salvage and finds to pay for supplies.
+The little table stands between the trailer steps and the west planter. The stone ring and matches appear when Fague reads the sheet on the table. **Both fruit trees begin barren.** The Warden sells the oil needed for the first fire. Use salvage and finds to pay for supplies.
 
 | Page | Location | Discovery |
 | --- | --- | --- |
-| `firepit` | Courtyard · table beside the stone ring | **A Fire for Cursed Things** opens the firepit and adds one unit of lumber to the Warden’s order allowance. |
+| `firepit` | Courtyard · little table west of the stone ring | Reading **A Fire for Cursed Things** reveals the ring and matches and adds one unit of lumber to the Warden’s order allowance. |
 | `michael` | Vestry · dresser top · key 3 | Read **Prayer to St. Michael the Archangel** to learn it at the trailer shrine. The fourth key remains accessible in the middle drawer. |
 
 ```mermaid
@@ -113,19 +126,19 @@ flowchart TD
     pyre -.-> ash["Burn ordinary black candles or spent tapers"]
 ```
 
-Press **E** at the ring to lay one measure of lumber, light the wood with one flask of consecrated olive oil and recite the Vestry prayer. The Lord’s Prayer suffices to bless the oil at the trailer shrine. The fire uses the flask directly and stays consecrated between visits. Reserve a separate flask for the lantern.
+Use **E** once for each available step at the ring. **Lay lumber** spends one measure of wood. **Light fire** spends one flask of consecrated olive oil. **Pray** recites St. Michael’s prayer and turns the flame white. The hearth itself shows the changes. The Lord’s Prayer suffices to bless the oil at the trailer shrine. The fire stays consecrated between visits. Reserve a separate flask for the lantern.
 
 **If money runs out**, read the firepit instructions and visit the Warden when he is at his post. If the missing materials cost more than you have, choose **Supplies → Request fire supplies**. The Warden sends the missing lumber or consecrated oil straight to the pit. This keeps the first fire within reach even after the last sale.
 
-Press **E** at the white flame to select a cursed object. Burn the four inner Ossuary tapers here for [Dimidium-Lazarus](#dimidium-lazarus). Ordinary black candles and spent tapers can also go into the fire. Each burned piece of salvage keeps its cleanup credit and yields no gold. An empty candle position still accepts a white replacement.
+At the white flame, **E** opens a confirmation only when Fague carries something the fire accepts. Use **Previous** and **Next** to choose an object, then **Burn** to consume it or **Keep** to step away. The fire accepts each root jar individually, along with the four inner Ossuary tapers for [Dimidium-Lazarus](#dimidium-lazarus). Ordinary black candles and spent tapers can also go into the fire. Each burned piece of salvage keeps its cleanup credit and yields no gold. An empty candle position still accepts a white replacement.
 
 ## The two witchcraft jars
 
 | Page | Location | Discovery |
 | --- | --- | --- |
-| `witch_jars` | Nave (0) · ladder hatch in the east aisle | Read **Witchcraft Jars** to identify and collect the two jars among the roots. |
+| `witch_jars` | Nave (0) · ladder hatch in the east aisle | Read **Witchcraft Jars** to reveal the two jars among the roots and make them collectible. |
 
-Follow the central aisle north past the hungry shrine, then turn east. The hatch lies at world **x 6.65, z −9**. Read the sheet, then press **E** at the hatch to enter the **Temple Basement (22)**. Walk through the south arch into the **Root Cavern (23)**. Each room holds six piles of ten pieces. This passage is independent of the brass locks and both mausoleums.
+Follow the central aisle north past the hungry shrine, then turn east. The hatch lies at world **x 6.65, z −9**. Press **E** at the hatch to enter the **Temple Basement (22)**. Walk through the south arch into the **Root Cavern (23)**. Each room holds six piles of ten pieces. The ladder works independently of the sheet, the brass locks and both mausoleums.
 
 ```mermaid
 flowchart TD
@@ -174,7 +187,7 @@ A jar’s destruction frees only its own tree for prayer. Leaves unfurl as the c
 
 | Page | Location | Discovery |
 | --- | --- | --- |
-| `lazarus` | Council Room · first desk on the right · key 1 | Read **Black Candles and White** to begin the vigil and unlock four more white candles at the Warden’s counter. |
+| `lazarus` | Council Room · first desk on the right · key 1 | Read **Black Candles and White** to reveal Dimidium-Lazarus, the eight tapers and the blood on his tomb. The Warden can now sell four more white candles. |
 
 Take either mausoleum stair and go west from the Burial Chapel. Eight tapers burn in the Ossuary. **He Who Did Not Return** stands beneath the brass ring at the crossing. The inner half of each eye is red. His tomb lies against the west wall. Keep the lantern ward lit against hunters on both trips.
 
@@ -198,7 +211,7 @@ flowchart TD
 1. Press **E** at the inward-facing candle on each of the four banks of tombs. Leave the outer flames burning. Each inner taper has its own quest slot, so a full bag is fine.
 2. Return to the [blessed fire](#the-courtyard-firepit). Press **E** and burn each taper. Each one frees its own socket for white wax.
 3. Buy four white candles for **1 gold each** under **Warden → Supplies**. Back in the Ossuary, press **E** at each empty socket. Even if all 41 ordinary candles have been replaced, the Warden has enough wax for the vigil.
-4. Press **E** at the tomb in the west wall to say the Lord’s Prayer. Fague knows it from the start. You can pray on either visit. Press **M** below ground to check the four sockets and the prayer.
+4. Press **E** at the tomb in the west wall to say the Lord’s Prayer. Fague knows it from the start. You can pray on either visit. The map marks the tomb after you read the report. The flames and the red in the spirit’s eyes show which banks have been restored.
 5. **Wash last.** Count four white flames and make sure Fague has prayed. Equip the wash kit, dip the sponge with right click and hold left click on the blood. An early scrub kills Fague even inside the lantern ward. The prayer and each taper’s progress survive his death.
 
 The two rites below ground are independent. You can release Dimidium-Lazarus while the cistern is still full, or finish El Naddaha’s rites first.
@@ -211,13 +224,13 @@ The three pages can be found in any order, independently of Coyote. Key 2 opens 
 
 | Page ID | Where to look | What it unlocks |
 | --- | --- | --- |
-| `sanshi` | Nave · near the south entrance | Read **Daoist Sanshi** to learn the spirits’ weakness and conceal a charm in an offering. |
-| `fu_recipe` | Archive · floor · key 2 | **Daoist Fu Charm** opens the workbench recipe and the supplies of yellow paper and red cinnabar ink. |
+| `sanshi` | Nave · near the south entrance | Read **Daoist Sanshi** to identify the spirits. If Fague carries a sealed Fu Charm, the next fruit offering conceals it automatically. |
+| `fu_recipe` | Archive · floor · key 2 | Reading **Daoist Fu Charm** opens the workbench recipe and reveals the yellow paper and cinnabar ink. |
 | `fu_prayer` | Scriptorium · floor · second floor | Read **Consecration of a Fu Charm** to learn the prayer that seals the written charm. |
 
 ```mermaid
 flowchart TD
-    archive["Key 2 · Archive"] --> recipe["Find Daoist Fu Charm"]
+    archive["Key 2 · Archive"] --> recipe["Read Daoist Fu Charm"]
     recipe --> paper["Take yellow paper in the Archive"]
     recipe --> ink["Take cinnabar ink in the Scriptorium"]
     lift["Lift and gallery doors"] --> ink
@@ -226,20 +239,20 @@ flowchart TD
     ink --> bench
     prayer --> bench
     bench --> seal["Seal it with the Fu prayer"]
-    lore["Read Daoist Sanshi in the Nave"] --> offering["Hide a charm in fruit"]
-    seal --> offering
     olive["Blessed courtyard olive"] -->|or| fruit["Carry one fruit"]
     lemon["Blessed graveyard lemon"] -->|or| fruit
-    fruit --> offering
-    fruit -.-> feed["Plain fruit buys time"]
-    offering --> one["Clear one shrine permanently"]
-    one -->|Shrines remain| bench
-    one -->|All three clear| done["Sanshi exorcised"]
+    fruit --> offer["Press E at a hungry shrine"]
+    offer --> ready{"Lore read and charm carried?"}
+    lore["Read Daoist Sanshi in the Nave"] -.-> ready
+    seal -.-> ready
+    ready -->|No| feed["Plain fruit buys time"]
+    ready -->|Yes| one["Consume fruit and charm to clear shrine"]
+    one -->|Three clear| done["Sanshi exorcised"]
 ```
 
-1. **Gather supplies.** Press **E** once per sheet of yellow paper in the Archive and once per portion of red cinnabar ink in the Scriptorium. Both supplies are free and renewable. Carry up to three of each. If you find the prayer first, return for ink after finding the recipe.
+1. **Gather supplies.** Press **E** once per sheet of yellow paper in the Archive and once per portion of red cinnabar ink in the Scriptorium. The recipe reveals three portions of each. Each pickup removes a portion from view. Committing it to a draft leaves the corresponding place on the table empty. If you find the prayer first, return for ink after reading the recipe.
 2. **Prepare three charms.** At the east courtyard workbench, open **Recipes**. Each charm takes one sheet, one portion of ink and the Fu prayer. Finish the consecration before starting another. If interrupted, resume the same draft. Opening it again preserves your remaining supplies.
-3. **Offer in any order.** Press **E** at a shrine and choose to hide one consecrated charm in the fruit. Each offering consumes one fruit and one charm. Check **I → Offerings** for progress.
+3. **Offer in any order.** Press **E** once at a hungry shrine. If Fague has read **Daoist Sanshi** and carries a consecrated charm, he slips it into the fruit automatically. One fruit and one charm clear the shrine permanently. Otherwise the worm takes the fruit alone. The altar changes immediately, and the worm’s presence tells you whether it remains bound.
 
 | Floor | Shrine | Approach |
 | --- | --- | --- |
@@ -268,7 +281,7 @@ flowchart TD
     toll -->|No| walk
     walk -->|More ground| toll
     walk --> far["Reach the far end"]
-    altar["Read El Naddaha"] --> page["Take the Ruqyah prayers"]
+    altar["Read El Naddaha"] --> page["Read the Ruqyah prayers"]
     far --> page
     far --> wash["Wash the bloody eye in silence"]
     kit["Warden · wash kit · 60 gold"] --> wash
@@ -277,7 +290,7 @@ flowchart TD
 
 At the far end, two tasks can be done in either order.
 
-- **Recover Ruqyah.** Taking the altar dossier reveals the prayer sheet. A careful crossing is enough to collect it. You can leave with the bell still cursed.
+- **Recover Ruqyah.** Reading the altar dossier reveals the prayer sheet. A careful crossing is enough to read it. You can leave with the bell still cursed.
 - **End the omen.** Equip the wash kit, dip the sponge with right-click, aim at the painted eye and hold left click during a quiet interval. A clean bell stays safe on later visits. This wash is required for reconsecration and carries its own completion flag.
 
 ## Four pages for El Naddaha
@@ -286,9 +299,9 @@ At the far end, two tasks can be done in either order.
 
 Follow the central aisle through the Nave to the Sanctuary (15). Approaching the glowing Coyote on the altar starts a one-time conversation. Elder Denis Fague accepts the land’s help in exchange for a promise to give the land to a worthy Althuaghi ruler. Coyote disappears. His place on the altar holds the first journal page, **El Naddaha**.
 
-Take the altar page with **E** to reveal the two recipes and the Ruqyah prayers. Find these three in any order as their rooms open. The brass keys and the Grave Robber’s Key can be found before or after the bargain. **J** reopens the journal.
+Read the altar page with **E** to reveal the two recipes and the Ruqyah prayers. Read these three in any order as their rooms open. The brass keys and the Grave Robber’s Key can be found before or after the bargain. **J** reopens the journal.
 
-The [journal catalogue](../assets/nile.json) contains the author’s **El Naddaha** dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist**. Once collected in the Bell Chamber, the manuscript appears in the journal (**J**) and prayer book (**P**). Each recipe sheet unlocks a workbench recipe and teaches its prayer in the same discovery.
+The [journal catalogue](../assets/nile.json) contains the author’s **El Naddaha** dossier and **Simple Traditional Islamic Ruqyah for the NCO Exorcist**. Reading the Bell Chamber manuscript adds it to the journal (**J**) and prayer book (**P**). Reading each recipe sheet unlocks a workbench recipe and teaches its prayer.
 
 | Page ID | Where it becomes available | What it unlocks |
 | --- | --- | --- |
@@ -303,13 +316,13 @@ The [journal catalogue](../assets/nile.json) contains the author’s **El Naddah
 flowchart TD
     altar["Coyote’s bargain"] --> dossier["Read El Naddaha on the altar"]
     dossier --> shop["Buy cotton · 2 gold"]
-    dossier --> nave["Nave · oil recipe"]
-    dossier --> archive["Archive · water recipe"]
+    dossier --> nave["Read the oil recipe in the Nave"]
+    dossier --> archive["Read the water recipe in the Archive"]
     press["Press six olives after the tree recovers"] -->|or| flask["Two flasks of olive oil"]
     buy["Warden · 8 gold per flask"] -->|or| flask
     flask --> oil["Workbench · bless one flask"]
     nave --> oil
-    shop --> ears["Field kit · anoint and equip cotton"]
+shop --> ears["Pouch · anoint and equip cotton"]
     oil --> ears
     key["Key 6 · Baptistry"] --> font["Draw font water"]
     archive --> font
@@ -326,10 +339,10 @@ flowchart TD
     protect --> ready
 ```
 
-At the **east courtyard workbench**, the **Recipes** tab is always visible. Each recipe appears when you find its page. The workbench displays the full prayer and automatically includes it in the blessing. You can select additional prayers. Both recipes are free to use. The 120-gold workshop upgrade covers restoration work.
+At the **east courtyard workbench**, the **Recipes** tab appears after the first recipe is read. Each additional recipe joins the list as Fague reads its page. The oil and water recipes include their respective prayers in the blessing. You can select additional prayers. Both recipes are free to use. The 120-gold workshop upgrade covers restoration work.
 
 - **Oil.** Buy cotton through **Supplies** at the Warden. Set aside **two flasks** for the cistern. Buy them for 8 gold each or press three olives per flask from the freed tree. Use the oil recipe at the workbench for the first flask. Press **I** to anoint and equip the cotton. Bless the second flask at the trailer shrine or use the oil recipe again. Press **G** to light the lantern ward before entering the catacombs.
-- **Water.** Draw a bowl from the Baptistry font. At the trailer shrine to Jesus Christ, consecrate the water, rock salt and sidr leaves separately. At the workbench, use the water recipe to mix one portion of each consecrated ingredient. Complete the cross again to bless the whole bowl.
+- **Water.** Draw a bowl from the Baptistry font. At the trailer shrine to Jesus Christ, consecrate the water, rock salt and sidr leaves separately. At the workbench, use the water recipe to mix one portion of each consecrated ingredient. The recipe selects the water prayer. Click **Consecrate** to bless the whole bowl.
 
 Additional prayers appear in the journal and at the shrine when found. Look for Light in the Nave, Labor in the Choir Gallery and Peace on the Central Walk. The trailer shrine can also consecrate olive oil directly for the lantern.
 
@@ -349,7 +362,7 @@ flowchart TD
     offer --> drain["Open drain valve"]
     drain --> haul["Winch up the body bag"]
     haul --> place["Carry west and lay on chapel bier"]
-    dossier --> page["Bell Chamber · Ruqyah prayers"]
+    dossier["Read the altar dossier"] --> page["Read Ruqyah in the Bell Chamber"]
     key8["Key 8"] --> cross["Cross the Bell Chamber"]
     cross --> page
     place --> service["Hold E to perform Ruqyah"]
@@ -360,7 +373,7 @@ flowchart TD
 
 Keep the cotton equipped through the pour, drain and haul. The voice can lure an unprotected player into the water. The ward keeps hunting apparitions away. El Naddaha’s song carries across the light. Each flask gives **240 seconds** of protection. Bring spare oil for a longer search.
 
-Pour at the north lip of the cistern and use the valve on that rim. Once the water falls, use the winch. Carry the bag west. **Q** returns the load to the winch for another attempt. Lay the bag on the bier. With the Bell Chamber prayers in the journal, hold **E** to perform Ruqyah. As the binding breaks, Elder Fague says, “I release you, El Naddaha. Return home to the Nile, and seek balance.”
+Pour at the north lip of the cistern and use the valve on that rim. Once the water falls, use the winch. Carry the bag west. **Q** returns the load to the winch for another attempt. Lay the bag on the bier. After reading the Bell Chamber prayers, hold **E** to perform Ruqyah. As the binding breaks, Elder Fague says, “I release you, El Naddaha. Return home to the Nile, and seek balance.”
 
 ## Hunting apparitions
 
@@ -390,7 +403,7 @@ Reclaim matching cargo or order missing materials through the Warden at 45 gold 
 
 ## Keeping the knot solvable
 
-For each new action, record its prerequisite page, its earliest reachable room, what it consumes and what becomes accessible next. Place the page on the accessible side of its own gate. Give each expendable requirement a renewable source or a way to retry. Test both orders wherever independent branches meet.
+For each new action, record its prerequisite page, its earliest reachable room, what it consumes and what becomes accessible next. Place the page on the accessible side of its own gate. Check visibility, target selection and saved state before reading, after reading and after use. Give each expendable requirement a renewable source, a way to retry or exactly enough protected stock for every use. Test both orders wherever independent branches meet.
 
 Run these from the imported project root. [The route check](../tests/knot.gd) compares the table with [the compartment plan](../scripts/storage_plan.gd), the furniture labels and the actual page positions. [The storage test](../tests/storage.gd) walks the paths to the drawers. [The binding test](../tests/binding.gd) checks the ritual actions. Update the table, diagrams and route check together when a lock or page moves.
 
@@ -398,6 +411,8 @@ Run these from the imported project root. [The route check](../tests/knot.gd) co
 godot --headless --script res://tests/knot.gd
 godot --headless --script res://tests/firepit.gd
 godot --headless --script res://tests/lazarus.gd
+godot --headless --script res://tests/sanshi.gd
+godot --headless --script res://tests/voice.gd
 godot --headless --script res://tests/cellar.gd
 godot --headless --script res://tests/pursuit.gd
 godot --headless --script res://tests/death_token.gd

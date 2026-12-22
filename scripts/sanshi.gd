@@ -6,12 +6,12 @@ const Worm := preload("res://scripts/sanshi_worm.gd")
 const SITES := [Vector3(7.24,.01,-2.15),Vector3(-9.78,5.6,-19.2),Vector3(6.9,15.6,-11.5)]
 const PLACES := ["Nave","Scriptorium","Nave roof"]
 const STOCK := {"paper":Vector3(-14,.875,-27.09),"ink":Vector3(-20.89,6.48,-18.58)}
-const TITLES := {"paper":"Yellow paper","ink":"Red cinnabar ink"}
 const REACH := 1.65
 var _game
 var altars: Array[Altar] = []
 var worms: Array[Worm] = []
 var lamps: Array[OmniLight3D] = []
+var _supplies := {"paper":[], "ink":[]}
 var fed := -1
 var warning := ""
 var _time := 0.
@@ -65,7 +65,7 @@ func _block(at: Vector3, size: Vector3, radius: Vector2) -> void:
 	grid.fill_solid_region(Rect2i(first,end-first).intersection(grid.region),true)
 
 
-func _piece(mesh: PrimitiveMesh, pos: Vector3, color: String, glow := 0.) -> MeshInstance3D:
+func _piece(mesh: PrimitiveMesh, pos: Vector3, color: String, glow := 0., parent: Node3D = null) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(color)
@@ -77,20 +77,31 @@ func _piece(mesh: PrimitiveMesh, pos: Vector3, color: String, glow := 0.) -> Mes
 	mesh.material = mat
 	part.mesh = mesh
 	part.position = pos
-	add_child(part)
+	if not parent:
+		parent = self
+	parent.add_child(part)
 	return part
 
 
-func _box(pos: Vector3, size: Vector3, color: String, glow := 0.) -> MeshInstance3D:
+func _box(pos: Vector3, size: Vector3, color: String, glow := 0., parent: Node3D = null) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	return _piece(mesh,pos,color,glow)
+	return _piece(mesh,pos,color,glow,parent)
+
+
+func _unit(kind: String) -> Node3D:
+	var group := Node3D.new()
+	_supplies[kind].append(group)
+	add_child(group)
+	return group
 
 
 func _stock() -> void:
-	for j in 9:
-		var sheet: Vector3 = STOCK.paper+Vector3(.014*sin(j*1.4),.009*j,0)
-		_box(sheet,Vector3(.2,.008,.37),"e7ad32" if j%2 else "ffdb54",.52).rotation.y = .09*cos(j)
+	for i in 3:
+		var paper := _unit("paper")
+		for j in range(i*3,i*3+3):
+			var sheet: Vector3 = STOCK.paper+Vector3(.014*sin(j*1.4),.009*j,0)
+			_box(sheet,Vector3(.2,.008,.37),"e7ad32" if j%2 else "ffdb54",.52,paper).rotation.y = .09*cos(j)
 	var base: Vector3 = STOCK.ink
 	_block(base-Vector3.UP*.88,Vector3(.66,.88,.7),Vector2(.67,.69))
 	for x in [-.255,.255]:
@@ -99,15 +110,28 @@ func _stock() -> void:
 	_box(base-Vector3.UP*.046,Vector3(.66,.09,.7),"713f28")
 	_box(base-Vector3.UP*.099,Vector3(.61,.018,.66),"c3974f")
 	for offset in [Vector3(-.13,0,.115),Vector3(.12,0,.055),Vector3(-.04,0,-.126)]:
+		var ink := _unit("ink")
 		for row in [[.098,.074,.148,.074,"511c19"],[.074,.063,.045,.17,"be712d"],
 				[.068,.08,.031,.208,"2a1417"],[.068,.068,.007,.226,"fa2f15"]]:
 			var pot := CylinderMesh.new()
 			pot.bottom_radius = row[0]
 			pot.top_radius = row[1]
 			pot.height = row[2]
-			_piece(pot,base+offset+Vector3.UP*row[3],row[4],.72 if row[3] > .22 else .06)
-	_box(base+Vector3(.24,.023,-.042),Vector3(.025,.025,.44),"e9b048").rotation.y = -.19
-	_box(base+Vector3(.193,.023,.20),Vector3(.027,.028,.07),"d93c19",.55).rotation.y = -.19
+			_piece(pot,base+offset+Vector3.UP*row[3],row[4],.72 if row[3] > .22 else .06,ink)
+	var brush: Node3D = _supplies.ink[0]
+	_box(base+Vector3(.24,.023,-.042),Vector3(.025,.025,.44),"e9b048",0.,brush).rotation.y = -.19
+	_box(base+Vector3(.193,.023,.20),Vector3(.027,.028,.07),"d93c19",.55,brush).rotation.y = -.19
+
+
+func _remaining(kind: String) -> int:
+	return _game.book.sanshi.remaining(kind) if _game.book.archive.has_read("fu_recipe") else 0
+
+
+func _refresh_stock() -> void:
+	for kind: String in STOCK:
+		var count := _remaining(kind)
+		for i in _supplies[kind].size():
+			_supplies[kind][i].visible = i < count
 
 
 func reset() -> void:
@@ -115,6 +139,7 @@ func reset() -> void:
 	_attack = -1
 	_vanish = -1
 	warning = ""
+	_refresh_stock()
 	for i in altars.size():
 		_refresh(i)
 		_idle(i)
@@ -152,7 +177,7 @@ func _aim(point: Vector3, reach: float, cosine: float) -> bool:
 func focus() -> String:
 	var i: int = _game.level
 	for kind: String in STOCK:
-		if _aim(STOCK[kind]+Vector3.UP*.12,2.55,.97):
+		if _remaining(kind) > 0 and _aim(STOCK[kind]+Vector3.UP*.12,2.55,.97):
 			return kind
 	for h in [1.42,.91]:
 		if _aim(altars[i].to_global(Vector3(0,h,.48)),2.9,.928):
@@ -162,37 +187,29 @@ func focus() -> String:
 
 func label(kind: String) -> String:
 	if kind != "sanshi":
-		if not _game.book.archive.has("fu_recipe"):
-			return TITLES[kind]+"   ·   Find the recipe in the Archive"
-		return "E   ·   Take "+TITLES[kind].to_lower()+"   ·   %d / 3" % _game.book.sanshi.get(kind)
-	if _game.book.sanshi.cleared[_game.level]:
-		return "Sanshi   ·   The vessel is empty"
-	if fed == _game.level:
-		return "Sanshi   ·   Sated until you leave"
-	if _game.book.offering().is_empty():
-		return "Sanshi   ·   Bring a lemon or olive"
-	return "E   ·   Offer a "+_game.book.offering() if _game.book.offering() == "lemon" else "E   ·   Offer an olive"
+		return "E   ·   Take" if _remaining(kind) > 0 else ""
+	if _game.book.sanshi.cleared[_game.level] or fed == _game.level or _game.book.offering().is_empty():
+		return ""
+	return "E   ·   Offer"
 
 
 func interact(kind: String) -> void:
-	if kind != focus():
+	if _game.mode != "walk" or kind != focus():
 		return
 	var book = _game.book
 	if kind == "sanshi":
-		if fed != _game.level and not book.sanshi.cleared[_game.level] and book.offering():
-			_game.open("offering")
+		_offer()
 	elif book.gather_fu(kind):
+		_refresh_stock()
 		_game.play("paper2" if kind == "paper" else "tin2")
-		_game.notify(TITLES[kind]+"   ·   %d / 3" % book.sanshi.get(kind),1.2)
-	elif book.archive.has("fu_recipe"):
-		_game.notify(TITLES[kind]+"   ·   Pouch full")
 
 
-func offer(charmed: bool) -> void:
+func _offer() -> void:
 	var i: int = _game.level
-	if _game.mode != "offering" or fed == i or focus() != "sanshi":
+	if fed == i:
 		return
 	var book = _game.book
+	var charmed: bool = book.sanshi.charms > 0 and book.archive.has_read("sanshi")
 	var before: int = book.cargo.size()
 	if not book.offer_sanshi(i,charmed):
 		return
@@ -201,16 +218,17 @@ func offer(charmed: bool) -> void:
 		if book.hand.x < 0:
 			_game._clear_hand()
 		_game.gear.fill_ratio(float(book.cargo.size())/book.capacity())
-	_game.back()
+	if book.hand.x < 0:
+		_game.gear.action("give")
 	_game.play("paper1",-4,.68)
 	if charmed:
 		_vanish = i
 		_fade = 0.
 		_game.play("ignite",-5,.73)
-		_game.notify(_game._completion() if book.knots_untied() else "Binding broken   ·   %d of 3 vessels empty" % book.sanshi.cleared.count(true),4.)
+		if book.knots_untied():
+			_game.notify(_game._completion(),4.)
 	else:
 		fed = i
-		_game.notify("The worm feeds. You are safe until you leave.")
 	_refresh(i)
 
 
@@ -221,6 +239,7 @@ func striking() -> bool:
 func tick(delta: float) -> bool:
 	var i: int = _game.level
 	_time += delta
+	_refresh_stock()
 	warning = ""
 	if striking():
 		_strike(delta)
@@ -253,7 +272,7 @@ func tick(delta: float) -> bool:
 		return false
 	if not _game._visible_from_here(altars[i].to_global(Vector3(0,1.41,.48))):
 		return false
-	warning = "Keep back   ·   The Sanshi hunger for lemons or olives"
+	warning = "Something stirs inside the shrine."
 	if distance > REACH:
 		return false
 	_attack = i
@@ -282,7 +301,7 @@ func _strike(delta: float) -> void:
 		_game.play("stone2",1.,.45)
 	_elapsed += delta
 	if _elapsed >= 1.19:
-		_game._wake_after_death("The Sanshi devoured you. Bring a lemon or olive from the courtyard.")
+		_game._wake_after_death("The Sanshi devoured you." if _game.book.archive.has_read("sanshi") else "The worm devoured you.")
 
 
 func draw_signal(hud) -> void:

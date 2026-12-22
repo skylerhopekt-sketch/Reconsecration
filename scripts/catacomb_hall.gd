@@ -2,6 +2,7 @@ extends Node3D
 ## Stonework is instanced by finish. Coordinates are metres from the crypt
 ## floor with south along +Z, directly beneath the pair of family vaults.
 const Plan := preload("res://scripts/crypt_plan.gd")
+const Vigil := preload("res://scripts/lazarus_altar.gd")
 const WHEEL := Vector3(0, .91, 52.22)
 const TILE := {"stone2": 2.3, "stone3": 2.8, "marble": 2.7, "slate": 1.9,
 	"iron": .77, "brass": .78, "black": 1., "ivory": 2.6}
@@ -10,6 +11,10 @@ var _parts := {}
 var _gas_points: Array[Vector3] = []
 var _gas: Node3D
 var _wheel: Node3D
+var _sockets: Node3D
+var _cup: Node3D
+var _drain_mount: Node3D
+var _winch_mount: Node3D
 var _drain: Node3D
 var _water: MeshInstance3D
 var _winch: Node3D
@@ -364,7 +369,7 @@ func _ossuary() -> void:
 	for j in 7:
 		if j != 3:
 			_tomb_face(Vector3(-30.28,0,46.66+j*2.36),1)
-	_vigil()
+	_west_tomb()
 	for z in [49.72,52.38,55.72,58.38]:
 		_arch(-20.2,0,z,2.52,.43)
 		_arch(-28.35,0,z,1.91,.38)
@@ -388,18 +393,7 @@ func _ossuary() -> void:
 		_cross(Vector3(-20.2,2.27,z),2.37)
 
 
-func _vigil() -> void:
-	const Vigil := preload("res://scripts/lazarus_altar.gd")
-	for i in Plan.TOMBS.size():
-		var toward := Vector3.BACK if i < 2 else Vector3.FORWARD
-		for inner in [true,false]:
-			var base := Vigil.socket(i,inner) - position
-			_block("brass",base-toward*.17-Vector3.UP*.052,Vector3(.20,.049,.42))
-			_beam("iron",base-Vector3.UP*.068,base-Vector3.UP*.32-toward*.31,.045)
-			_block("brass_round",base-Vector3.UP*.017,Vector3(.245,.039,.245))
-			_block("black_round",base+Vector3.UP*.004,Vector3(.165,.009,.165))
-			_block("brass_round",base+Vector3.UP*.011,Vector3(.111,.018,.111))
-			_block("black_round",base+Vector3.UP*.021,Vector3(.082,.004,.082))
+func _west_tomb() -> void:
 	# Marble bed beneath the painted tablet, with a brass-edged step.
 	var p := Vector3(-29.9,0,Vigil.BLOOD.z)
 	_solid(p+Vector3.UP*.48,Vector3(.8,.96,2.49))
@@ -455,21 +449,6 @@ func _cistern() -> void:
 	for side in [-1,1]:
 		_block("stone2",basin+Vector3(side*2.23,-.98,0),Vector3(.54,1.84,8.3))
 		_block("stone2",basin+Vector3(0,-.98,side*4.12),Vector3(4.2,1.84,.47))
-	# The northern rail carries a fluted pouring cup, a winch and a drain.
-	var cup := Vector3(19.2,1.13,49.45)
-	for j in 5:
-		var width := .22+.048*j
-		_block("brass_round",cup+Vector3.UP*(.044*j-.09),Vector3(width,.047,width))
-	_block("black_round",cup+Vector3.UP*.114,Vector3(.365,.014,.365))
-	_block("brass_round",cup+Vector3(0,-.015,.42),Vector3(.094,.78,.094),Basis(Vector3.RIGHT,PI*.5))
-	_block("brass_round",cup+Vector3(0,-.22,.8),Vector3(.092,.47,.092))
-	_block("iron_round",Vector3(21.45,.56,49.62),Vector3(.173,1.19,.173))
-	_block("iron_round",Vector3(21.45,1.06,49.47),Vector3(.148,.54,.148),Basis(Vector3.RIGHT,PI*.5))
-	for side in [-1,1]:
-		_block("iron",Vector3(20.24+side*.209,.8,49.47),Vector3(.067,.87,.162))
-		_beam("iron",Vector3(20.24+side*.209,1.12,49.48),Vector3(20.24,1.4,50.74),.054)
-	_block("brass_round",Vector3(20.24,1.4,50.74),Vector3(.24,.123,.24),Basis(Vector3.BACK,PI*.5))
-	_beam("black",Vector3(20.24,1.24,49.47),Vector3(20.24,1.51,50.74),.027)
 	for s: int in [-1,1]:
 		for across: bool in [false,true]:
 			var axis := Vector3.RIGHT if across else Vector3.BACK
@@ -516,11 +495,50 @@ func _cistern() -> void:
 		_light(Vector3(x,2.3,53.75),Color("87abbe"),1.84,5.1,self)
 
 
+# Keep the full assembly of each mechanism together, including its brackets.
+func _mount(architecture: Node3D, title: String) -> Node3D:
+	var group := Node3D.new()
+	group.name = title
+	group.hide()
+	add_child(group)
+	_batch(architecture,group)
+	return group
+
+
 func _fittings(architecture: Node3D) -> void:
+	for i in Plan.TOMBS.size():
+		var toward := Vector3.BACK if i < 2 else Vector3.FORWARD
+		for inner in [true,false]:
+			var base := Vigil.socket(i,inner) - position
+			_block("brass",base-toward*.17-Vector3.UP*.052,Vector3(.20,.049,.42))
+			_beam("iron",base-Vector3.UP*.068,base-Vector3.UP*.32-toward*.31,.045)
+			_block("brass_round",base-Vector3.UP*.017,Vector3(.245,.039,.245))
+			_block("black_round",base+Vector3.UP*.004,Vector3(.165,.009,.165))
+			_block("brass_round",base+Vector3.UP*.011,Vector3(.111,.018,.111))
+			_block("black_round",base+Vector3.UP*.021,Vector3(.082,.004,.082))
+	_sockets = _mount(architecture,"Vigil sockets")
+	# The northern rail carries a fluted pouring cup, a winch and a drain.
+	var cup := Vector3(19.2,1.13,49.45)
+	for j in 5:
+		var width := .22+.048*j
+		_block("brass_round",cup+Vector3.UP*(.044*j-.09),Vector3(width,.047,width))
+	_block("black_round",cup+Vector3.UP*.114,Vector3(.365,.014,.365))
+	_block("brass_round",cup+Vector3(0,-.015,.42),Vector3(.094,.78,.094),Basis(Vector3.RIGHT,PI*.5))
+	_block("brass_round",cup+Vector3(0,-.22,.8),Vector3(.092,.47,.092))
+	_cup = _mount(architecture,"Pouring cup")
+	_block("iron_round",Vector3(21.45,.56,49.62),Vector3(.173,1.19,.173))
+	_block("iron_round",Vector3(21.45,1.06,49.47),Vector3(.148,.54,.148),Basis(Vector3.RIGHT,PI*.5))
+	_drain_mount = _mount(architecture,"Drain pipe")
+	for side in [-1,1]:
+		_block("iron",Vector3(20.24+side*.209,.8,49.47),Vector3(.067,.87,.162))
+		_beam("iron",Vector3(20.24+side*.209,1.12,49.48),Vector3(20.24,1.4,50.74),.054)
+	_block("brass_round",Vector3(20.24,1.4,50.74),Vector3(.24,.123,.24),Basis(Vector3.BACK,PI*.5))
+	_beam("black",Vector3(20.24,1.24,49.47),Vector3(20.24,1.51,50.74),.027)
+	_winch_mount = _mount(architecture,"Hoist")
 	_drain = Node3D.new()
 	_drain.name = "Drain handwheel"
 	_drain.position = Vector3(21.45,1.06,49.24)
-	add_child(_drain)
+	_drain_mount.add_child(_drain)
 	for j in 24:
 		var ray := Vector3.RIGHT.rotated(Vector3.BACK,j*TAU/24.)*.323
 		_beam("brass",ray,ray.rotated(Vector3.BACK,TAU/24.),.046)
@@ -532,7 +550,7 @@ func _fittings(architecture: Node3D) -> void:
 	_winch = Node3D.new()
 	_winch.name = "Windlass"
 	_winch.position = Vector3(20.24,1.12,49.38)
-	add_child(_winch)
+	_winch_mount.add_child(_winch)
 	var axle := Basis(Vector3.BACK,PI*.5)
 	for i in range(-5,6):
 		_block("black_round",Vector3.RIGHT*.032*i,Vector3(.29,.031,.29),axle)
@@ -577,6 +595,14 @@ void fragment() {
 	_water.material_override = glaze
 	_water.position = Vector3(20.2,-.2,53.75)
 	add_child(_water)
+
+
+func reveal(book) -> void:
+	_sockets.visible = book.knows_lazarus()
+	var nile = book.nile
+	_cup.visible = book.informed("water") and (nile.purified or (nile.ears and nile.mixed and book.rites.marks.has("bowl")))
+	_drain_mount.visible = book.informed("drain") and nile.purified
+	_winch_mount.visible = book.informed("haul") and nile.drained
 
 
 func cistern_state(time: float, purity: float, drained: float, raised: float) -> void:

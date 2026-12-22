@@ -8,6 +8,7 @@ const END := .67
 const STOW := .84
 # Palm up, little finger below the index, forearm approaching from the right.
 const CUP_ROLL := -1.38
+var held := preload("res://scripts/held_item.gd").new()
 var _prop: MeshInstance3D
 var _start: Transform3D
 var _initial_grasp := 0.
@@ -28,10 +29,12 @@ func active() -> bool:
 
 
 func _palm() -> Basis:
+	if held.upright:
+		return Basis.from_euler(Vector3(-.16,.43,.24))
 	return Basis(Vector3.UP,.81)*Basis(Vector3.RIGHT,.78)*Basis(Vector3.BACK,CUP_ROLL)
 
 
-func begin(arms, prop: MeshInstance3D, keep: bool, fruit: bool, branch: int, resumed: bool) -> void:
+func begin(arms, prop: MeshInstance3D, keep: bool, fruit: bool, branch: int, resumed: bool, kind: String) -> void:
 	stop(arms)
 	_keep = keep
 	_stowing = false
@@ -47,13 +50,16 @@ func begin(arms, prop: MeshInstance3D, keep: bool, fruit: bool, branch: int, res
 	_contact = Vector3(0,0,-.70)
 	if branch >= 0:
 		arms._game.orchard.plucking = branch
-	# The stem and leaf skew the mesh bounds. Use the centre of the rind.
-	var bounds := prop.get_aabb()
-	var centre := Vector3.ZERO if fruit else bounds.get_center()
-	var size := Vector3(.525,.445,.525) if fruit else Vector3.ONE*(.16/maxf(.12,bounds.size.length()))
-	var rotation := Basis.from_euler(Vector3(.04,-.68,-.17)) if fruit else Basis.from_euler(Vector3(.14,-.66,-.26))
-	var local := _palm().inverse()*rotation*Basis.from_scale(size)
-	_relative = Transform3D(local,-(local*centre))
+	if fruit:
+		held.upright = false
+		held.cup = 1.
+		held.grasp = 0.
+		# Grip the rind rather than the bounding box of the leaf and stem.
+		var rotation := Basis.from_euler(Vector3(.04,-.68,-.17))
+		var local := _palm().inverse()*rotation*Basis.from_scale(Vector3(.525,.445,.525))
+		_relative = Transform3D(local,Vector3.ZERO)
+	else:
+		_relative = held.fit(prop.mesh,kind)
 	if resumed:
 		carry(arms,prop)
 
@@ -92,19 +98,20 @@ func _rest(arms) -> Vector3:
 
 
 func _rest_basis(arms) -> Basis:
+	if held.upright:
+		return Basis.from_euler(Vector3(-.11,.36+.04*arms._sway,.21+.03*arms._bob))
 	return Basis.from_euler(Vector3(.61,.70+.04*arms._sway,-1.30+.03*arms._bob))
 
 
 func _hold(arms, prop: MeshInstance3D) -> void:
-	if _fruit:
-		# Match the glove's depth range so the fingers behind the rind
-		# actually disappear behind it in the first-person camera.
-		prop.material_override = arms._gear._material
-	prop.transform = arms._right.transform*_relative
+	held.mount(prop,_fruit,arms._gear._material)
+	prop.global_transform = arms._right.global_transform*_relative
 
 
-func carry(arms, prop: MeshInstance3D) -> void:
-	arms._pose(false,_rest(arms),_rest_basis(arms),0.,1.)
+func carry(arms, prop: MeshInstance3D, reach := 0., lower := 0.) -> void:
+	var grip := _rest(arms) + Vector3(-.09,.055,-.12)*reach - Vector3.UP*lower
+	var pose := _rest_basis(arms).rotated(Vector3.BACK,.24*reach)
+	arms._pose(false,grip,pose,held.grasp,held.cup)
 	_hold(arms,prop)
 
 
@@ -117,7 +124,7 @@ func advance(arms, delta: float) -> void:
 		# Project the contact point onto the reach of the arm. Keep the
 		# original screen position even for a lemon on a distant branch.
 		var source: Transform3D = arms._game.eyes.global_transform.affine_inverse()*_source
-		var centre := source.origin if _fruit else source*_prop.get_aabb().get_center()
+		var centre := source*_relative.affine_inverse().origin
 		if centre.z < -.08:
 			_contact = centre*(.70/-centre.z)
 			_contact.x = clampf(_contact.x,-.34,.38)
@@ -128,9 +135,9 @@ func advance(arms, delta: float) -> void:
 		var grip := _start.origin.lerp(_contact,approach)
 		grip += Vector3(.025,-.074,.015)*sin(PI*approach)*scale
 		var basis := _start.basis.slerp(palm,approach)
-		arms._pose(false,grip,basis,_initial_grasp*(1.-open),_initial_cup*(1.-open)+close)
-		if _fruit and close > 0.:
-			_prop.material_override = arms._gear._material
+		arms._pose(false,grip,basis,_initial_grasp*(1.-open)+held.grasp*close,_initial_cup*(1.-open)+held.cup*close)
+		if close > 0.:
+			held.mount(_prop,_fruit,arms._gear._material)
 		_prop.transform = source.interpolate_with(Transform3D(palm*scale,_contact)*_relative,close)
 		_attached = t >= CONTACT
 		if not _attached:
@@ -154,7 +161,7 @@ func advance(arms, delta: float) -> void:
 		basis = basis.slerp(Basis.from_euler(arms.FREE_ANGLE),return_time)
 		cup = 1.-smoothstep(.64,.74,t)
 		_prop.visible = t < .68
-	arms._pose(false,grip,basis,.31*(1.-cup),cup)
+	arms._pose(false,grip,basis,held.grasp*cup+.31*(1.-cup),held.cup*cup)
 	_hold(arms,_prop)
 	if t >= (END if _keep else STOW):
 		stop(arms)

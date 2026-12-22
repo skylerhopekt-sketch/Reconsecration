@@ -87,11 +87,12 @@ func setup() -> void:
 	refresh([0,0])
 
 
-func refresh(stages: Array[int]) -> void:
+func refresh(stages: Array[int], informed := false) -> void:
 	for i in _jars.size():
 		var stage := stages[i]
-		_jars[i].visible = stage == 0
+		_jars[i].visible = informed and stage == 0
 		_buds[i].visible = stage == 3
+		_lights[i].visible = informed or _buds[i].visible
 		_lights[i].light_color = Color("ffce7a") if stage == 3 else Color("ff492c") if stage == 0 else Color("87a4aa")
 		_lights[i].omni_range = 5.2 if stage == 3 else 3.5
 	animate(0.0)

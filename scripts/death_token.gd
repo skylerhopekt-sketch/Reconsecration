@@ -185,7 +185,7 @@ func draw_signal(hud) -> void:
 		return
 	var mid: float = hud.size.x*.5
 	var color: Color = hud.VERDIGRIS if safe else hud.BRIGHT if warning else Color("ff9479")
-	var words := "The eye closes" if safe else "The bell stirs" if warning else "Be still"
+	var words := "The eye closes" if safe else "The bell stirs" if warning else "The bell tolls"
 	var at := Vector2(mid,59.)
 	hud.draw_rect(Rect2(mid-151.,26.,302.,64.),Color("080b0ee8"))
 	for side in [-1.,1.]:

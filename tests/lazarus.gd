@@ -63,7 +63,7 @@ func west_gate(down: bool) -> void:
 
 
 func use_taper(i: int, inner := true) -> void:
-	await aim(game.lazarus.taper_approach(i, inner), game.lazarus.taper_point(i, inner), "vigil")
+	await aim(game.lazarus.taper_approach(i, inner), game.lazarus.taper_point(i, inner), "vigil" if inner else "")
 	await press(KEY_E)
 
 
@@ -72,6 +72,7 @@ func exchange(book: Ledger) -> void:
 	await walk(-8.5, 47.12)
 	await walk(-20.2, 47.12)
 	check(game.catacombs.room_name() == "Ossuary", "Enter the Ossuary through the north aisle")
+	check(game.lazarus.visible and game.catacombs._hall._sockets.is_visible_in_tree(), "The report reveals the vigil")
 	for i in 4:
 		await use_taper(i, false)
 	check(book.lazarus.tapers == [0, 0, 0, 0] and book.white_candles == 4, "Leave the outer vigil intact")
@@ -82,7 +83,7 @@ func exchange(book: Ledger) -> void:
 			"Take inner taper %d once and keep its socket empty until burning" % i)
 	await press(KEY_M)
 	await settle()
-	check(game.mode == "map", "Show the sockets and the carried tapers on the crypt map")
+	check(game.mode == "map", "Open the crypt map during the vigil")
 	await press(KEY_ESCAPE)
 	await west_gate(false)
 	for i in 4:

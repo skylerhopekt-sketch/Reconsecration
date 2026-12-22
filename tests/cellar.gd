@@ -19,6 +19,13 @@ func descend() -> void:
 func recover(book: Ledger) -> void:
 	check(not book.pick_olive(0) and not book.pick_lemon(0) and not book.take_jar(0),"Barren trees and unread seal")
 	check(not game.olive.fruit(0).visible and not game.orchard.fruit(0).visible,"Both trees start bare")
+	game.cellar._cross(true)
+	await settle()
+	for i in 2:
+		check(not game.cellar._hall._jars[i].is_visible_in_tree() and not game.cellar._hall._lights[i].is_visible_in_tree(),
+			"Neither the jar nor its glow appears before the document")
+	game.cellar._cross(false)
+	await settle()
 	await page("witch_jars",Vector3(0,-.034,1.31))
 	await descend()
 	check(book.remaining(22) == 60 and book.remaining(23) == 60,"Sixty pieces of debris per chamber")
@@ -94,8 +101,7 @@ func run() -> void:
 	check(book.pyre.donated_wood and book.pyre.donated_oil and not book.emergency_bundle(),"One reserve for a penniless player")
 	game.open("walk")
 	await at_fire()
-	await action("pyre_advance")
-	await action("pyre_advance")
+	await at_fire()
 	saved_stage(2)
 	check(book.pyre.lit and not book.restore.unlocked and book.rites.ward_flasks() == 0,"The reserve can only light the pit")
 	game.queue_free()

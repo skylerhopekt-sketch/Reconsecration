@@ -387,7 +387,7 @@ func buy_oil() -> bool:
 
 
 func knows_lazarus() -> bool:
-	return archive.has(Lazarus.PAGE) and not archive.unread(Lazarus.PAGE)
+	return archive.has_read(Lazarus.PAGE)
 
 
 func candle_limit() -> int:
@@ -476,11 +476,9 @@ func learn_prayer(id: String) -> bool:
 	if not Consecration.PRAYERS.has(id) or rites.known.has(id):
 		return false
 	var page: String = Consecration.PRAYERS[id].get("document", "")
-	if not page.is_empty() and not archive.has(page):
+	if not page.is_empty() and not archive.has_read(page):
 		return false
 	if page.begins_with("nile_") and not informed("cotton"):
-		return false
-	if not page.is_empty() and not page.begins_with("nile_") and archive.unread(page):
 		return false
 	rites.known.append(id)
 	save_game()
@@ -602,14 +600,14 @@ func burn_curse(id: Vector2i) -> bool:
 
 
 func gather_fu(kind: String) -> bool:
-	if not archive.has("fu_recipe") or not sanshi.gather(kind):
+	if not archive.has_read("fu_recipe") or not sanshi.gather(kind):
 		return false
 	save_game()
 	return true
 
 
 func begin_fu() -> bool:
-	if not archive.has("fu_recipe") or not rites.known.has("fu_prayer"):
+	if not archive.has_read("fu_recipe") or not rites.known.has("fu_prayer"):
 		return false
 	if not sanshi.begin():
 		return false
@@ -630,7 +628,7 @@ func offering() -> String:
 func offer_sanshi(index: int, charmed: bool) -> bool:
 	if index < 0 or index >= sanshi.cleared.size() or sanshi.cleared[index]:
 		return false
-	if charmed and (sanshi.charms < 1 or not archive.has("sanshi") or archive.unread("sanshi")):
+	if charmed and (sanshi.charms < 1 or not archive.has_read("sanshi")):
 		return false
 	match offering():
 		"olive":
@@ -661,7 +659,7 @@ func accept_covenant() -> bool:
 
 
 func informed(action: String) -> bool:
-	return nile.covenant and archive.has(nile.PAGES.cotton) and archive.has(nile.entry(action))
+	return nile.covenant and archive.has_read(nile.PAGES.cotton) and archive.has_read(nile.entry(action))
 
 
 func buy_cotton() -> bool:
@@ -934,13 +932,20 @@ func toggle_wheel_tool(index: int) -> bool:
 	return true
 
 
-func move_tool(index: int, direction: int) -> bool:
+func move_tool(index: int, direction: int, owned_only := false) -> bool:
 	var from := tool_order.find(index)
 	var to := from + direction
 	if from < 0 or direction not in [-1, 1] or to < 0 or to >= tool_order.size():
 		return false
-	tool_order[from] = tool_order[to]
-	tool_order[to] = index
+	if owned_only:
+		if not can_equip(index):
+			return false
+		while to >= 0 and to < tool_order.size() and not can_equip(tool_order[to]):
+			to += direction
+		if to < 0 or to >= tool_order.size():
+			return false
+	tool_order.remove_at(from)
+	tool_order.insert(to,index)
 	save_game()
 	return true
 
@@ -2204,6 +2209,8 @@ func _restore(state: Dictionary) -> bool:
 		if not state.rites.nile.has("recipes") and not journal.collected.has("nile_oil"):
 			journal = journal.duplicate(true)
 			journal.collected.append("nile_oil")
+			if not journal.read.has("nile_oil"):
+				journal.read.append("nile_oil")
 	if not new_rites.nile.valid_history(journal) or not new_rites.sanshi.valid_history(journal):
 		return false
 	# Earlier saves may have the recipe or rite without a prayer-book entry.
@@ -2212,7 +2219,7 @@ func _restore(state: Dictionary) -> bool:
 		var page: String = Consecration.PRAYERS[prayer].get("document", "")
 		if page.is_empty():
 			continue
-		var learned: bool = journal.collected.has(page) if page.begins_with("nile_") else journal.read.has(page)
+		var learned: bool = journal.read.has(page)
 		if new_rites.known.has(prayer):
 			if not learned:
 				return false

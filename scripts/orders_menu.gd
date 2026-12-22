@@ -81,19 +81,12 @@ func draw(hud) -> void:
 	var hint: String = hud.game.sales
 	if book.voyage.away():
 		hint = book.voyage.status()
-	elif not book.restore.unlocked:
-		hint = "Unlock the workbench in the east courtyard before ordering materials."
-	elif not active:
-		hint = "Stand near the Warden and aim at his armor to place an order."
 	elif shortage == 0:
-		hint = "You have enough materials for every remaining repair."
-	elif hint.is_empty():
-		if total == limit:
-			hint = "This trip is full. Lower a quantity to make room for another material."
-		elif not can_add and total < shortage:
-			hint = "For more gold, sell lemons from the tree in the graveyard."
-		else:
-			hint = "Mix up to %d pieces in one trip. Order only what is still missing." % limit
+		hint = "Materials stocked"
+	elif hint.is_empty() and total == limit:
+		hint = "Hold full"
+	elif hint.is_empty() and not can_add and total < shortage:
+		hint = "Insufficient gold"
 	hud._center(hint,at.x+497,at.y+648,893,16,hud.PAPER)
 	hud._button(Rect2(at+Vector2(142,674),Vector2(262,47)),"Back   Esc","back")
 	hud._button(Rect2(at+Vector2(422,674),Vector2(430,47)),"Place order   ·   Pay %d gold" % cost,"place_order",-1,can_order,true)

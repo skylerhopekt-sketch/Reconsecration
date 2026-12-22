@@ -19,6 +19,7 @@ var _game
 var _hall := Cavern.new()
 var _dark := Environment.new()
 var _tree := -1
+var _informed := false
 
 
 func inside() -> bool:
@@ -113,10 +114,18 @@ func _hatch() -> void:
 func reset() -> void:
 	_hall.hide()
 	_tree = -1
+	_refresh_roots()
+
+
+func _refresh_roots() -> void:
+	_informed = _game.book.archive.has_read("witch_jars")
+	_hall.refresh(_game.book.pyre.trees,_informed)
 
 
 func _process(delta: float) -> void:
 	if _hall.visible:
+		if _informed != _game.book.archive.has_read("witch_jars"):
+			_refresh_roots()
 		_hall.animate(delta)
 
 
@@ -132,15 +141,17 @@ func focus() -> String:
 		if _aim(LADDER,.86):
 			return "ladder"
 		for i in 2:
-			if _game.book.pyre.trees[i] == Pyre.RootStage.BURIED and _aim(Cavern.JARS[i],.95):
+			if _hall._jars[i].visible and _aim(Cavern.JARS[i],.95):
 				_tree = i
 				return "jar"
 	elif _aim(HATCH,.93):
 		return "hatch"
-	elif _game.olive.rite_focus():
+	elif not _game.book.archive.has_read("witch_jars") or not _game.book.pyre.active:
+		return ""
+	elif _game.book.pyre.trees[0] == Pyre.RootStage.BURNED and _game.olive.rite_focus():
 		_tree = 0
 		return "tree"
-	elif _game.orchard.rite_focus():
+	elif _game.book.pyre.trees[1] == Pyre.RootStage.BURNED and _game.orchard.rite_focus():
 		_tree = 1
 		return "tree"
 	return ""
@@ -148,20 +159,10 @@ func focus() -> String:
 
 func label(kind: String) -> String:
 	match kind:
-		"hatch": return "E   ·   Descend to the temple basement"
-		"ladder": return "E   ·   Climb to the Nave"
-	if _tree < 0:
-		return ""
-	var book = _game.book
-	if not book.archive.has("witch_jars") or book.archive.unread("witch_jars"):
-		return "Read the sealed page on the hatch in the east aisle of the Nave"
-	var tree: String = TREE[_tree]
-	if kind == "jar":
-		return "E   ·   Take witchcraft jar   ·   "+tree+" roots"
-	match book.pyre.trees[_tree]:
-		Pyre.RootStage.BURIED: return tree+"   ·   Search beneath the roots"
-		Pyre.RootStage.CARRIED: return tree+"   ·   Burn its jar in the blessed fire"
-		Pyre.RootStage.BURNED: return "E   ·   Bless the "+tree.to_lower()+" tree   ·   St. Michael"
+		"hatch": return "E   ·   Descend"
+		"ladder": return "E   ·   Climb"
+		"jar": return "E   ·   Take" if _tree >= 0 else ""
+		"tree": return "E   ·   Bless" if _tree >= 0 else ""
 	return ""
 
 
@@ -173,26 +174,22 @@ func interact(kind: String) -> void:
 			_cross(kind == "hatch")
 		"jar":
 			if _game.book.take_jar(_tree):
-				_hall.refresh(_game.book.pyre.trees)
+				_refresh_roots()
 				_game.play("stone1",-5,.82)
-				_game.notify(TREE[_tree]+" root jar   ·   Carry it to the blessed fire")
-			else:
-				_game.notify(label(kind))
+				_game.notify(TREE[_tree]+" root jar")
 		"tree":
 			if _game.book.bless_tree(_tree):
 				var tree = _game.olive if _tree == 0 else _game.orchard
 				tree.refresh()
 				_game.firepit.recite(tree.rite_point())
 				_game.notify(_game._completion() if _game.book.knots_untied() else TREE[_tree]+"   ·   The first fruit has set")
-			else:
-				_game.notify(label(kind))
 
 
 func _cross(down: bool) -> void:
 	var player: CharacterBody3D = _game.player
 	_game._release_actions()
 	_game.play("creak",-5,.85)
-	_hall.refresh(_game.book.pyre.trees)
+	_refresh_roots()
 	_hall.visible = down
 	_game.moon.visible = not down
 	_game.eyes.environment = _dark if down else _game.sky_world
@@ -235,9 +232,7 @@ func draw_map(hud) -> void:
 			left += _game.book.left[pile]
 		hud._label("%d pieces left" % left,x,y+36,263,17,hud.GOLD)
 		hud._center(_game.book.rooms[room].name,origin.x+175,p.y+225+i*198,262,20,hud.IVORY,hud.serif)
-		if _game.book.archive.has("witch_jars"):
-			var state: String = ["Jar at the roots","Jar carried","Awaiting blessing","Freed"][_game.book.pyre.trees[i]]
-			hud._label(TREE[i]+"   ·   "+state,x,y+79,265,17,tint)
+		if _informed:
 			hud._center(TREE[i],at.x,at.y+31,100,15,tint)
 	for i in _game.book.robots:
 		var robot: Vector3 = _game.robots.point(i)

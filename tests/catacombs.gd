@@ -87,7 +87,7 @@ func run() -> void:
 	check(crypt.focus() < 0, "Require aim at the grille")
 	game.player.rotation.y = PI
 	await ticks(3)
-	check(game.focus_kind == "catacombs" and crypt.focus() == 0 and game.prompt().contains("Key"), "Locked west gate")
+	check(game.focus_kind == "catacombs" and crypt.focus() == 0 and game.prompt() == "Locked", "West gate conceals the key")
 	await press(KEY_E, 54)
 	check(not crypt.inside() and not crypt.unlocked(), "No passage without the key")
 	var index := -1
@@ -115,6 +115,10 @@ func run() -> void:
 	await press(KEY_E, 55)
 	check(crypt.inside() and not game.moon.visible and game.level == 0, "Underground lighting and level")
 	if crypt.inside():
+		check(not game.lazarus.visible and not crypt._hall._sockets.is_visible_in_tree()
+			and game.lazarus.focus() == "", "No vigil, sockets or prompts before the Council Room report")
+		check(not crypt._hall._cup.is_visible_in_tree() and not crypt._hall._drain.is_visible_in_tree()
+			and not crypt._hall._winch.is_visible_in_tree(), "Cistern fittings hidden on the first descent")
 		await walk(-8.5,47.2)
 		check(absf(game.player.position.y + 13) < .03, "Descend west stairs")
 		await press(KEY_M)

@@ -28,7 +28,10 @@ func _initialize() -> void:
 	check(not book.buy_cotton() and not book.fill_bowl(), "Both branches require their own page")
 	check(not book.learn_prayer("oil_blessing") and not book.learn_prayer("water_blessing"), "A fresh book lacks both recipes")
 	check(book.accept_covenant() and not book.buy_cotton(), "The pact leaves a page to pick up")
-	check(book.archive.discover("nile_cotton") and book.buy_cotton(), "Buy a pair of cotton balls")
+	check(book.archive.discover("nile_cotton") and not book.informed("buy") and not book.buy_cotton(),
+			"An unread dossier leaves the cotton locked")
+	book.read_page("nile_cotton")
+	check(book.buy_cotton(), "Buy a pair of cotton balls")
 	check(book.informed("drain") and book.informed("pour") and book.informed("haul"), "The dossier describes the cistern procedure")
 	check(not book.informed("anoint") and not book.fill_bowl() and not book.informed("funeral"), "The recipes and Ruqyah are separate discoveries")
 	check(not book.buy_cotton() and not book.toggle_ears(), "One pair only, plain cotton gives no protection")
@@ -39,17 +42,25 @@ func _initialize() -> void:
 		check(book.pick_olive(i), "Gather olives for two flasks")
 	check(book.press_oil() and book.press_oil(), "Press the two flasks")
 	check(book.consecrate("supply:olive_oil:1", ["lord"]) and not book.anoint_cotton(), "Lamp oil alone cannot teach the recipe")
-	check(book.rites.ward_flasks() == 1 and book.archive.discover("nile_oil") and book.anoint_cotton(), "Anoint with the marked flask")
+	check(book.archive.discover("nile_oil") and not book.learn_prayer("oil_blessing") and not book.anoint_cotton(),
+			"An unread oil recipe leaves the flask untouched")
+	book.read_page("nile_oil")
+	check(book.rites.ward_flasks() == 1 and book.rites.known.has("oil_blessing") and book.anoint_cotton(),
+			"Anoint with the marked flask")
 	check(book.rites.count("olive_oil") == 1 and book.rites.ward_flasks() == 0 and not book.anoint_cotton(), "Spend oil once")
 	check(book.toggle_ears() and book.load_game() and book.nile.ears, "Reload equipped ear protection")
 	var preview := snapshot()
 	preview.rites.known.erase("oil_blessing")
 	preview.rites.nile.erase("recipes")
 	preview.archive.collected.erase("nile_oil")
+	preview.archive.read.erase("nile_oil")
 	check(book._restore(preview) and book.nile.ears and book.informed("anoint"), "Migrate cotton anointed before the oil recipe existed")
 
 	check(book.rites.known.has("oil_blessing") and not book.rites.known.has("water_blessing"), "Only the filed oil page grants a prayer")
-	check(book.archive.discover("nile_water") and book.fill_bowl() and not book.fill_bowl(), "Fill one bowl")
+	check(book.archive.discover("nile_water") and not book.learn_prayer("water_blessing") and not book.fill_bowl(),
+			"An unread water recipe leaves the bowl empty")
+	book.read_page("nile_water")
+	check(book.rites.known.has("water_blessing") and book.fill_bowl() and not book.fill_bowl(), "Fill one bowl")
 	check(book.buy_supply("sidr") and book.consecrate("water", ["lord"]), "Bless the font water")
 	check(book.consecrate("supply:sidr:1", ["lord"]) and not book.mix_bowl(), "The bowl needs rock salt")
 	check(book.buy_supply("rock_salt") and not book.mix_bowl(), "Plain rock salt cannot complete the recipe")
@@ -77,7 +88,10 @@ func _initialize() -> void:
 	check(book.drop_bag() and not book.place_bag() and book.haul_bag(), "Return the bag to the accessible basin")
 	check(book.place_bag() and book.nile.hauled and not book.drop_bag(), "Lay the bag on the bier")
 	check(not book.learn_prayer("ruqyah") and not book.funeral_rites() and book.load_game() and book.nile.hauled, "The body waits until the Ruqyah prayers are found")
-	check(book.archive.discover("nile_funeral") and book.learn_prayer("ruqyah") and book.funeral_rites(), "Ruqyah releases El Naddaha")
+	check(book.archive.discover("nile_funeral") and not book.learn_prayer("ruqyah") and not book.funeral_rites(),
+			"The unread Ruqyah cannot release El Naddaha")
+	book.read_page("nile_funeral")
+	check(book.rites.known.has("ruqyah") and book.funeral_rites(), "Ruqyah releases El Naddaha")
 	check(book.load_game() and book.nile.released and not book.funeral_rites(), "Release persists and cannot repeat")
 	check(not book.knots_untied() and book.work_done() == 0, "Cistern progress is independent of cleanup")
 	check(book.total_earned() == 2 * Ledger.LEMON_PRICE and book.rites.spent() == 9 and book.rites.burned == 1,
@@ -89,6 +103,7 @@ func _initialize() -> void:
 	for page: String in book.nile.PAGES.values():
 		damaged = snapshot()
 		damaged.archive.collected.erase(page)
+		damaged.archive.read.erase(page)
 		check(not book.nile.valid_history(damaged.archive), "Each of the four entries is needed for release · " + page)
 		check(not book._restore(damaged) and book.nile.released, "Reject missing journal history atomically")
 	damaged = snapshot()
@@ -105,8 +120,15 @@ func _initialize() -> void:
 	book.pyre.trees[1] = 3
 	book.pyre.inherited[1] = true
 	check(book.pick_lemon(0) and book.sell() == Ledger.LEMON_PRICE and book.buy_lantern() and book.gold == 0, "Exhaust gold")
-	check(book.accept_covenant() and book.archive.discover("nile_cotton") and not book.buy_cotton(), "The Warden still requires payment")
-	check(book.archive.discover("nile_funeral") and book.archive.discover("nile_oil") and book.save_game() and book.load_game(), "Find Ruqyah before the recipes")
+	check(book.accept_covenant() and book.archive.discover("nile_cotton"), "Find the dossier on a fresh visit")
+	book.read_page("nile_cotton")
+	check(not book.buy_cotton(), "The Warden still requires payment")
+	check(book.archive.discover("nile_funeral") and book.archive.discover("nile_oil") and book.save_game() and book.load_game(),
+			"Find Ruqyah before the recipes")
+	check(not book.informed("funeral") and not book.rites.known.has("ruqyah") and not book.rites.known.has("oil_blessing"),
+			"Restart keeps filed, unread pages locked")
+	book.read_page("nile_funeral")
+	book.read_page("nile_oil")
 	check(book.informed("funeral") and book.rites.known.has("ruqyah") and not book.funeral_rites() and not book.fill_bowl(), "A prayer alone cannot bypass the cistern")
 	check(book.pick_lemon(1) and book.sell() == Ledger.LEMON_PRICE and book.buy_cotton(), "Recover from zero on orchard income")
 	book.pyre.trees[0] = 3
