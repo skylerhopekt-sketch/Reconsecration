@@ -93,7 +93,7 @@ func spent() -> int:
 
 func advance(delta: float) -> void:
 	for i in olive_time.size():
-		if pyre.trees[Pyre.OLIVE] == Pyre.Tree.BLESSED and olive_time[i] > 0.0:
+		if pyre.trees[Pyre.OLIVE] == Pyre.RootStage.BLESSED and olive_time[i] > 0.0:
 			olive_time[i] -= delta
 			if olive_time[i] <= 0.000001:
 				olive_time[i] = 0.0

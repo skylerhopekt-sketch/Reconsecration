@@ -3,7 +3,7 @@ extends RefCounted
 ## one flask even while the player is still looking for St. Michael’s prayer.
 
 enum Stage { EMPTY, LAID, LIT, CONSECRATED }
-enum Tree { BURIED, CARRIED, BURNED, BLESSED }
+enum RootStage { BURIED, CARRIED, BURNED, BLESSED }
 const OLIVE := 0
 const LEMON := 1
 const CURSED := ["Candle", "Stubs"]
@@ -13,7 +13,7 @@ var stage: int = Stage.EMPTY
 var informed := false
 var donated_wood := false
 var donated_oil := false
-var trees: Array[int] = [Tree.BURIED, Tree.BURIED]
+var trees: Array[int] = [RootStage.BURIED, RootStage.BURIED]
 var inherited: Array[bool] = [false, false]
 var burned: Array[Vector2i] = []
 var lit: bool:
@@ -88,7 +88,7 @@ func read_trees(data: Dictionary, journal: Dictionary, olives: int, lemons: int,
 			return false
 		for i in trees.size():
 			if cleared or harvest[i] > 0:
-				trees[i] = Tree.BLESSED
+				trees[i] = RootStage.BLESSED
 				inherited[i] = true
 		return true
 	var prior: Variant = data.get("inherited", [false, false])
@@ -98,15 +98,15 @@ func read_trees(data: Dictionary, journal: Dictionary, olives: int, lemons: int,
 		return false
 	for i in trees.size():
 		var step: Variant = data.trees[i]
-		if not (step is int or step is float) or step < Tree.BURIED or step > Tree.BLESSED or step != floorf(step):
+		if not (step is int or step is float) or step < RootStage.BURIED or step > RootStage.BLESSED or step != floorf(step):
 			return false
-		if not prior[i] is bool or (harvest[i] > 0 and step != Tree.BLESSED):
+		if not prior[i] is bool or (harvest[i] > 0 and step != RootStage.BLESSED):
 			return false
 		if prior[i]:
-			if step != Tree.BLESSED or (harvest[i] == 0 and not cleared):
+			if step != RootStage.BLESSED or (harvest[i] == 0 and not cleared):
 				return false
-		elif step > Tree.BURIED:
-			if not journal.read.has("witch_jars") or (step >= Tree.BURNED and not active):
+		elif step > RootStage.BURIED:
+			if not journal.read.has("witch_jars") or (step >= RootStage.BURNED and not active):
 				return false
 		trees[i] = int(step)
 		inherited[i] = prior[i]

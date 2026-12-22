@@ -87,7 +87,7 @@ The stone ring and the little table beside it stand between the trailer steps an
 
 ```mermaid
 flowchart TD
-    guide["Read the courtyard instructions"] --> lay["Lay one lumber"]
+    guide["Read the courtyard instructions"] --> lay["Lay the lumber"]
     stock["Reclaim or order lumber"] -->|or| wood["One measure of wood"]
     reserve["Warden’s emergency supplies"] -->|or| wood
     wood --> lay
@@ -106,7 +106,7 @@ flowchart TD
 
 Press **E** at the ring to lay one measure of lumber, light the wood with one flask of consecrated olive oil and recite the Vestry prayer. The Lord’s Prayer suffices to bless the oil at the trailer shrine. The fire uses the flask directly and stays consecrated between visits. Reserve a separate flask for the lantern.
 
-**If money runs out**, read the firepit instructions and visit the Warden when he is at his post. If the missing materials cost more than you have, his emergency bundle sends the missing lumber or consecrated oil straight to the pit. This keeps the first fire within reach even after the last sale.
+**If money runs out**, read the firepit instructions and visit the Warden when he is at his post. If the missing materials cost more than you have, choose **Supplies → Request fire supplies**. The Warden sends the missing lumber or consecrated oil straight to the pit. This keeps the first fire within reach even after the last sale.
 
 Press **E** at the white flame to select a cursed object. Burning black candles and spent tapers is optional. Each burned piece keeps its cleanup credit and yields no gold. An empty candle position still accepts a white replacement.
 
@@ -320,7 +320,7 @@ Pour at the north lip of the cistern and use the valve on that rim. Once the wat
 
 ## Hunting apparitions
 
-After dark, apparitions hunt in the open air, including the roof. In the catacombs they hunt day and night. Once the brief grace period passes, an unprotected encounter can kill Fague. The trailer, temple interior, Temple Basement and Root Cavern provide shelter from these hunters.
+After dark, apparitions hunt in the open air, including the roof. In the catacombs they hunt day and night. At the start of the game a hunter can appear after four seconds of exposure. Each quarter of restoration adds five seconds to that grace period. Once the red-eyed spirit gives chase, contact kills Fague. Hold **Shift** to run for shelter in the trailer, temple interior, Temple Basement or Root Cavern.
 
 Press **G** with a lantern and consecrated oil to raise the ward. Its beam and halo burn at half brightness. Ordinary lamp oil illuminates the ground but leaves Fague exposed. Press **G** again in shelter to conserve the remaining time. The bell still demands stillness, and the cistern still requires anointed cotton.
 
@@ -353,6 +353,8 @@ Run these from the imported project root. [The route check](../tests/knot.gd) co
 ```sh
 godot --headless --script res://tests/knot.gd
 godot --headless --script res://tests/firepit.gd
+godot --headless --script res://tests/cellar.gd
+godot --headless --script res://tests/pursuit.gd
 godot --headless --script res://tests/death_token.gd
 godot --headless --script res://tests/storage.gd
 godot --headless --script res://tests/binding.gd

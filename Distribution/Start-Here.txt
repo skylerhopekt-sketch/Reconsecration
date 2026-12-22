@@ -30,7 +30,7 @@ you search for the jars. The lantern ward can hold the worms back.
 Read A Fire for Cursed Things on the table beside the courtyard firepit.
 Buy oil from the Warden and bless it at the trailer shrine. Reclaim or
 order lumber after unlocking the workbench. If the missing supplies cost
-more than you have, visit the Warden for emergency supplies at the pit.
+more than you have, choose Supplies > Request fire supplies at the Warden.
 Press E at the stone ring. Lay one measure of lumber, light the wood
 with consecrated olive oil and recite St. Michael’s prayer. Find it on
 the Vestry dresser beyond the third brass lock. The flame stays white.
@@ -91,9 +91,10 @@ inside the trailer, press E, select an object and choose its prayers.
 Light the four points of the cross in order, then choose Consecrate.
 
 Apparitions hunt outdoors after dark, including on the roof. In the
-catacombs they hunt day and night. After a short grace period they can
-kill you. The trailer, temple interior, basement and Root Cavern offer
-shelter from these hunters.
+catacombs they hunt day and night. Your grace period starts at four
+seconds and grows as you restore the temple. The red-eyed hunter kills
+on contact. Hold Shift to sprint for shelter. The trailer, temple
+interior, basement and Root Cavern shelter you from these hunters.
 
 Press G with a lantern and consecrated oil to keep apparitions at bay.
 The beam and halo burn at half brightness. Each flask protects you for

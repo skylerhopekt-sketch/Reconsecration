@@ -110,7 +110,7 @@ func interact() -> void:
 	_candidates.clear()
 	_index = 0
 	for i in 2:
-		if book.pyre.trees[i] == book.Pyre.Tree.CARRIED:
+		if book.pyre.trees[i] == book.Pyre.RootStage.CARRIED:
 			_candidates.append(Vector2i(JAR,i))
 	for id: Vector2i in book.cargo:
 		if book.cursed(id):

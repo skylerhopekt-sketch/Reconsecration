@@ -811,6 +811,39 @@ func check_fruit_income(path: String) -> void:
 			"fruit in hand and later sales keep the restored temple at 100%")
 
 
+func check_pre_cellar(path: String, original: Ledger, halfway: bool) -> void:
+	# Reuse the hand route at the old 25% and 50% marks. Before the jars,
+	# a harvest receipt was the only evidence that a tree had borne fruit.
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	old.left.resize(132)
+	old.masks.resize(132)
+	old.erase("legacy_unlocks")
+	old.pyre.erase("trees")
+	old.rites.harvested = 1
+	old.rites.olive_time[0] = 600.0
+	if halfway:
+		old.harvested = 1
+		old.fruit_time[1] = 90.0
+		old.gold += Ledger.LEMON_PRICE
+	var migrated := Ledger.new(path)
+	check(write_fixture(path, old) and migrated.load_game(), "load a 132-pile campaign")
+	check(migrated.left.size() == 144 and migrated.left == original.left and migrated.masks == original.masks
+			and migrated.remaining(22) + migrated.remaining(23) == 120, "append twelve untouched piles and preserve old IDs")
+	check(migrated.work_done() == original.work_done() and migrated.progress() < (0.5 if halfway else 0.25)
+			and migrated.robot_unlocked() and migrated.bell_unlocked() == halfway, "keep earned unlocks at the original thresholds")
+	check(migrated.tree_free(0) and migrated.tree_free(1) == halfway and migrated.gold == old.gold,
+			"inherit only previously harvested trees and keep the lemon sale")
+	check(migrated.clean(132, 0) == 1 and migrated.save_game(), "save a pickup from the new basement")
+	var resumed := Ledger.new(path)
+	check(resumed.load_game() and resumed.left.size() == 144 and resumed.masks == migrated.masks
+			and resumed.hand == Vector2i(132, 0) and resumed.robot_unlocked() and resumed.bell_unlocked() == halfway,
+			"normal reload preserves the new pickup and both milestone decisions")
+	check(resumed.tree_free(0) and resumed.tree_free(1) == halfway and resumed.rites.count("olive") == 1
+			and resumed.rites.olive_time[0] == 600.0 and resumed.harvested == int(halfway)
+			and resumed.fruit_time[1] == old.fruit_time[1] and resumed.gold == old.gold, "reload harvest timers and receipts")
+	check(original.save_game(), "resume the current campaign at the same handover")
+
+
 func check_bell(path: String) -> void:
 	var game: Ledger = Ledger.new(path)
 	check(game.total_left() == game.total_pieces() and game.progress_text() == "0.00%", "global cleanup starts empty")
@@ -818,12 +851,14 @@ func check_bell(path: String) -> void:
 	# Keep the base hand and sorting rate so the gold on the receipt is exact.
 	var pile := 0
 	var halfway := ceili(game.total_work() * 0.5)
-	for _i in range(halfway - 1):
+	for sold in range(1, halfway):
 		if game.left[pile] == 0:
 			pile += 1
 		if game.clean(pile) != 1 or game.sell() <= 0:
 			check(false, "hand route to halfway stalled")
 			return
+		if sold in [972, 1944]:
+			check_pre_cellar(path, game, sold == 1944)
 	var balance := game.gold
 	check(game.progress() < 0.5 and not game.bell_unlocked(), "one piece short of halfway")
 	check(balance > Ledger.BELL_PRICE and not game.buy_bell() and game.gold == balance, "early purchase refused")

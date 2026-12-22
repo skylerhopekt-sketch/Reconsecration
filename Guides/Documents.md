@@ -10,7 +10,7 @@ Aim at a paper and press **E**. The sheet opens over the dimmed room. Select ear
 
 ## The courtyard firepit
 
-**A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the firepit, adds one measure of lumber to the order allowance and unlocks the Warden’s emergency supplies for players who cannot afford the missing materials. The ring takes one measure of lumber and one flask of consecrated olive oil. The prayer is a separate discovery.
+**A Fire for Cursed Things** (`firepit`) lies on the table beside the courtyard firepit. Reading it opens the firepit and adds one measure of lumber to the order allowance. Players short of gold can choose **Supplies → Request fire supplies** at the Warden. The ring takes one measure of lumber and one flask of consecrated olive oil. The prayer is a separate discovery.
 
 ## Prayer to St. Michael the Archangel
 

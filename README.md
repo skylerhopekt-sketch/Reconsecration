@@ -27,7 +27,7 @@ The **lantern** costs **15 gold** and arrives lit with ten minutes of lamp oil. 
 
 ## A fire for cursed things
 
-Read **A Fire for Cursed Things** on the little table beside the courtyard firepit. The Warden sells olive oil for 8 gold. Take a flask to the trailer shrine and bless it with the Lord’s Prayer. After unlocking the east workbench, reclaim lumber or order it from the Warden. If the missing supplies cost more than you have, the Warden can send emergency supplies straight to the pit.
+Read **A Fire for Cursed Things** on the little table beside the courtyard firepit. The Warden sells olive oil for 8 gold. Take a flask to the trailer shrine and bless it with the Lord’s Prayer. After unlocking the east workbench, reclaim lumber or order it from the Warden. If the missing supplies cost more than you have, choose **Supplies → Request fire supplies** at the Warden to send them straight to the pit.
 
 Press **E** at the stone ring. Lay one measure of lumber, light it with the consecrated oil and recite the prayer found on the Vestry dresser beyond the third brass lock. Fague’s words appear over the fire as the flame turns white. The blessing lasts.
 
@@ -77,7 +77,7 @@ At the shrine to Jesus Christ, press **E**. Select an object, choose one or more
 
 ### After dark
 
-**Apparitions hunt outdoors after dark, including on the roof. In the catacombs they hunt day and night.** You have a brief grace period before they can kill you. The trailer, temple interior, basement and Root Cavern shelter you from these hunters.
+**Apparitions hunt outdoors after dark, including on the roof. In the catacombs they hunt day and night.** You begin with four seconds of grace. That interval lengthens as you restore the temple. The red-eyed hunter kills on contact. Hold **Shift** to sprint for shelter. The trailer, temple interior, basement and Root Cavern are safe from these hunters.
 
 Middle-click for ordinary light. For protection, consecrate a flask of olive oil with any prayer and press **G** while carrying the lantern. The beam and halo burn at half strength. Each flask lasts **240 seconds**. Press **G** again in shelter to save the rest. The two oil reserves are separate. Keep your cotton equipped at the cistern. The voice passes through the ward.
 
@@ -175,6 +175,8 @@ The [writing template](Guides/Document-Template.txt) and [placement guide](Guide
 
 ## Saves and editing
 
-Windows autosaves to `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v8.json`. Open **project.godot** with Godot 4.8, wait for the first import and press F5. The packed Blender projects and model generators are described in the [build and test notes](Guides/Development.md).
+Windows autosaves to `%APPDATA%\Godot\app_userdata\Reconsecration\reconsecration-v8.json`. On migration the game keeps the previous file with a `.pre-courtyard`, `.pre-cistern` or `.pre-cellar` suffix. A tree that bore fruit in an earlier save stays free. Clearing a Sanshi shrine in that earlier save preserves both orchards.
+
+Open **project.godot** with Godot 4.8, wait for the first import and press F5. The packed Blender projects and model generators are described in the [build and test notes](Guides/Development.md).
 
 The [earlier browser game](https://github.com/skylerhopekt-sketch/Reconsecration/releases/download/v1.0.1/Reconsecration.html) remains a separate room-view edition with its own local saves. This guide covers the first-person Godot game.

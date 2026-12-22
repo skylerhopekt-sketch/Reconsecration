@@ -1042,7 +1042,7 @@ func _offering() -> void:
 
 
 func _offerings() -> void:
-	var p := _window("Offerings",846,625)
+	var p := _window("Offerings",846,693)
 	var x := p.x+423
 	var state = book.sanshi
 	var lemons := 0
@@ -1071,8 +1071,18 @@ func _offerings() -> void:
 	_center(hint,x,p.y+443,744,21,GOLD,serif)
 	if recipe:
 		_center("Archive   ·   Yellow paper × %d        Scriptorium   ·   Cinnabar ink × %d" % [state.paper,state.ink],x,p.y+485,756,17,PAPER)
-	_button(Rect2(x-295,p.y+531,276,49),"Journal pages","documents")
-	_button(Rect2(x+19,p.y+531,276,49),"Back   Esc","back")
+	_rule(p.x+61,p.y+513,724)
+	if book.archive.has("witch_jars"):
+		for i in 2:
+			var status: String = ["Jar at the roots","Jar carried","Awaiting blessing","Bearing fruit"][book.pyre.trees[i]]
+			var tree: String = ["Olive","Lemon"][i]
+			_center(tree+"   ·   "+status,x-184+i*368,p.y+559,356,18,VERDIGRIS if book.tree_free(i) else GOLD)
+	elif book.tree_free(0) and book.tree_free(1):
+		_center("The olive and lemon bear fruit.",x,p.y+559,730,19,VERDIGRIS,serif)
+	else:
+		_center("Look for a sealed page on the hatch in the east aisle of the Nave.",x,p.y+559,730,18,PAPER)
+	_button(Rect2(x-295,p.y+599,276,49),"Journal pages","documents")
+	_button(Rect2(x+19,p.y+599,276,49),"Back   Esc","back")
 
 
 func _field_kit() -> void:
@@ -1206,7 +1216,7 @@ func _pouch() -> void:
 	_icon("lamp",p+Vector2(92,533),46,VERDIGRIS)
 	_label("Consecrated oil   ·   %d sealed   ·   %s in lantern" % [book.rites.ward_flasks(),_ward_time()],
 		p.x+145,p.y+527,467,20,IVORY,HORIZONTAL_ALIGNMENT_LEFT,serif)
-	_label("Each flask gives four minutes of protection at half brightness.",p.x+145,p.y+554,456,15,PAPER)
+	_label("Ward against apparitions after dark and at all hours below the graves.",p.x+145,p.y+554,456,15,PAPER)
 	var ready: bool = book.lantern and (book.rites.ward_fuel > 0 or book.rites.ward_flasks() > 0)
 	_button(Rect2(p.x+623,p.y+510,207,49),"Extinguish   G" if book.ward_lit else "Light ward   G","ward",-1,ready,ready)
 	_rule(p.x+44,p.y+582,796)
@@ -1279,6 +1289,9 @@ func _kit() -> void:
 			draw_circle(box.position+Vector2(153,8),3.5,BRIGHT)
 	_icon("robot",p+Vector2(72,711),36,GOLD if book.robots else MUTED)
 	_label(game.robots.status() if book.robots else "Salvage robots",p.x+105,p.y+716,335,15,PAPER)
+	if _cellar():
+		_label("Carry a robot down the ladder.",p.x+841,p.y+716,395,15,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
+		return
 	if _below():
 		return
 	if book.robots:

@@ -502,7 +502,7 @@ func emergency_bundle() -> bool:
 
 
 func tree_free(i: int) -> bool:
-	return i >= 0 and i < pyre.trees.size() and pyre.trees[i] == Pyre.Tree.BLESSED
+	return i >= 0 and i < pyre.trees.size() and pyre.trees[i] == Pyre.RootStage.BLESSED
 
 
 func _advance_tree(i: int, expected: int) -> bool:
@@ -516,15 +516,15 @@ func _advance_tree(i: int, expected: int) -> bool:
 
 
 func take_jar(i: int) -> bool:
-	return _advance_tree(i, Pyre.Tree.BURIED)
+	return _advance_tree(i, Pyre.RootStage.BURIED)
 
 
 func burn_jar(i: int) -> bool:
-	return pyre.active and _advance_tree(i, Pyre.Tree.CARRIED)
+	return pyre.active and _advance_tree(i, Pyre.RootStage.CARRIED)
 
 
 func bless_tree(i: int) -> bool:
-	return pyre.active and rites.known.has("michael") and _advance_tree(i, Pyre.Tree.BURNED)
+	return pyre.active and rites.known.has("michael") and _advance_tree(i, Pyre.RootStage.BURNED)
 
 
 func cursed(id: Vector2i) -> bool:

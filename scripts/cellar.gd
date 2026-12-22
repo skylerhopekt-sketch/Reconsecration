@@ -132,7 +132,7 @@ func focus() -> String:
 		if _aim(LADDER,.86):
 			return "ladder"
 		for i in 2:
-			if _game.book.pyre.trees[i] == Pyre.Tree.BURIED and _aim(Cavern.JARS[i],.95):
+			if _game.book.pyre.trees[i] == Pyre.RootStage.BURIED and _aim(Cavern.JARS[i],.95):
 				_tree = i
 				return "jar"
 	elif _aim(HATCH,.93):
@@ -156,9 +156,9 @@ func label(kind: String) -> String:
 	if kind == "jar":
 		return "E   ·   Take witchcraft jar   ·   "+tree+" roots"
 	match book.pyre.trees[_tree]:
-		Pyre.Tree.BURIED: return tree+"   ·   Search beneath the roots"
-		Pyre.Tree.CARRIED: return tree+"   ·   Burn its jar in the blessed fire"
-		Pyre.Tree.BURNED: return "E   ·   Bless the "+tree.to_lower()+" tree   ·   St. Michael"
+		Pyre.RootStage.BURIED: return tree+"   ·   Search beneath the roots"
+		Pyre.RootStage.CARRIED: return tree+"   ·   Burn its jar in the blessed fire"
+		Pyre.RootStage.BURNED: return "E   ·   Bless the "+tree.to_lower()+" tree   ·   St. Michael"
 	return ""
 
 

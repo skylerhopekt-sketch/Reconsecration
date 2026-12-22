@@ -226,14 +226,14 @@
       <rect x="153" y="1606" width="295" height="86" rx="6" fill="#fffaf0"/>
       <rect x="524" y="1606" width="312" height="86" rx="6" fill="#fffaf0"/>
       <rect x="912" y="1606" width="295" height="86" rx="6" fill="#143b37"/>
-      <text x="300" y="1640" class="title">Lay one lumber</text>
-      <text x="300" y="1671" class="minor">Reclaim or order it</text>
+      <text x="300" y="1640" class="title">Lay the lumber</text>
+      <text x="300" y="1671" class="minor">Reclaim or order one unit</text>
       <text x="680" y="1640" class="title">Light the wood</text>
       <text x="680" y="1671" class="minor">One flask of consecrated oil</text>
-      <text x="1059" y="1640" class="title white">Recite St. Michael</text>
-      <text x="1059" y="1671" class="minor white">Prayer on Vestry dresser</text>
+      <text x="1059" y="1640" class="title white">Recite the prayer</text>
+      <text x="1059" y="1671" class="minor white">St. Michael · Vestry dresser</text>
       <path class="brass" d="M448 1649H511m-10-8 10 8-10 8M836 1649H899m-10-8 10 8-10 8"/>
-      <text x="680" y="1730" class="minor">If you cannot afford the missing supplies, the Warden can send them straight to the pit.</text>
+      <text x="680" y="1730" class="minor">Short of gold? Visit the Warden and choose Supplies → Request fire supplies.</text>
     </g>
     <path class="brass" d="M680 1752V1779m-9-8 9 8 9-8"/>
   </g>
